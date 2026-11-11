@@ -1,5 +1,6 @@
 # BACKLOG — Sólo elementos no críticos para el primer jardín
 
+- [ ] **JZ-021 / P0 — Recuperación y rendimiento RAW/RAG:** backup íntegro creado; job 1 reanudado; arranque duplicado prevenido; interfaz/trazabilidad y uso GPU verificados. Falta alcanzar `2,918,993` y drenar todos los embeddings; ticket permanece activo. [Ticket](tickets/active/JZ-021-recuperacion-y-rendimiento-raw-rag.md) · [Auditoría](audits/JZ-021-AUDITORIA.md).
 - [x] **JZ-020 / P1 — README de producto:** portada completa, diferenciación de operaciones, quick start, privacidad, arquitectura y límites; sincroniza World Model/Roadmap. [Ticket](tickets/active/JZ-020-readme-presentacion-y-alcance.md).
 - [x] **JZ-018 / P0 — Visor y World Model:** corregir el servicio obsoleto, validar controles, establecer Northstar/World Model y dejar commits/trazabilidad. [Ticket](tickets/active/JZ-018-visor-trazabilidad-y-world-model.md) · [Auditoría](audits/JZ-018-AUDITORIA.md).
 - [x] **JZ-019 / P0 — Cerebro RAW/RAG local y ontología:** implementación y job reanudable activos; 13 árboles canónicos, 61 módulos y 36 arbustos de revisión. La ingesta total sigue en segundo plano; no asigna semánticamente ni trasplanta archivos. [Ticket](tickets/active/JZ-019-brain-local-raw-rag.md) · [Auditoría](audits/JZ-019-AUDITORIA.md).

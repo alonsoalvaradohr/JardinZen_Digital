@@ -5,39 +5,36 @@ $script = Join-Path $PSScriptRoot 'visor.py'
 $python = $null
 $prefix = @()
 
-$response = $null
-try { $response = Invoke-WebRequest -Uri "$url/api/overview" -TimeoutSec 1 -UseBasicParsing } catch { }
-if ($response -and $response.StatusCode -eq 200 -and ($response.Content | ConvertFrom-Json).app -eq 'JardineroVisor') {
-    $health = $null
-    try { $health = Invoke-RestMethod -Uri "$url/api/health" -TimeoutSec 2 } catch { }
-
-    # HTML se sirve desde disco, pero Python conserva sus imports en memoria.
-    # Reiniciar solo este visor; nunca terminar un proceso ajeno del puerto.
-    $connections = @(Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)
-    $owners = @($connections | Select-Object -ExpandProperty OwningProcess -Unique)
-    $ownedProcesses = @(Get-CimInstance Win32_Process | Where-Object {
-        $_.Name -match '^python(w)?\.exe$' -and $_.CommandLine -match [regex]::Escape($script)
-    })
-    foreach ($owner in $owners) {
-        if (-not ($ownedProcesses | Where-Object { $_.ProcessId -eq $owner })) {
-            throw "El puerto $port lo ocupa otro proceso; no se detuvo."
-        }
-    }
-    if ($ownedProcesses.Count -gt 0) {
-        $sourceNewer = $false
-        foreach ($process in $ownedProcesses) {
-            $runtimeProcess = Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue
-            foreach ($sourcePath in @($script, (Join-Path $PSScriptRoot 'propuestas.py'), (Join-Path $PSScriptRoot 'proyectos.py'), (Join-Path $PSScriptRoot 'brain.py'), (Join-Path $PSScriptRoot 'visor.py'), (Join-Path $PSScriptRoot 'visor.html'))) {
-                if ($runtimeProcess -and (Test-Path -LiteralPath $sourcePath) -and (Get-Item -LiteralPath $sourcePath).LastWriteTime -gt $runtimeProcess.StartTime) { $sourceNewer = $true }
-            }
-        }
-        if ($ownedProcesses.Count -eq 1 -and -not $sourceNewer -and $health -and $health.proposal_api -and $health.proposal_build -eq 'jz018-paginated-v3' -and $health.brain_build -eq 'jz019-brain-rawrag-v1') {
-            Start-Process $url
-            exit 0
-        }
-        foreach ($process in $ownedProcesses) { Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop }
+# Identificar solo procesos que ejecutan este visor, incluso cuando hay varias
+# instancias huérfanas. Comparar rutas normalizadas evita duplicados por el
+# quoting/escaping de Win32_Process.CommandLine.
+$normalizedScript = [IO.Path]::GetFullPath($script).Replace('/', '\').ToLowerInvariant()
+$ownedProcesses = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" | Where-Object {
+    $_.CommandLine -and $_.CommandLine.Replace('/', '\').ToLowerInvariant().Contains($normalizedScript)
+})
+$connections = @(Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)
+$owners = @($connections | Select-Object -ExpandProperty OwningProcess -Unique)
+foreach ($owner in $owners) {
+    if (-not ($ownedProcesses | Where-Object { $_.ProcessId -eq $owner })) {
+        throw "El puerto $port lo ocupa otro proceso; no se detuvo."
     }
 }
+$response = $null
+try { $response = Invoke-WebRequest -Uri "$url/api/overview" -TimeoutSec 1 -UseBasicParsing } catch { }
+$health = $null
+try { $health = Invoke-RestMethod -Uri "$url/api/health" -TimeoutSec 2 } catch { }
+$sourceNewer = $false
+foreach ($process in $ownedProcesses) {
+    $runtimeProcess = Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue
+    foreach ($sourcePath in @((Join-Path $PSScriptRoot 'propuestas.py'), (Join-Path $PSScriptRoot 'proyectos.py'), (Join-Path $PSScriptRoot 'brain.py'), $script, (Join-Path $PSScriptRoot 'visor.html'))) {
+        if ($runtimeProcess -and (Test-Path -LiteralPath $sourcePath) -and (Get-Item -LiteralPath $sourcePath).LastWriteTime -gt $runtimeProcess.StartTime) { $sourceNewer = $true }
+    }
+}
+if ($ownedProcesses.Count -eq 1 -and $owners.Count -eq 1 -and $response -and $health -and -not $sourceNewer -and $health.proposal_api -and $health.proposal_build -eq 'jz018-paginated-v3' -and $health.brain_build -eq 'jz021-recovery-acceleration-v1' -and $health.build -eq 'JZ-021-recovery-api-v1') {
+    Start-Process $url
+    exit 0
+}
+foreach ($process in $ownedProcesses) { Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop }
 
 $candidates = @(
     (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
@@ -79,7 +76,7 @@ for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Milliseconds 400
     try {
         $health = Invoke-RestMethod -Uri "$url/api/health" -TimeoutSec 1
-        if ($health.proposal_api -and $health.proposal_build -eq 'jz018-paginated-v3' -and $health.brain_build -eq 'jz019-brain-rawrag-v1') { $ready = $true; break }
+        if ($health.proposal_api -and $health.proposal_build -eq 'jz018-paginated-v3' -and $health.brain_build -eq 'jz021-recovery-acceleration-v1' -and $health.build -eq 'JZ-021-recovery-api-v1') { $ready = $true; break }
     } catch { }
 }
 if (-not $ready) {

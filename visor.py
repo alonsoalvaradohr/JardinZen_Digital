@@ -157,13 +157,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         route = urlparse(self.path).path
         if route == "/api/health":
-            self._json({"app": "JardineroVisor", "build": "JZ-019-brain-api-v1",
+            self._json({"app": "JardineroVisor", "build": "JZ-021-recovery-api-v1",
                         "proposal_build": propuestas.BUILD_ID, "proposal_api": True,
                         "brain_build": brain.BUILD_ID,
                         "host": HOST, "port": PORT})
             return
         if route == "/api/brain/status":
             self._json(brain.status())
+            return
+        if route == "/api/brain/history":
+            self._json(brain.history())
             return
         if route == "/api/inventory/status":
             self._json(inventario.status())
@@ -215,6 +218,15 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self._json({"status": "error", "error": f"{type(exc).__name__}: {exc}"}, 500)
             return
+        if route == "/api/brain/resume":
+            try:
+                length=min(int(self.headers.get("Content-Length","0")),1024)
+                payload=json.loads(self.rfile.read(length) or b"{}")
+                job_id=payload.get("job_id")
+                self._json(brain.resume(int(job_id)) if job_id is not None else brain.resume())
+            except Exception as exc:
+                self._json({"status":"error","error":f"{type(exc).__name__}: {exc}"},400)
+            return
         actions = {"/api/inventory/start": inventario.start,
                    "/api/inventory/pause": inventario.pause,
                    "/api/inventory/resume": inventario.resume,
@@ -224,7 +236,6 @@ class Handler(BaseHTTPRequestHandler):
                    "/api/proposals/next": propuestas.process,
                    "/api/brain/start": brain.start,
                    "/api/brain/pause": brain.pause,
-                   "/api/brain/resume": brain.resume,
                    "/api/brain/stop": brain.stop}
         action = actions.get(route)
         if not action:
@@ -251,8 +262,10 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     if not HTML.is_file():
         raise SystemExit(f"Falta la interfaz: {HTML}")
-    brain.resume_if_active()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
+    # Reserva el puerto antes de auto reanudar cualquier trabajo. Un proceso
+    # duplicado que no consiga enlazar no puede iniciar un segundo escritor.
+    brain.resume_if_active()
     print(f"Jardín local listo en http://127.0.0.1:{PORT}")
     try:
         server.serve_forever()

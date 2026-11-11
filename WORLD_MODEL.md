@@ -47,6 +47,7 @@ Primero se identifica la parcela y el proyecto conocido, luego rama/colección, 
 - `inventario.sqlite3` contiene el barrido metadata-only de 3,415,257 entradas en C:, D: y E:, con rutas inaccesibles/exclusiones registradas.
 - `proyectos.py` recatalogó 13 raíces Git, 61 módulos y 36 arbustos candidatos desde 9,478 marcadores. El estado previo de 226 árboles mezclaba 181 manifiestos y repositorios/copies; se reemplazó. Herramientas instaladas y carpetas generadas se excluyen de árboles/candidatos.
 - `brain.sqlite3` conserva RAW comprimido, FTS5, chunks y embeddings Ollama con cursor durable. La ingesta de C:/D:/E: se ejecuta en el equipo local; su base no se publica en GitHub. Los únicos enlaces FACT de los documentos al jardín son por contención de ruta. La similitud no crea hechos ni destinos.
+- JZ-021 conserva el job 1 y muestra historial, fase, cursor e incidencias; separa el cierre del recorrido del drenado vectorial. El job actual sigue ejecutándose y no se declara completo hasta cubrir 2,918,993 filas y dejar cero embeddings pendientes.
 - `index.sqlite3` es el índice heredado del organizador y no representa cada entrada del inventario.
 - JZ-017 añadió propuestas metadata-only por archivo con coincidencia léxica de nombre y destino candidato bloqueado. No implementa extracción semántica ni la ruta `thermal-test`.
 - `I:\My Drive\...` es raíz cloud/virtual fuera de escritura autorizada y no se trasplanta por inferencia.

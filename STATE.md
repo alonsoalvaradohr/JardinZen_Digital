@@ -1,6 +1,6 @@
 # STATE — Paquete distribuido
 
-2026-11-09 | observed | JZ-019 código desplegado; RAW/RAG reanudable activo en C:/D:/E: | Catálogo: 13 árboles Git, 61 módulos, 36 arbustos; job 2,918,993 archivos, checkpoint 336,647 inspeccionados | `I:\My Drive` queda excluido; no se mueven ni renombran fuentes.
+2026-11-11 | implemented/running | JZ-021 recuperó el job 1 desde su cursor; snapshot: 2,225,947/2,918,993 escaneados, 424,927/589,801 chunks embebidos, 164,874 pendientes, 19 incidencias restantes; `qwen3-embedding:0.6b` en RTX 4060 VRAM | Backup SQLite coherente e íntegro; job 2 se conserva `superseded`; no hay job 3; la extracción/vectores siguen en segundo plano, aún no `complete`.
 2026-11-09 | documented | JZ-020 README reconstruido para GitHub y documentación enlazada sincronizada con JZ-019 | Repo `JardinZen_Digital` sigue privado; sin base/corpus local versionados | arquitectura, quick start, privacidad, modos y límites descritos.
 
 - Estado del visor JZ-019: **DESPLEGADO Y EJECUTANDO** en `http://127.0.0.1:8765`; RAW/RAG local con cursor durable.

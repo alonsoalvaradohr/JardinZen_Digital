@@ -31,12 +31,17 @@ RAW_DIR = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "JardinZen" / 
 OLLAMA = "http://127.0.0.1:11434"
 EMBED_MODEL = "qwen3-embedding:0.6b"
 CHAT_MODEL = "qwen2.5:3b"
-BUILD_ID = "jz019-brain-rawrag-v1"
+BUILD_ID = "jz021-recovery-acceleration-v1"
 PARSER_VERSION = "jz019-extract-v1"
 CHUNK_CHARS = 1800
 CHUNK_OVERLAP = 250
-FILE_BATCH = 30
+FILE_BATCH = 60
 META_BATCH = 5000
+# El lote de 128 mantiene ocupada la RTX 4060 sin inflar la memoria por petición;
+# medido en este equipo: 128 vectores en ~5.3 s frente a ~3.2 s para 48.
+EMBED_BATCH = 128
+FILE_RETRIES = 3
+EMBED_RETRIES = 3
 MAX_TEXT_BYTES = 20 * 1024 * 1024
 MAX_PDF_BYTES = 80 * 1024 * 1024
 MAX_SHEET_BYTES = 50 * 1024 * 1024
@@ -60,8 +65,12 @@ SENSITIVE_EXTS = {".pem", ".key", ".p12", ".pfx", ".kdbx", ".keystore", ".jks", 
 SECRET_RE = re.compile(r"(?i)(?:api[_-]?key|client[_-]?secret|password|passwd|access[_-]?token|private[_-]?key)\s*[:=]\s*['\"]?[A-Za-z0-9_./+=-]{16,}")
 _lock = threading.Lock()
 _thread: threading.Thread | None = None
+_active_job_id: int | None = None
 _pause = threading.Event()
 _stop = threading.Event()
+_scan_done = threading.Event()
+_embed_done = threading.Event()
+_embed_failed = threading.Event()
 
 
 def _now():
@@ -81,7 +90,11 @@ def _db(readonly=False):
         CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, started_at TEXT NOT NULL, updated_at TEXT NOT NULL,
           finished_at TEXT, status TEXT NOT NULL, roots TEXT NOT NULL, cursor TEXT, total_items INTEGER NOT NULL,
           scanned INTEGER NOT NULL DEFAULT 0, extracted INTEGER NOT NULL DEFAULT 0, embedded INTEGER NOT NULL DEFAULT 0,
-          skipped INTEGER NOT NULL DEFAULT 0, errors INTEGER NOT NULL DEFAULT 0, error TEXT);
+          skipped INTEGER NOT NULL DEFAULT 0, errors INTEGER NOT NULL DEFAULT 0, error TEXT,
+          phase TEXT NOT NULL DEFAULT 'scan', retries INTEGER NOT NULL DEFAULT 0,
+          superseded_by INTEGER, current_path TEXT);
+        CREATE TABLE IF NOT EXISTS job_events(id INTEGER PRIMARY KEY,job_id INTEGER NOT NULL,
+          created_at TEXT NOT NULL,event TEXT NOT NULL,phase TEXT,detail TEXT);
         CREATE TABLE IF NOT EXISTS documents(id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE COLLATE NOCASE,
           name TEXT NOT NULL, extension TEXT, size INTEGER, modified REAL, sha256 TEXT, parser TEXT,
           state TEXT NOT NULL, raw_gzip BLOB, char_count INTEGER NOT NULL DEFAULT 0, project_path TEXT,
@@ -97,7 +110,15 @@ def _db(readonly=False):
         CREATE TABLE IF NOT EXISTS edges(id INTEGER PRIMARY KEY, source TEXT NOT NULL, target TEXT NOT NULL,
           relation TEXT NOT NULL, evidence TEXT NOT NULL, method TEXT NOT NULL, score REAL, state TEXT NOT NULL);
         CREATE UNIQUE INDEX IF NOT EXISTS edges_unique_fact ON edges(source,target,relation);
+        CREATE INDEX IF NOT EXISTS documents_state_id ON documents(state,id);
+        CREATE INDEX IF NOT EXISTS chunks_state_id ON chunks(state,id);
         """)
+        columns={row[1] for row in db.execute("PRAGMA table_info(jobs)")}
+        for name,definition in (("phase","TEXT NOT NULL DEFAULT 'scan'"),
+                                ("retries","INTEGER NOT NULL DEFAULT 0"),
+                                ("superseded_by","INTEGER"),
+                                ("current_path","TEXT")):
+            if name not in columns: db.execute(f"ALTER TABLE jobs ADD COLUMN {name} {definition}")
         try:
             _load_vec(db)
             db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks USING vec0(embedding float[1024])")
@@ -111,6 +132,17 @@ def _ollama(path, payload, timeout=180):
                                  headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as response:
         return json.loads(response.read())
+
+
+def ollama_runtime():
+    try:
+        with urllib.request.urlopen(OLLAMA+"/api/ps",timeout=1) as response:
+            models=json.loads(response.read()).get("models",[])
+        if not models:return {"online":True,"loaded":False,"backend":"idle","models":[]}
+        total=sum(int(m.get("size",0)) for m in models);vram=sum(int(m.get("size_vram",0)) for m in models)
+        return {"online":True,"loaded":True,"backend":"GPU/VRAM" if vram else "CPU/RAM",
+                "vram_bytes":vram,"model_bytes":total,"models":[m.get("name") for m in models]}
+    except Exception as exc:return {"online":False,"loaded":False,"backend":"unknown","error":str(exc)[:160],"models":[]}
 
 
 def _load_vec(db):
@@ -139,6 +171,12 @@ def _excluded(path):
     ext = Path(path).suffix.casefold()
     if name in SENSITIVE_NAMES or ext in SENSITIVE_EXTS:
         return "SENSITIVE_REVIEW"
+    # Windows Explorer metadata is not a meaningful text document; these files
+    # often contain NUL bytes despite their .ini extension.
+    if name == "desktop.ini":
+        return "EXCLUDED_GENERATED"
+    if any(parts[i] == ".tooling" and parts[i+1].startswith("pio-core-") for i in range(len(parts)-1)):
+        return "EXCLUDED_GENERATED"
     if any(p in SKIP_PARTS for p in parts):
         return "EXCLUDED_GENERATED"
     if any(parts[i:i+2] == [".vscode", "extensions"] for i in range(len(parts)-1)):
@@ -146,6 +184,24 @@ def _excluded(path):
     if ext in {".exe", ".dll", ".sys", ".bin", ".obj", ".o", ".a", ".lib", ".pyc", ".class", ".wasm"}:
         return "UNSUPPORTED_BINARY"
     return None
+
+
+def _skip_root(path):
+    """Return the first generated/system subtree to skip, preserving a row cursor."""
+    parts=Path(path).parts
+    for index,part in enumerate(parts):
+        if part.casefold() in SKIP_PARTS:
+            return os.path.join(*parts[:index+1]).rstrip("\\/")
+        if part.casefold() == ".tooling" and index+1 < len(parts) and parts[index+1].casefold().startswith("pio-core-"):
+            return os.path.join(*parts[:index+2]).rstrip("\\/")
+    return None
+
+
+def _skip_subtree_remaining(root,roots,cursor):
+    low=root.rstrip("\\/")+"\\";high=low+"\uffff";marks=','.join('?' for _ in roots)
+    with closing(sqlite3.connect(f"file:{inventario.DB_FILE.as_posix()}?mode=ro",uri=True,timeout=30)) as inv:
+        return inv.execute(f"SELECT count(*),max(path) FROM items INDEXED BY items_tree_metrics WHERE kind='file' AND root IN ({marks}) AND path>=? COLLATE NOCASE AND path<? COLLATE NOCASE AND path>? COLLATE NOCASE",
+                           (*roots,low,high,cursor or "")).fetchone()
 
 
 class _TextOnly(HTMLParser):
@@ -319,7 +375,16 @@ def sync_markdown():
     return {"projects":len(projects),"shrubs":len(shrubs),"vault":str(RAW_DIR)}
 
 
-def _process_file(db, row, project_path=None):
+def _commit_retry(db,attempts=3):
+    """Retry a transient SQLite commit without advancing the durable cursor early."""
+    for attempt in range(attempts):
+        try:db.commit();return
+        except sqlite3.OperationalError:
+            if attempt+1>=attempts:raise
+            time.sleep(0.25*(attempt+1))
+
+
+def _process_file_once(db, row, project_path=None):
     path,name,ext,size,modified=row
     ext=(ext or Path(name).suffix).casefold()
     exclusion=_excluded(path)
@@ -371,6 +436,19 @@ def _process_file(db, row, project_path=None):
             db.executemany("INSERT INTO chunks(doc_id,chunk_ix,body,state) VALUES(?,?,?,'pending')",
                            [(doc_id,i,chunk) for i,chunk in enumerate(chunks)])
         return state
+    except sqlite3.Error:
+        db.rollback()
+        raise
+    except OSError:
+        raise
+    except ValueError as exc:
+        if str(exc) == "binary_content":
+            return "UNSUPPORTED_BINARY"
+        try:
+            db.execute("INSERT INTO documents(path,name,extension,size,modified,parser,state,error,indexed_at) VALUES(?,?,?,?,?,?,?, ?,?) ON CONFLICT(path) DO UPDATE SET state=excluded.state,error=excluded.error,indexed_at=excluded.indexed_at",
+                       (path,name,ext,size,modified,PARSER_VERSION,"ERROR",f"{type(exc).__name__}: {exc}"[:500],_now()))
+        except sqlite3.Error: pass
+        return "ERROR"
     except Exception as exc:
         try:
             db.execute("INSERT INTO documents(path,name,extension,size,modified,parser,state,error,indexed_at) VALUES(?,?,?,?,?,?,?, ?,?) ON CONFLICT(path) DO UPDATE SET state=excluded.state,error=excluded.error,indexed_at=excluded.indexed_at",
@@ -379,131 +457,274 @@ def _process_file(db, row, project_path=None):
         return "ERROR"
 
 
-def _embed_pending(db):
+def _process_file(db,row,project_path=None,job_id=None):
+    path,name,ext,size,modified=row
+    for attempt in range(FILE_RETRIES):
+        try:
+            return _process_file_once(db,row,project_path)
+        except OSError as exc:
+            if attempt+1<FILE_RETRIES:
+                if job_id is not None:
+                    db.execute("UPDATE jobs SET retries=retries+1,updated_at=? WHERE id=?",(_now(),job_id))
+                _commit_retry(db);time.sleep(0.2*(2**attempt));continue
+            db.execute("INSERT INTO documents(path,name,extension,size,modified,parser,state,error,indexed_at) VALUES(?,?,?,?,?,?, 'ERROR',?,?) ON CONFLICT(path) DO UPDATE SET state='ERROR',error=excluded.error,indexed_at=excluded.indexed_at",
+                       (path,name,ext,size,modified,PARSER_VERSION,f"{type(exc).__name__}: {exc}"[:500],_now()))
+            return "ERROR"
+
+
+def _embed_pending(db,limit=EMBED_BATCH):
+    _load_vec(db)
+    rows=db.execute("SELECT id,body FROM chunks INDEXED BY chunks_state_id WHERE state='pending' ORDER BY id LIMIT ?",(limit,)).fetchall()
+    if not rows:return 0,None
     try:
-        _load_vec(db)
-        db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks USING vec0(embedding float[1024])")
-    except (ImportError, sqlite3.Error):
-        return 0
-    rows=db.execute("SELECT id,body FROM chunks WHERE state='pending' ORDER BY id LIMIT 24").fetchall()
-    if not rows: return 0
-    try:
-        result=_ollama("/api/embed",{"model":EMBED_MODEL,"input":[r["body"] for r in rows],"truncate":True},timeout=240)
+        result=_ollama("/api/embed",{"model":EMBED_MODEL,"input":[r["body"] for r in rows],
+                                      "truncate":True,"keep_alive":"15m"},timeout=240)
         vectors=result.get("embeddings",[])
-        if len(vectors)!=len(rows): raise ValueError("Cantidad de vectores distinta al lote")
+        if len(vectors)!=len(rows):raise ValueError(f"Ollama devolvió {len(vectors)} vectores para {len(rows)} chunks")
+        packed_rows=[]
         for row,vector in zip(rows,vectors):
-            if len(vector)!=1024: raise ValueError(f"Dimensión de embedding inesperada: {len(vector)}")
+            if len(vector)!=1024:raise ValueError(f"Dimensión de embedding inesperada: {len(vector)}")
             packed=sqlite3.Binary(__import__('struct').pack('<1024f',*vector))
-            db.execute("UPDATE chunks SET model=?,embedding=?,state='embedded' WHERE id=?",(EMBED_MODEL,packed,row["id"]))
-            db.execute("INSERT OR REPLACE INTO vec_chunks(rowid,embedding) VALUES(?,?)",(row["id"],json.dumps(vector,separators=(',',':'))))
-        db.commit(); return len(rows)
-    except Exception:
-        db.rollback()
-        return 0
+            packed_rows.append((row["id"],packed,json.dumps(vector,separators=(',',':'))))
+        db.executemany("UPDATE chunks SET model=?,embedding=?,state='embedded' WHERE id=?",
+                       [(EMBED_MODEL,packed,row_id) for row_id,packed,_ in packed_rows])
+        db.executemany("INSERT OR REPLACE INTO vec_chunks(rowid,embedding) VALUES(?,?)",
+                       [(row_id,vector) for row_id,_,vector in packed_rows])
+        _commit_retry(db);return len(rows),None
+    except sqlite3.Error:
+        db.rollback();raise
+    except Exception as exc:
+        db.rollback();return 0,f"{type(exc).__name__}: {exc}"[:500]
+
+
+def _embedding_worker(job_id):
+    db=_db();failures=0
+    try:
+        while not _stop.is_set() and not _embed_failed.is_set():
+            if _pause.is_set():time.sleep(0.5);continue
+            try:embedded,error=_embed_pending(db)
+            except Exception as exc:
+                _persist_worker_error(db,job_id,exc,"embedding",None);_embed_failed.set();_stop.set();return
+            if error:
+                failures+=1
+                db.execute("UPDATE jobs SET retries=retries+1,error=?,updated_at=? WHERE id=?",(error,_now(),job_id));_commit_retry(db)
+                if failures>=EMBED_RETRIES:
+                    _persist_worker_error(db,job_id,RuntimeError(f"Cola de embeddings falló {failures} veces: {error}"),"embedding",None)
+                    _embed_failed.set();_stop.set();return
+                time.sleep(float(failures));continue
+            failures=0
+            if embedded:
+                db.execute("UPDATE jobs SET embedded=embedded+?,updated_at=? WHERE id=?",(embedded,_now(),job_id));_commit_retry(db)
+            elif _scan_done.is_set():
+                _embed_done.set();return
+            else:time.sleep(0.25)
+    finally:db.close()
+
+
+def _persist_worker_error(db,job_id,exc,phase,current_path):
+    code=getattr(exc,"sqlite_errorname",None)
+    detail=f"{type(exc).__name__}"+(f"[{code}]" if code else "")+f": {exc}; fase={phase}; cursor_actual={current_path or '(sin archivo)'}"
+    for attempt in range(3):
+        try:
+            db.rollback()
+            db.execute("UPDATE jobs SET status='error',phase=?,error=?,current_path=?,updated_at=? WHERE id=?",
+                       (phase,detail[:1500],current_path,_now(),job_id))
+            db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
+                       (job_id,_now(),"worker_error",phase,detail[:3000]))
+            _commit_retry(db);return True
+        except sqlite3.Error:
+            try:db.rollback()
+            except sqlite3.Error:pass
+            time.sleep(0.25*(attempt+1))
+    return False
 
 
 def _worker(job_id):
-    global _thread
-    db=_db()
+    global _thread,_active_job_id
+    db=_db();phase="scan";current_path=None;paused_recorded=False;embed_thread=None
     try:
         job=db.execute("SELECT * FROM jobs WHERE id=?",(job_id,)).fetchone()
-        roots=json.loads(job["roots"])
-        project_roots=_project_roots()
-        while not _stop.is_set():
+        phase=job["phase"] or "scan"
+        if phase=="embed_drain":_scan_done.set()
+        roots=json.loads(job["roots"]);project_roots=_project_roots()
+        embed_thread=threading.Thread(target=_embedding_worker,args=(job_id,),name=f"JardineroEmbeddings-{job_id}",daemon=True)
+        embed_thread.start()
+        while not _stop.is_set() and not _embed_failed.is_set() and phase=="scan":
             if _pause.is_set():
-                db.execute("UPDATE jobs SET status='paused',updated_at=? WHERE id=?",(_now(),job_id));db.commit();time.sleep(.5);continue
-            db.execute("UPDATE jobs SET status='running',updated_at=? WHERE id=?",(_now(),job_id));db.commit()
+                if not paused_recorded:
+                    db.execute("UPDATE jobs SET status='paused',phase='scan',updated_at=? WHERE id=?",(_now(),job_id));_commit_retry(db)
+                    paused_recorded=True
+                time.sleep(0.5);continue
+            paused_recorded=False
+            db.execute("UPDATE jobs SET status='running',phase='scan',updated_at=? WHERE id=?",(_now(),job_id));_commit_retry(db)
             with closing(sqlite3.connect(f"file:{inventario.DB_FILE.as_posix()}?mode=ro",uri=True,timeout=30)) as inv:
-                inv.row_factory=sqlite3.Row
-                marks=','.join('?' for _ in roots)
-                # El índice de rutas entrega el orden/cursor sin ordenar millones
-                # de filas de cada volumen en cada checkpoint.
+                inv.row_factory=sqlite3.Row;marks=','.join('?' for _ in roots)
                 rows=inv.execute(f"SELECT path,name,extension,size,modified FROM items INDEXED BY items_tree_metrics WHERE kind='file' AND root IN ({marks}) AND path>? COLLATE NOCASE ORDER BY path COLLATE NOCASE LIMIT ?",
-                                  (*roots,job["cursor"] or "",META_BATCH)).fetchall()
+                                 (*roots,job["cursor"] or "",META_BATCH)).fetchall()
             if not rows:
-                db.execute("UPDATE jobs SET status='complete',finished_at=?,updated_at=?,error=NULL WHERE id=?",(_now(),_now(),job_id));db.commit();break
-            last=job["cursor"] or ""; scanned=0; extracted=0; skipped=0; errors=0; docs_since=0
+                phase="embed_drain";_scan_done.set()
+                db.execute("UPDATE jobs SET status='draining_embeddings',phase=?,updated_at=? WHERE id=?",(phase,_now(),job_id));_commit_retry(db)
+                db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
+                           (job_id,_now(),"scan_complete",phase,"El recorrido llegó al final; se vacía la cola de embeddings."));_commit_retry(db)
+                break
+            last=job["cursor"] or "";scanned=extracted=skipped=errors=docs_since=0
             for row in rows:
-                if _stop.is_set() or _pause.is_set(): break
-                last=row["path"];scanned+=1
+                if _stop.is_set() or _pause.is_set() or _embed_failed.is_set():break
+                skip_root=_skip_root(row["path"])
+                if skip_root:
+                    skipped_rows,last_path=_skip_subtree_remaining(skip_root,roots,job["cursor"] or "")
+                    skipped_rows=int(skipped_rows or 0)
+                    if skipped_rows:
+                        last=last_path;current_path=skip_root;scanned+=skipped_rows;skipped+=skipped_rows
+                        break
+                last=row["path"];current_path=last;scanned+=1
                 ext=(row["extension"] or Path(row["name"]).suffix).casefold()
-                if ext not in TEXT_EXTS and ext:
+                if ext and ext not in TEXT_EXTS:
                     skipped+=1;continue
-                state=_process_file(db,(row["path"],row["name"],ext,row["size"],row["modified"]),
-                                    _project_for_path(row["path"],project_roots))
-                if state in ("EXTRACTED","EMPTY","SENSITIVE_REVIEW","UNCHANGED"): extracted+=1
-                elif state in ("UNSUPPORTED","TOO_LARGE","EXCLUDED_GENERATED","CHANGED"): skipped+=1
-                else: errors+=1
+                state=_process_file(db,(last,row["name"],ext,row["size"],row["modified"]),
+                                    _project_for_path(last,project_roots),job_id)
+                if state in ("EXTRACTED","EMPTY","SENSITIVE_REVIEW","UNCHANGED"):extracted+=1
+                elif state in ("UNSUPPORTED","UNSUPPORTED_BINARY","TOO_LARGE","EXCLUDED_GENERATED","CHANGED"):skipped+=1
+                else:errors+=1
                 docs_since+=1
                 if docs_since>=FILE_BATCH:
-                    db.commit(); embedded=_embed_pending(db)
-                    db.execute("UPDATE jobs SET cursor=?,scanned=scanned+?,extracted=extracted+?,embedded=embedded+?,skipped=skipped+?,errors=errors+?,updated_at=? WHERE id=?",
-                               (last,scanned,extracted,embedded,skipped,errors,_now(),job_id));db.commit()
+                    _commit_retry(db)
+                    db.execute("UPDATE jobs SET cursor=?,current_path=?,scanned=scanned+?,extracted=extracted+?,skipped=skipped+?,errors=errors+?,phase='scan',updated_at=? WHERE id=?",
+                               (last,current_path,scanned,extracted,skipped,errors,_now(),job_id));_commit_retry(db)
                     job=db.execute("SELECT * FROM jobs WHERE id=?",(job_id,)).fetchone()
                     scanned=extracted=skipped=errors=docs_since=0
-            db.commit();embedded=_embed_pending(db)
-            db.execute("UPDATE jobs SET cursor=?,scanned=scanned+?,extracted=extracted+?,embedded=embedded+?,skipped=skipped+?,errors=errors+?,updated_at=? WHERE id=?",
-                       (last,scanned,extracted,embedded,skipped,errors,_now(),job_id));db.commit()
+            _commit_retry(db)
+            db.execute("UPDATE jobs SET cursor=?,current_path=?,scanned=scanned+?,extracted=extracted+?,skipped=skipped+?,errors=errors+?,phase='scan',updated_at=? WHERE id=?",
+                       (last,current_path,scanned,extracted,skipped,errors,_now(),job_id));_commit_retry(db)
             job=db.execute("SELECT * FROM jobs WHERE id=?",(job_id,)).fetchone()
-        if _stop.is_set():
-            db.execute("UPDATE jobs SET status='stopped',updated_at=? WHERE id=?",(_now(),job_id));db.commit()
+
+        if _embed_failed.is_set():return
+        if phase=="embed_drain" and not _stop.is_set():
+            while not _embed_done.is_set() and not _embed_failed.is_set() and not _stop.is_set():
+                if _pause.is_set():
+                    if not paused_recorded:
+                        db.execute("UPDATE jobs SET status='paused',phase='embed_drain',updated_at=? WHERE id=?",(_now(),job_id));_commit_retry(db);paused_recorded=True
+                    time.sleep(0.5);continue
+                paused_recorded=False;time.sleep(0.25)
+            if _embed_done.is_set():
+                db.execute("UPDATE jobs SET status='complete',phase='complete',finished_at=?,updated_at=?,error=NULL WHERE id=?",(_now(),_now(),job_id));_commit_retry(db)
+                db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
+                           (job_id,_now(),"completed",phase,"Escaneo completo y cola de embeddings vacía."));_commit_retry(db)
+        if _stop.is_set() and not _embed_failed.is_set():
+            db.execute("UPDATE jobs SET status='stopped',phase=?,updated_at=? WHERE id=?",(phase,_now(),job_id));_commit_retry(db)
     except Exception as exc:
-        db.rollback();db.execute("UPDATE jobs SET status='error',error=?,updated_at=? WHERE id=?",(f"{type(exc).__name__}: {exc}"[:1000],_now(),job_id));db.commit()
+        _persist_worker_error(db,job_id,exc,phase,current_path);_embed_failed.set();_stop.set()
     finally:
+        _scan_done.set()
+        if embed_thread and embed_thread.is_alive():embed_thread.join(timeout=10)
         db.close()
-        with _lock: _thread=None
+        with _lock:_thread=None;_active_job_id=None
+
+
+def _job_row(db,job_id=None):
+    if job_id is not None:return db.execute("SELECT * FROM jobs WHERE id=?",(job_id,)).fetchone()
+    rows=db.execute("SELECT * FROM jobs WHERE coalesce(superseded_by,0)=0").fetchall()
+    if not rows:return None
+    active=[r for r in rows if r["status"] in ("running","paused","draining_embeddings")]
+    incomplete=[r for r in rows if r["status"] in ("error","interrupted","stopped")]
+    return max(active or incomplete or rows,key=lambda r:(r["scanned"],r["id"]))
+
+
+def _launch(job_id):
+    global _thread,_active_job_id
+    with _lock:
+        if _thread and _thread.is_alive():
+            return status()
+        db=_db();job=db.execute("SELECT * FROM jobs WHERE id=?",(job_id,)).fetchone()
+        if not job:
+            db.close();return {"status":"error","error":f"No existe el job {job_id}."}
+        if job["status"] in ("complete","superseded"):
+            db.close();return {"status":"error","error":f"El job {job_id} no es reanudable ({job['status']})."}
+        running=db.execute("SELECT id FROM jobs WHERE id<>? AND status IN ('running','paused','draining_embeddings') AND coalesce(superseded_by,0)=0 LIMIT 1",(job_id,)).fetchone()
+        if running:
+            db.close();return {"status":"error","error":f"El job {running[0]} debe detenerse antes de reanudar otro."}
+        if job["status"]=="error":
+            db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
+                       (job_id,_now(),"resume_after_error",job["phase"],job["error"] or "Error sin detalle"))
+        binary_errors=db.execute("SELECT count(*) FROM documents WHERE state='ERROR' AND error='ValueError: binary_content'").fetchone()[0]
+        if binary_errors:
+            db.execute("UPDATE documents SET state='UNSUPPORTED_BINARY',error=NULL WHERE state='ERROR' AND error='ValueError: binary_content'")
+            db.execute("UPDATE jobs SET errors=max(0,errors-?),skipped=skipped+?,updated_at=? WHERE id=?",
+                       (binary_errors,binary_errors,_now(),job_id))
+            db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
+                       (job_id,_now(),"binary_errors_reclassified",job["phase"],f"{binary_errors} archivos con NUL reclasificados como binario no compatible; filas y rutas preservadas."))
+        db.execute("UPDATE jobs SET status='running',updated_at=?,finished_at=NULL,error=NULL WHERE id=?",(_now(),job_id))
+        _commit_retry(db);db.close();_pause.clear();_stop.clear();_scan_done.clear();_embed_done.clear();_embed_failed.clear();_active_job_id=job_id
+        _thread=threading.Thread(target=_worker,args=(job_id,),name=f"JardineroBrain-{job_id}",daemon=True);_thread.start()
+    return status()
 
 
 def start():
-    global _thread
-    with _lock:
-        if _thread and _thread.is_alive(): return status()
-        roots=_roots()
-        if not roots:return {"status":"error","error":"No hay un mapa físico C:/D:/E: disponible."}
-        db=_db(); job=db.execute("SELECT * FROM jobs ORDER BY id DESC LIMIT 1").fetchone()
-        if job and job["status"] in ("running","paused","stopped","interrupted"):
-            job_id=job["id"]; db.execute("UPDATE jobs SET status='running',updated_at=?,finished_at=NULL WHERE id=?",(_now(),job_id))
-        else:
-            marks=','.join('?' for _ in roots)
-            # `items` pertenece al inventario, no a la base del RAW/RAG.
-            with closing(sqlite3.connect(f"file:{inventario.DB_FILE.as_posix()}?mode=ro",uri=True,timeout=30)) as inv:
-                total=inv.execute(f"SELECT count(*) FROM items WHERE kind='file' AND root IN ({marks})",roots).fetchone()[0]
-            job_id=db.execute("INSERT INTO jobs(started_at,updated_at,status,roots,total_items) VALUES(?,?,?,?,?)",
-                              (_now(),_now(),"running",json.dumps(roots),total)).lastrowid
-        db.commit();db.close();_pause.clear();_stop.clear()
-        _thread=threading.Thread(target=_worker,args=(job_id,),name="JardineroBrain",daemon=True);_thread.start()
-    sync_markdown()
-    return status()
+    """Start the best durable job; never create a new full scan when history exists."""
+    if not DB_FILE.exists():return {"status":"error","error":"No existe la base RAW/RAG."}
+    db=_db();row=_job_row(db);count=db.execute("SELECT count(*) FROM jobs").fetchone()[0];db.close()
+    if row:return _launch(row["id"])
+    if count:return {"status":"complete","error":"Ya existen jobs. Elija uno del historial; no se creó otro barrido."}
+    roots=_roots()
+    if not roots:return {"status":"error","error":"No hay un mapa físico C:/D:/E: disponible."}
+    marks=','.join('?' for _ in roots)
+    with closing(sqlite3.connect(f"file:{inventario.DB_FILE.as_posix()}?mode=ro",uri=True,timeout=30)) as inv:
+        total=inv.execute(f"SELECT count(*) FROM items WHERE kind='file' AND root IN ({marks})",roots).fetchone()[0]
+    db=_db();now=_now()
+    job_id=db.execute("INSERT INTO jobs(started_at,updated_at,status,roots,total_items,phase) VALUES(?,?,?,?,?,'scan')",
+                      (now,now,"running",json.dumps(roots),total)).lastrowid
+    _commit_retry(db);db.close()
+    return _launch(job_id)
 
 
 def pause():
-    _pause.set();return status()
+    _pause.set()
+    return {"status":"pausing","job_id":_active_job_id}
 
 
-def resume():
-    global _thread
-    _pause.clear()
-    if not _thread or not _thread.is_alive(): return start()
-    return status()
+def resume(job_id=None):
+    if _thread and _thread.is_alive():
+        if job_id is not None and int(job_id)!=_active_job_id:
+            return {"status":"error","error":f"El job {_active_job_id} está activo; no se puede reanudar otro."}
+        if _stop.is_set():return {"status":"stopping","job_id":_active_job_id}
+        _pause.clear();return status()
+    db=_db(readonly=True);row=_job_row(db,job_id);db.close()
+    if not row:return {"status":"error","error":"No hay un job reanudable."}
+    return _launch(row["id"])
 
 
 def stop():
-    _stop.set();_pause.clear();return status()
+    _stop.set();_pause.clear()
+    return {"status":"stopping","job_id":_active_job_id}
+
+
+def history():
+    if not DB_FILE.exists():return {"canonical_job_id":None,"jobs":[]}
+    try:
+        db=_db(readonly=True);canonical=_job_row(db)
+        rows=db.execute("SELECT id,started_at,updated_at,finished_at,status,phase,total_items,scanned,extracted,embedded,skipped,errors,retries,cursor,current_path,error,superseded_by FROM jobs ORDER BY id DESC").fetchall();db.close()
+        keys=("id","started_at","updated_at","finished_at","status","phase","total_items","scanned","extracted","embedded","skipped","errors","retries","cursor","current_path","error","superseded_by")
+        return {"canonical_job_id":canonical["id"] if canonical else None,"jobs":[dict(zip(keys,r)) for r in rows]}
+    except sqlite3.Error as exc:return {"canonical_job_id":None,"jobs":[],"error":str(exc)}
 
 
 def status():
     if not DB_FILE.exists():return {"status":"not_started","documents":0,"chunks":0,"embedded":0}
     try:
-        db=_db(readonly=True); job=db.execute("SELECT * FROM jobs ORDER BY id DESC LIMIT 1").fetchone()
-        docs=db.execute("SELECT count(*),sum(state='EXTRACTED'),sum(state='SENSITIVE_REVIEW'),sum(state='ERROR') FROM documents").fetchone()
-        chunks=db.execute("SELECT count(*),sum(state='embedded') FROM chunks").fetchone()
+        db=_db(readonly=True);job=_job_row(db)
+        if not job:db.close();return {"status":"not_started","documents":0,"chunks":0,"embedded":0,"build":BUILD_ID}
+        # Conteos por índices compactos de estado; nunca escanear cuerpos RAW/embeddings por cada refresco del visor.
+        docs=dict(db.execute("SELECT state,count(*) FROM documents INDEXED BY documents_state_id GROUP BY state").fetchall())
+        chunks=dict(db.execute("SELECT state,count(*) FROM chunks INDEXED BY chunks_state_id GROUP BY state").fetchall())
         db.close()
-        return {"status":job["status"] if job else "not_started","job_id":job["id"] if job else None,
-                "scanned":job["scanned"] if job else 0,"total_items":job["total_items"] if job else 0,
-                "extracted_total":docs[1] or 0,"sensitive_review":docs[2] or 0,"errors_total":docs[3] or 0,
-                "chunks":chunks[0] or 0,"embedded":chunks[1] or 0,"cursor":job["cursor"] if job else None,
-                "updated_at":job["updated_at"] if job else None,"error":job["error"] if job else None,
-                "roots":json.loads(job["roots"]) if job else [],"build":BUILD_ID,"embed_model":EMBED_MODEL}
+        return {"status":job["status"],"phase":job["phase"],"job_id":job["id"],"scanned":job["scanned"],
+                "total_items":job["total_items"],"extracted_total":docs.get("EXTRACTED",0),
+                "sensitive_review":docs.get("SENSITIVE_REVIEW",0),"errors_total":job["errors"],
+                "documents":sum(docs.values()),"chunks":sum(chunks.values()),"embedded":chunks.get("embedded",0),
+                "pending_embeddings":chunks.get("pending",0),"skipped":job["skipped"],"retries":job["retries"],
+                "cursor":job["cursor"],"current_path":job["current_path"],"updated_at":job["updated_at"],
+                "error":job["error"],"roots":json.loads(job["roots"]),"build":BUILD_ID,"embed_model":EMBED_MODEL,
+                "ollama":ollama_runtime()}
     except sqlite3.Error as exc:return {"status":"error","error":str(exc)}
 
 
@@ -558,10 +779,19 @@ def ask(query):
 
 
 def resume_if_active():
-    global _thread
+    global _thread,_active_job_id
     try:
-        # Reanudar tras caída inesperada; una parada explícita del usuario debe persistir.
-        db=_db(readonly=True); row=db.execute("SELECT id FROM jobs WHERE status IN ('running','interrupted') ORDER BY id DESC LIMIT 1").fetchone();db.close()
-        if row and (not _thread or not _thread.is_alive()):
-            _pause.clear();_stop.clear();_thread=threading.Thread(target=_worker,args=(row[0],),name="JardineroBrain",daemon=True);_thread.start()
+        # Si un cierre dejó varios jobs marcados running, reanudar el de mayor
+        # avance e interrumpir los demás para impedir dos escritores concurrentes.
+        db=_db();rows=db.execute("SELECT * FROM jobs WHERE status IN ('running','interrupted') AND coalesce(superseded_by,0)=0").fetchall()
+        if rows and (not _thread or not _thread.is_alive()):
+            chosen=max(rows,key=lambda r:(r["scanned"],r["id"]))
+            for other in rows:
+                if other["id"]!=chosen["id"] and other["status"]=="running":
+                    db.execute("UPDATE jobs SET status='interrupted',updated_at=? WHERE id=?",(_now(),other["id"]))
+                    db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
+                               (other["id"],_now(),"parallel_job_quarantined",other["phase"],f"Otro job con mayor avance elegido: {chosen['id']}"))
+            _commit_retry(db);db.close();_pause.clear();_stop.clear();_scan_done.clear();_embed_done.clear();_embed_failed.clear();_active_job_id=chosen["id"]
+            _thread=threading.Thread(target=_worker,args=(chosen["id"],),name=f"JardineroBrain-{chosen['id']}",daemon=True);_thread.start()
+        else:db.close()
     except sqlite3.Error:pass
