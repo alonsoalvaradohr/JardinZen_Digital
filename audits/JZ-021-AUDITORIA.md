@@ -41,6 +41,12 @@ Job 2 fue detenido limpiamente, marcado `superseded` y enlazado a job 1; no se b
 
 La copia consistente pasó `integrity_check`. En la revisión anterior había aproximadamente 430–439 GB libres en C: y no aparecieron eventos Disk/NTFS correlacionados con la hora registrada; las unidades SSD examinadas reportaban salud `Healthy/OK`. La causa específica del error histórico no queda demostrada: pudo ser transitoria, concurrencia de escritores u otra condición de SQLite/almacenamiento. El nuevo worker registra código SQLite, fase y cursor/ruta, y reintenta commits. No se afirma una causa no observada.
 
+## Reanudación tras apagado · 2026-11-11
+
+El job 1 llegó al final del escaneo y quedó con `status=draining_embeddings`, `phase=embed_drain`, 21,011 vectores pendientes. El servidor, iniciado después del apagado, solo auto-reanudaba `running`/`interrupted`; el visor deshabilita Iniciar/Reanudar cuando el estado persistido es `draining_embeddings`. Ollama permanecía idle. Se reanudó el mismo job por `/api/brain/resume`, sin reiniciar cursor ni crear job nuevo. Después, se modificó `resume_if_active()` para incluir `draining_embeddings` tras futuros reinicios y para poner en cuarentena estados duplicados activos. Se pausó el trabajo para conservar checkpoints, se reinició el visor y se comprobó el autoarranque: el mismo job 1 volvió a procesar embeddings, la cola bajó a 20,755, sin crear job nuevo.
+
+En este equipo Ollama identifica AMD Radeon 780M integrada, pero su log advierte que el driver es antiguo y descarta la iGPU. El runner observado es CPU/RAM (`100% CPU`, `size_vram=0`). Los embeddings progresan, pero la cola restante usará CPU hasta actualizar controladores/configuración fuera del alcance de esta recuperación.
+
 ## Verificación
 
 - `python -m py_compile brain.py visor.py tests/test_brain_recovery.py`: pasó.

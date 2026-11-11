@@ -783,11 +783,13 @@ def resume_if_active():
     try:
         # Si un cierre dejó varios jobs marcados running, reanudar el de mayor
         # avance e interrumpir los demás para impedir dos escritores concurrentes.
-        db=_db();rows=db.execute("SELECT * FROM jobs WHERE status IN ('running','interrupted') AND coalesce(superseded_by,0)=0").fetchall()
+        # `draining_embeddings` también es trabajo activo: tras un apagado
+        # puede quedar persistido sin hilo y debe retomarse al abrir el visor.
+        db=_db();rows=db.execute("SELECT * FROM jobs WHERE status IN ('running','interrupted','draining_embeddings') AND coalesce(superseded_by,0)=0").fetchall()
         if rows and (not _thread or not _thread.is_alive()):
             chosen=max(rows,key=lambda r:(r["scanned"],r["id"]))
             for other in rows:
-                if other["id"]!=chosen["id"] and other["status"]=="running":
+                if other["id"]!=chosen["id"] and other["status"] in ("running","draining_embeddings"):
                     db.execute("UPDATE jobs SET status='interrupted',updated_at=? WHERE id=?",(_now(),other["id"]))
                     db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
                                (other["id"],_now(),"parallel_job_quarantined",other["phase"],f"Otro job con mayor avance elegido: {chosen['id']}"))
