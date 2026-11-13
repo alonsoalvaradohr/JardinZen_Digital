@@ -2,7 +2,7 @@
 
 ## Siguiente serie de tickets (especificaciones; todavía no ejecutadas)
 
-- [ ] **JZ-026 / P0 — Segundo cerebro: conciliación y cobertura real del equipo:** reconciliar inventario, extracción RAW, FTS, vectores, relaciones y consultas; publicar cobertura por etapa y formatos sin llamar “leído” a lo omitido. [Ticket](tickets/queued/JZ-026-second-brain-corpus-integral.md).
+- [x] **JZ-026 / P0 — Segundo cerebro: conciliación y cobertura real del equipo:** reconciliar inventario, extracción RAW, FTS, vectores, relaciones y consultas; publicar cobertura por etapa y formatos sin llamar “leído” a lo omitido. [Ticket activo](tickets/active/JZ-026-second-brain-corpus-integral.md) · [Auditoría](audits/JZ-026-AUDITORIA.md).
 - [ ] **JZ-027 / P0 — Macetero contextual y aprendizaje gobernado:** proponer nombre AAAAMMDD, descripción breve y ruta con contenido + contexto del brain; revisión humana en incertidumbre, movimientos con autorización y feedback evaluable. [Ticket](tickets/queued/JZ-027-macetero-clasificacion-aprendizaje.md).
 - [ ] **JZ-028 / P0 — Harness BRÚJULA para agentes:** protocolo MCP/skill e iteración local → web opcional → local, cambios atómicos, verificación, trazabilidad y commit; integración por cliente debe probarse explícitamente. [Ticket](tickets/queued/JZ-028-harness-brujula-agentes.md).
 - [ ] **JZ-029 / P1 — Visor al inicio y alias funcional:** confirmar/activar tarea y resolución real del dominio en Windows; separar alias configurado, tarea registrada, proceso activo y health. [Ticket](tickets/queued/JZ-029-visor-autostart-alias.md).

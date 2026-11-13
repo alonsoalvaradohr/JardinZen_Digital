@@ -201,6 +201,9 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/brain/history":
             self._json(brain.history())
             return
+        if route == "/api/brain/coverage":
+            self._json(brain.coverage_summary())
+            return
         if route == "/api/inventory/status":
             self._json(inventario.status())
             return

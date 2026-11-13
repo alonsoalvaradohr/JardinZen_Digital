@@ -31,7 +31,7 @@ RAW_DIR = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "JardinZen" / 
 OLLAMA = "http://127.0.0.1:11434"
 EMBED_MODEL = "qwen3-embedding:0.6b"
 CHAT_MODEL = "qwen2.5:3b"
-BUILD_ID = "jz022-closure-reconciliation-v1"
+BUILD_ID = "jz026-corpus-coverage-v1"
 PARSER_VERSION = "jz019-extract-v1"
 CHUNK_CHARS = 1800
 CHUNK_OVERLAP = 250
@@ -1013,6 +1013,86 @@ def reconcile(job_id=None):
             return {"status": "ok", "action": "reconciled_complete", "job_id": jid, "scanned": scanned, "total_items": total_items, "embedded": embedded_chunks, "pending": pending_chunks}
         db.close()
         return {"status": "noop", "action": "conditions_not_met", "job_id": jid, "scanned": scanned, "total_items": total_items, "embedded": embedded_chunks, "pending": pending_chunks}
+
+
+def coverage_summary():
+    """Genera la matriz de cobertura reconciliada entre inventario y brain para JZ-026."""
+    inv_file = inventario.DB_FILE
+    if not inv_file.exists() or not DB_FILE.exists():
+        return {"status": "error", "error": "Bases de datos no disponibles"}
+
+    try:
+        with closing(sqlite3.connect(f"file:{inv_file.as_posix()}?mode=ro", uri=True)) as inv, \
+             closing(_db(readonly=True)) as db:
+
+            # 1. Total por root en inventario
+            roots_data = {}
+            for r in ["C:\\", "D:\\", "E:\\"]:
+                f_cnt = inv.execute("SELECT count(1) FROM items WHERE root=? AND kind='file'", (r,)).fetchone()[0]
+                d_cnt = inv.execute("SELECT count(1) FROM items WHERE root=? AND kind='directory'", (r,)).fetchone()[0]
+                roots_data[r] = {"files": f_cnt, "dirs": d_cnt}
+
+            # Total fuera de alcance
+            cloud_files = inv.execute("SELECT count(1) FROM items WHERE root NOT IN ('C:\\', 'D:\\', 'E:\\') AND kind='file'").fetchone()[0]
+
+            # 2. Documentos en brain por root
+            brain_roots = {}
+            for r in ["C:", "D:", "E:"]:
+                docs = db.execute("SELECT state, count(1) FROM documents WHERE path LIKE ? GROUP BY state", (f"{r}%",)).fetchall()
+                brain_roots[r + "\\"] = dict(docs)
+
+            # 3. Formatos top en brain
+            formats = db.execute("""
+                SELECT extension, count(1) as total,
+                       sum(case when state='EXTRACTED' then 1 else 0 end) as ext,
+                       sum(case when state='EMPTY' then 1 else 0 end) as emp,
+                       sum(case when state='SENSITIVE_REVIEW' then 1 else 0 end) as sens,
+                       sum(case when state='UNSUPPORTED_BINARY' then 1 else 0 end) as unsup,
+                       sum(case when state='ERROR' then 1 else 0 end) as err
+                FROM documents
+                GROUP BY extension
+                ORDER BY total DESC
+                LIMIT 20
+            """).fetchall()
+
+            # Job 1 reconciliado
+            job = db.execute("SELECT * FROM jobs WHERE id=1").fetchone()
+            job_info = dict(job) if job else {}
+
+            return {
+                "status": "ok",
+                "build": BUILD_ID,
+                "eligible_roots": ["C:\\", "D:\\", "E:\\"],
+                "eligible_files": sum(r["files"] for r in roots_data.values()),
+                "cloud_out_of_scope_files": cloud_files,
+                "roots": roots_data,
+                "brain_by_root": brain_roots,
+                "job": {
+                    "id": job_info.get("id"),
+                    "status": job_info.get("status"),
+                    "phase": job_info.get("phase"),
+                    "total_items": job_info.get("total_items"),
+                    "scanned": job_info.get("scanned"),
+                    "extracted": job_info.get("extracted"),
+                    "embedded": job_info.get("embedded"),
+                    "skipped": job_info.get("skipped"),
+                    "errors": job_info.get("errors")
+                },
+                "formats": [
+                    {
+                        "ext": f[0] or "<sin_ext>",
+                        "total": f[1],
+                        "extracted": f[2],
+                        "empty": f[3],
+                        "sensitive": f[4],
+                        "unsupported": f[5],
+                        "error": f[6]
+                    }
+                    for f in formats
+                ]
+            }
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
 
 
 def resume_if_active():

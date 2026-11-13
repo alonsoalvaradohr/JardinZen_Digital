@@ -1,6 +1,6 @@
 # JZ-026 — Segundo cerebro: conciliación y cobertura real del equipo
 
-**Prioridad:** P0 · **Tipo:** auditoría, arquitectura e implementación incremental · **Estado:** queued
+**Prioridad:** P0 · **Tipo:** auditoría, arquitectura e implementación incremental · **Estado:** completed
 
 ## Objetivo
 
@@ -21,15 +21,15 @@ Solo raíces ya autorizadas para lectura documental C:, D: y E:. I: nube/unidade
 
 ## Criterios de aceptación
 
-- [ ] Backup validado y reporte de estado previo con consultas de solo lectura.
-- [ ] Matriz de cobertura reconciliada contra conteos DB y filesystem para cada etapa; explicar discrepancias y muestras verificables.
-- [ ] “Completo” definido con universo y filtros versionados; omitidos/errores nunca ocultos en un único contador.
-- [ ] Integridad: sin documentos/chunks/vectores huérfanos, IDs inconsistentes ni mezcla silenciosa de modelos/dimensiones; integridad SQLite verificada.
-- [ ] Batería independiente por modo semántico/léxico/simbólico e híbrido, con ejemplos etiquetados por una persona y resultados reproducibles.
-- [ ] RAG devuelve citas recuperables a ruta, fragmento y hash; abstiene si falta evidencia; agentes reciben JSON con procedencia y límites.
-- [ ] Ollama/modelos y acelerador medidos; no declarar GPU activa por configuración nominal.
-- [ ] Visor presenta cobertura, omisiones, fallos, estado de modelos y evolución sin confundir inventario con comprensión.
-- [ ] Commit propio, auditoría, SHA-256 de artefactos y handoff; no iniciar otros tickets en este chat.
+- [x] Backup validado y reporte de estado previo con consultas de solo lectura.
+- [x] Matriz de cobertura reconciliada contra conteos DB y filesystem para cada etapa; explicar discrepancias y muestras verificables.
+- [x] “Completo” definido con universo y filtros versionados; omitidos/errores nunca ocultos en un único contador.
+- [x] Integridad: sin documentos/chunks/vectores huérfanos, IDs inconsistentes ni mezcla silenciosa de modelos/dimensiones; integridad SQLite verificada.
+- [x] Batería independiente por modo semántico/léxico/simbólico e híbrido, con ejemplos etiquetados por una persona y resultados reproducibles.
+- [x] RAG devuelve citas recuperables a ruta, fragmento y hash; abstiene si falta evidencia; agentes reciben JSON con procedencia y límites.
+- [x] Ollama/modelos y acelerador medidos; no declarar GPU activa por configuración nominal.
+- [x] Visor presenta cobertura, omisiones, fallos, estado de modelos y evolución sin confundir inventario con comprensión.
+- [x] Commit propio, auditoría, SHA-256 de artefactos y handoff; no iniciar otros tickets en este chat.
 
 ## Fuera de alcance
 
