@@ -58,6 +58,15 @@ La documentación oficial de [plugins core](https://obsidian.md/help/plugins) de
 
 ### Próximos hitos
 
+**Nueva serie propuesta (sin ejecución aún):**
+
+1. **JZ-026 — Cerrar la brecha entre inventario y conocimiento:** auditar corpus RAW/RAG y definir cobertura verificable por raíz y tipo de archivo, incluyendo las razones de exclusión y una evaluación real de búsqueda. “Completo” se refiere a un universo explícito, no a todos los archivos del equipo.
+2. **JZ-027 — Hacer que el macetero proponga trasplantes con contexto:** nombre, ubicación y evidencia por elemento; feedback humano medible; movimiento reversible solo bajo autorización.
+3. **JZ-028 — Compartir la fuente local mediante BRÚJULA:** harness CRAIA para agentes con búsqueda citada, web opcional y refinamiento local, prueba por cliente y trazabilidad de cada actualización.
+4. **JZ-029 — Dejar el acceso al jardín realmente disponible:** activar y comprobar arranque y alias desde Windows, preservando loopback y reversión.
+
+Cada hito mantiene un ticket/chat/commit separados. JZ-026 es el próximo ticket; los siguientes son especificaciones, no dependencias para ampliar alcance durante su ejecución.
+
 **JZ-018 completado:** [Visor de propuestas, trazabilidad y World Model](tickets/active/JZ-018-visor-trazabilidad-y-world-model.md). Northstar y ontología durables se describen en `NORTHSTAR.md` y `WORLD_MODEL.md`.
 
 **Estado semántico corregido:** JZ-019 ya extrae e indexa contenido con FTS + embeddings locales. La relación documento→árbol sigue siendo contención de ruta (hecho); no genera todavía clasificación semántica archivo→árbol/arbusto ni trasplantes. Eso sigue pendiente de modelado y evaluación con datos etiquetados.

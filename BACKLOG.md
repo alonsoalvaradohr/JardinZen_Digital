@@ -1,5 +1,14 @@
 # BACKLOG — Sólo elementos no críticos para el primer jardín
 
+## Siguiente serie de tickets (especificaciones; todavía no ejecutadas)
+
+- [ ] **JZ-026 / P0 — Segundo cerebro: conciliación y cobertura real del equipo:** reconciliar inventario, extracción RAW, FTS, vectores, relaciones y consultas; publicar cobertura por etapa y formatos sin llamar “leído” a lo omitido. [Ticket](tickets/queued/JZ-026-second-brain-corpus-integral.md).
+- [ ] **JZ-027 / P0 — Macetero contextual y aprendizaje gobernado:** proponer nombre AAAAMMDD, descripción breve y ruta con contenido + contexto del brain; revisión humana en incertidumbre, movimientos con autorización y feedback evaluable. [Ticket](tickets/queued/JZ-027-macetero-clasificacion-aprendizaje.md).
+- [ ] **JZ-028 / P0 — Harness BRÚJULA para agentes:** protocolo MCP/skill e iteración local → web opcional → local, cambios atómicos, verificación, trazabilidad y commit; integración por cliente debe probarse explícitamente. [Ticket](tickets/queued/JZ-028-harness-brujula-agentes.md).
+- [ ] **JZ-029 / P1 — Visor al inicio y alias funcional:** confirmar/activar tarea y resolución real del dominio en Windows; separar alias configurado, tarea registrada, proceso activo y health. [Ticket](tickets/queued/JZ-029-visor-autostart-alias.md).
+
+- [x] **Planificación JZ-026–JZ-029:** tickets escritos con límites y criterios de aceptación; su creación no declara implementados los trabajos. El primer chat de ejecución debe atender solo JZ-026.
+
 - [x] **JZ-022 / P0 — Cierre verificable RAW/RAG:** reconciliar job 1 con los 1,158,386 chunks ya embebidos y cero pendientes; resolver el estado persistido `running/embedding`, revisar errores/omisiones, sin crear otro barrido. [Ticket activo](tickets/active/JZ-022-cierre-reconciliacion-raw-rag.md) · [Auditoría](audits/JZ-022-AUDITORIA.md).
 - [x] **JZ-023 / P0 — Macetero gobernable:** hacer visible y resoluble la cola REVIEW; explicar evidencia y motivo, permitir corregir/reintentar/descartar de forma trazable, y demostrar movimientos correctos dentro de `00_MACETA`. [Ticket activo](tickets/active/JZ-023-macetero-revision-y-gobernanza.md) · [Auditoría](audits/JZ-023-AUDITORIA.md).
 - [x] **JZ-024 / P0 — Búsqueda local semántica/simbólica nativa:** búsqueda híbrida explicable sobre RAW/FTS5/vectores con Fusión Recíproca de Rangos (RRF k=60), boosting ontológico, interfaz CLI con salida JSON/texto, endpoint en visor con snippets enriquecidos, servidor local MCP (`mcp_server.py`) y skill local-first para agentes (`local-brain-search`); Recall@5 evaluado al 88.9% y 100% de abstención sobre 50 consultas ground truth. [Ticket activo](tickets/active/JZ-024-busqueda-local-y-herramienta-nativa.md) · [Auditoría](audits/JZ-024-AUDITORIA.md).
