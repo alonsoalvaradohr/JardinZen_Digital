@@ -766,31 +766,95 @@ def run(rt, cfg, max_items=None):
     return exit_code
 
 
-def search(rt, cfg, query):
+def search(rt, cfg, query, limit=10, mode="hybrid", format="text"):
+    """
+    Búsqueda unificada en el jardín e inventario cerebral (JZ-024).
+    Consume el motor nativo de brain.py con fallback al índice relacional index.sqlite3.
+    """
+    query = str(query or "").strip()
+    if not query:
+        res = {"status": "error", "error": "Consulta de búsqueda vacía"}
+        if format == "json":
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+        else:
+            print("Error: Consulta de búsqueda vacía.")
+        return res
+
+    # Intentar búsqueda con brain.py
+    try:
+        import brain
+        brain_res = brain.search(query, limit=limit, mode=mode)
+        if brain_res.get("status") == "ok" and brain_res.get("results"):
+            if format == "json":
+                print(json.dumps(brain_res, indent=2, ensure_ascii=False))
+            else:
+                print(f"\n--- Resultados locales para: '{query}' ({brain_res['total_hits']} hallazgos) ---\n")
+                for i, r in enumerate(brain_res["results"], 1):
+                    print(f"[{i}] {r['name']} (Puntaje: {r['score']} | Confianza: {r.get('confidence', 0.0):.1%})")
+                    print(f"    Ruta: {r['path']}")
+                    if r.get("explanation"):
+                        print(f"    Motivo: {r['explanation']}")
+                    if r.get("snippet"):
+                        clean_snip = r['snippet'].replace('\r', ' ').replace('\n', ' ')
+                        print(f"    Fragmento: {clean_snip[:180]}...")
+                    print()
+            return brain_res
+    except Exception as exc:
+        pass
+
+    # Fallback sobre index.sqlite3 (documentos organizados en el jardín)
     db = db_connect(Path(rt['state_dir']) / 'index.sqlite3')
     results = {}
-    try:
-        for docid, dest, snippet, score in db.execute('''SELECT d.id,d.dest,snippet(fts_docs,0,'[',']','...',20),bm25(fts_docs)
-              FROM fts_docs JOIN chunks c ON c.id=fts_docs.rowid JOIN docs d ON d.id=c.doc_id
-              WHERE fts_docs MATCH ? ORDER BY bm25(fts_docs) LIMIT 20''',
-              (' OR '.join('"' + s.replace('"', '') + '"' for s in re.findall(r'\w+', query)[:12]),)):
-            results[docid] = {'path': dest, 'snippet': snippet, 'score': -float(score)}
-    except sqlite3.OperationalError:
-        pass
-    if cfg['embed_model'] in installed_models():
-        vecj = embedding(query, cfg['embed_model'], True)
-        if vecj:
-            qv = json.loads(vecj)
-            for docid, dest, emb in db.execute('SELECT d.id,d.dest,c.embedding FROM chunks c JOIN docs d ON d.id=c.doc_id WHERE c.embedding IS NOT NULL LIMIT 3000'):
-                v = json.loads(emb)
-                if len(v) != len(qv):
-                    continue
-                cosine = sum(a*b for a,b in zip(v, qv)) / (math.sqrt(sum(a*a for a in v))*math.sqrt(sum(b*b for b in qv)) + 1e-10)
-                entry = results.setdefault(docid, {'path': dest, 'snippet': '[coincidencia semantica]', 'score': 0})
-                entry['score'] += cosine
-    for row in sorted(results.values(), key=lambda r: r['score'], reverse=True)[:10]:
-        print(f"{row['path']}\n  {row['snippet'][:240]}\n")
+    tokens = re.findall(r'\w+', query)
+    if tokens:
+        fts_expr = ' OR '.join('"' + s.replace('"', '') + '"' for s in tokens[:12])
+        try:
+            for docid, dest, snippet, score in db.execute('''SELECT d.id,d.dest,snippet(fts_docs,0,'[',']','...',20),bm25(fts_docs)
+                  FROM fts_docs JOIN chunks c ON c.id=fts_docs.rowid JOIN docs d ON d.id=c.doc_id
+                  WHERE fts_docs MATCH ? ORDER BY bm25(fts_docs) LIMIT ?''',
+                  (fts_expr, limit * 2)):
+                results[docid] = {'doc_id': docid, 'path': dest, 'name': Path(dest).name, 'snippet': snippet, 'score': round(-float(score), 4), 'explanation': 'Coincidencia léxica en jardín index.sqlite3'}
+        except sqlite3.OperationalError:
+            pass
+
+    if cfg.get('embed_model') in installed_models():
+        try:
+            vecj = embedding(query, cfg['embed_model'], True)
+            if vecj:
+                qv = json.loads(vecj)
+                for docid, dest, emb in db.execute('SELECT d.id,d.dest,c.embedding FROM chunks c JOIN docs d ON d.id=c.doc_id WHERE c.embedding IS NOT NULL LIMIT 3000'):
+                    v = json.loads(emb)
+                    if len(v) != len(qv):
+                        continue
+                    cosine = sum(a*b for a,b in zip(v, qv)) / (math.sqrt(sum(a*a for a in v))*math.sqrt(sum(b*b for b in qv)) + 1e-10)
+                    if cosine >= 0.40:
+                        entry = results.setdefault(docid, {'doc_id': docid, 'path': dest, 'name': Path(dest).name, 'snippet': '[coincidencia semantica]', 'score': 0.0, 'explanation': ''})
+                        entry['score'] += round(cosine, 4)
+                        entry['explanation'] = f"Coincidencia semántica jardín (coseno {cosine:.3f})"
+        except Exception:
+            pass
     db.close()
+
+    sorted_res = sorted(results.values(), key=lambda r: r['score'], reverse=True)[:limit]
+    res = {
+        "status": "ok",
+        "query": query,
+        "mode": "fallback_index",
+        "total_hits": len(sorted_res),
+        "results": sorted_res
+    }
+    if format == "json":
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        if not sorted_res:
+            print(f"No se encontraron evidencias locales para: '{query}'")
+        else:
+            print(f"\n--- Resultados en Jardín para: '{query}' ({len(sorted_res)} hallazgos) ---\n")
+            for i, r in enumerate(sorted_res, 1):
+                print(f"[{i}] {r['name']} (Puntaje: {r['score']})")
+                print(f"    Ruta: {r['path']}")
+                print(f"    Fragmento: {r['snippet'][:180]}\n")
+    return res
 
 
 def ask(rt, cfg, query):
@@ -1099,6 +1163,9 @@ def main():
     parser.add_argument('--runtime', required=True)
     parser.add_argument('--config', required=True)
     parser.add_argument('--query', default='')
+    parser.add_argument('--limit', type=int, default=10)
+    parser.add_argument('--mode', choices=['hybrid', 'lexical', 'semantic'], default='hybrid')
+    parser.add_argument('--format', choices=['text', 'json'], default='text')
     parser.add_argument('--operation', default='')
     parser.add_argument('--max-items', type=int)
     args = parser.parse_args()
@@ -1111,7 +1178,7 @@ def main():
         with exclusive_lock(rt['state_dir']):
             return run(rt, cfg, args.max_items)
     elif args.command == 'search':
-        search(rt, cfg, args.query)
+        search(rt, cfg, args.query, limit=args.limit, mode=args.mode, format=args.format)
     elif args.command == 'ask':
         ask(rt, cfg, args.query)
     elif args.command == 'undo':

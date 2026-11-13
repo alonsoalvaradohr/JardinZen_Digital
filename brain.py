@@ -728,41 +728,243 @@ def status():
     except sqlite3.Error as exc:return {"status":"error","error":str(exc)}
 
 
+def _normalize_terms(query):
+    """Extrae términos y frases limpias para búsqueda simbólica y léxica."""
+    q = str(query or "").strip()
+    # Detectar frases exactas entre comillas
+    exact_phrases = re.findall(r'"([^"]+)"', q)
+    clean_q = re.sub(r'"[^"]+"', ' ', q)
+    stop = {
+        "que", "como", "cual", "cuales", "cuando", "donde", "para", "sobre", "esta", "este",
+        "estos", "estas", "una", "uno", "unos", "unas", "por", "con", "sin", "del", "las",
+        "los", "la", "el", "de", "en", "y", "o", "un", "al", "me", "mi", "tu", "sus", "indica",
+        "documento", "archivos", "archivo", "informe", "proyecto", "es", "son", "fue", "era",
+        "qué", "cómo", "cuál", "cuáles", "cuándo", "dónde", "quién", "quiénes"
+    }
+    raw_tokens = [t for t in re.findall(r"[\w.-]{2,}", clean_q, flags=re.UNICODE) if t.strip(".")]
+    terms = [t for t in raw_tokens if t.casefold() not in stop]
+    if not terms and raw_tokens:
+        terms = raw_tokens
+    return exact_phrases, terms
+
+
 def _query_embedding(query):
     result=_ollama("/api/embed",{"model":EMBED_MODEL,"input":query,"truncate":True},timeout=60)
     return result["embeddings"][0]
 
 
-def search(query,limit=8):
-    query=str(query or "").strip()[:500]
-    if not query:return {"status":"error","error":"Escribe una pregunta."}
-    db=_db()
-    lexical=[]; semantic=[]
-    stop={"que","como","cual","cuales","cuando","donde","para","sobre","esta","este","estos","estas","una","uno","unos","unas","por","con","sin","del","las","los","la","el","de","en","y","o","un","al","me","mi","tu","sus","indica","documento"}
-    terms=[t for t in re.findall(r"[\w-]{2,}",query,flags=re.UNICODE) if t.casefold() not in stop]
-    if terms:
-        match=" OR ".join('"'+t.replace('"','')+'"' for t in terms[:12])
-        try:
-            lexical=[dict(r) for r in db.execute("SELECT rowid AS id,path,name,snippet(raw_fts,2,'⟦','⟧',' … ',18) AS snippet,bm25(raw_fts) AS score FROM raw_fts WHERE raw_fts MATCH ? ORDER BY score LIMIT ?",(match,limit*3))]
-        except sqlite3.Error:pass
+def search(query, limit=10, mode="hybrid", min_score=None, explain=True):
+    """
+    Búsqueda híbrida nativa y explicable (JZ-024):
+    - FTS5 léxico BM25 con prefijos, frases exactas y ponderación por extensión/nombre.
+    - Búsqueda semántica vectorial local vía sqlite-vec y Ollama.
+    - Reciprocal Rank Fusion (RRF, k=60) con puntuación normalizada 0..1 y explicaciones transparentes.
+    - Boosting contextual de rutas canónicas (JardinZen, proyectos estructurados, extensiones prioritarias).
+    """
+    raw_query = str(query or "").strip()[:500]
+    if not raw_query:
+        return {"status": "error", "error": "Escribe una consulta de búsqueda válida."}
+
+    exact_phrases, terms = _normalize_terms(raw_query)
+    db = _db()
+    lexical = []
+    semantic = []
+    symbolic_hits = []
+
+    # 1. Búsqueda Simbólica Directa (Nombres de archivo y rutas exactas)
     try:
-        vector=_query_embedding(query)
-        _load_vec(db)
-        rows=db.execute("SELECT v.rowid AS chunk_id,v.distance,c.doc_id,d.path,d.name,c.body FROM (SELECT rowid,distance FROM vec_chunks WHERE embedding MATCH ? ORDER BY distance LIMIT ?) v JOIN chunks c ON c.id=v.rowid JOIN documents d ON d.id=c.doc_id ORDER BY v.distance",(json.dumps(vector),limit*3)).fetchall()
-        # La búsqueda vectorial siempre devuelve vecinos; descartar distancia
-        # alta para no presentar documentos ajenos como evidencia pertinente.
-        semantic=[dict(r) for r in rows if float(r["distance"]) <= 0.65]
-    except Exception:pass
+        sym_candidates = []
+        name_q = raw_query.replace("*", "").replace("%", "").strip()
+        if len(name_q) >= 2:
+            sym_rows = db.execute(
+                "SELECT id, path, name FROM documents WHERE name LIKE ? OR path LIKE ? LIMIT ?",
+                (f"%{name_q}%", f"%{name_q}%", limit * 2)
+            ).fetchall()
+            for rank, r in enumerate(sym_rows):
+                sym_candidates.append({
+                    "id": r["id"],
+                    "path": r["path"],
+                    "name": r["name"],
+                    "rank": rank + 1,
+                    "symbolic_match": "filename_or_path_like"
+                })
+        symbolic_hits = sym_candidates
+    except sqlite3.Error:
+        symbolic_hits = []
+
+    # 2. Búsqueda Léxica FTS5 (BM25)
+    fts_parts = []
+    for ep in exact_phrases[:3]:
+        clean_ep = ep.replace('"', '').strip()
+        if clean_ep:
+            fts_parts.append(f'"{clean_ep}"')
+    for t in terms[:10]:
+        clean_t = t.replace('"', '').strip()
+        if clean_t:
+            # Prefijo para soportar nombres y raíces morfológicas
+            fts_parts.append(f'"{clean_t}"*')
+
+    if fts_parts:
+        match_expr = " OR ".join(fts_parts)
+        try:
+            fts_rows = db.execute(
+                "SELECT rowid AS id, path, name, snippet(raw_fts, 2, '⟦', '⟧', ' … ', 18) AS snippet, bm25(raw_fts) AS bm25_score "
+                "FROM raw_fts WHERE raw_fts MATCH ? ORDER BY bm25_score LIMIT ?",
+                (match_expr, limit * 4)
+            ).fetchall()
+            lexical = [dict(r) for r in fts_rows]
+        except sqlite3.Error:
+            lexical = []
+
+    # 3. Búsqueda Semántica Vectorial (sqlite-vec)
+    semantic_error = None
+    if mode in ("hybrid", "semantic"):
+        try:
+            vector = _query_embedding(raw_query)
+            _load_vec(db)
+            # sqlite-vec soporta MATCH con k limit
+            v_rows = db.execute(
+                "SELECT v.rowid AS chunk_id, v.distance, c.doc_id, d.path, d.name, c.body "
+                "FROM (SELECT rowid, distance FROM vec_chunks WHERE embedding MATCH ? AND k=? ORDER BY distance) v "
+                "JOIN chunks c ON c.id=v.rowid JOIN documents d ON d.id=c.doc_id ORDER BY v.distance",
+                (json.dumps(vector), limit * 3)
+            ).fetchall()
+            # Distancia de distancia L2 en sqlite-vec: valores <= 1.15 indican cercanía conceptual
+            semantic = [dict(r) for r in v_rows if float(r["distance"]) <= 1.15]
+        except Exception as exc:
+            semantic_error = str(exc)
+
     db.close()
-    merged={}
-    for rank,row in enumerate(lexical):
-        key=row["id"];merged[key]={"doc_id":key,"path":row["path"],"name":row["name"],"snippet":row["snippet"],"lexical_rank":rank+1,"semantic_rank":None}
-    for rank,row in enumerate(semantic):
-        key=row["doc_id"]
-        entry=merged.setdefault(key,{"doc_id":key,"path":row["path"],"name":row["name"],"snippet":row["body"][:900],"lexical_rank":None})
-        entry["semantic_rank"]=rank+1;entry["distance"]=row["distance"]
-    results=sorted(merged.values(),key=lambda x:(min(x.get("lexical_rank") or 999,x.get("semantic_rank") or 999),x["path"]))[:limit]
-    return {"status":"ok","query":query,"results":results,"semantic_available":bool(semantic),"lexical_count":len(lexical)}
+
+    # 4. Fusión Recíproca de Rangos (RRF k=60) y Ponderación Contextual
+    RRF_K = 60.0
+    merged = {}
+
+    # Registro de coincidencias léxicas
+    for rank, row in enumerate(lexical, 1):
+        doc_id = row["id"]
+        entry = merged.setdefault(doc_id, {
+            "doc_id": doc_id,
+            "path": row["path"],
+            "name": row["name"],
+            "snippet": row.get("snippet", ""),
+            "lexical_rank": rank,
+            "semantic_rank": None,
+            "symbolic_rank": None,
+            "bm25_score": row.get("bm25_score"),
+            "distance": None,
+            "matched_by": ["lexical_fts5"]
+        })
+        entry["lexical_rank"] = rank
+        entry["bm25_score"] = row.get("bm25_score")
+        if "lexical_fts5" not in entry["matched_by"]:
+            entry["matched_by"].append("lexical_fts5")
+
+    # Registro de coincidencias simbólicas
+    for item in symbolic_hits:
+        doc_id = item["id"]
+        entry = merged.setdefault(doc_id, {
+            "doc_id": doc_id,
+            "path": item["path"],
+            "name": item["name"],
+            "snippet": "",
+            "lexical_rank": None,
+            "semantic_rank": None,
+            "symbolic_rank": item["rank"],
+            "bm25_score": None,
+            "distance": None,
+            "matched_by": ["symbolic_name"]
+        })
+        entry["symbolic_rank"] = item["rank"]
+        if "symbolic_name" not in entry["matched_by"]:
+            entry["matched_by"].append("symbolic_name")
+
+    # Registro de coincidencias semánticas
+    for rank, row in enumerate(semantic, 1):
+        doc_id = row["doc_id"]
+        entry = merged.setdefault(doc_id, {
+            "doc_id": doc_id,
+            "path": row["path"],
+            "name": row["name"],
+            "snippet": row["body"][:900] if row.get("body") else "",
+            "lexical_rank": None,
+            "semantic_rank": rank,
+            "symbolic_rank": None,
+            "bm25_score": None,
+            "distance": row["distance"],
+            "matched_by": ["semantic_vec"]
+        })
+        entry["semantic_rank"] = rank
+        entry["distance"] = row["distance"]
+        if not entry["snippet"] and row.get("body"):
+            entry["snippet"] = row["body"][:900]
+        if "semantic_vec" not in entry["matched_by"]:
+            entry["matched_by"].append("semantic_vec")
+
+    # Cálculo de puntuación RRF y boosts ontológicos
+    results = []
+    for doc_id, item in merged.items():
+        score = 0.0
+        explanations = []
+
+        if item["lexical_rank"]:
+            rrf_lex = 1.0 / (RRF_K + item["lexical_rank"])
+            score += rrf_lex * 1.2
+            explanations.append(f"FTS5 BM25 rango #{item['lexical_rank']} (+{rrf_lex * 1.2:.4f})")
+
+        if item["semantic_rank"]:
+            rrf_sem = 1.0 / (RRF_K + item["semantic_rank"])
+            sim_factor = max(0.0, 1.0 - (float(item["distance"]) / 1.5))
+            score += rrf_sem * (1.0 + sim_factor)
+            explanations.append(f"Vectorial semántico rango #{item['semantic_rank']} (dist {item['distance']:.3f}, +{rrf_sem * (1.0 + sim_factor):.4f})")
+
+        if item["symbolic_rank"]:
+            rrf_sym = 1.0 / (RRF_K + item["symbolic_rank"])
+            score += rrf_sym * 1.5
+            explanations.append(f"Coincidencia exacta de nombre/ruta rango #{item['symbolic_rank']} (+{rrf_sym * 1.5:.4f})")
+
+        # Ponderación contextual (ontología y árbol canónico)
+        path_lower = item["path"].casefold()
+        boost = 1.0
+        if "jardinzen" in path_lower:
+            boost *= 1.25
+            explanations.append("Boost ontológico: ruta canónica JardinZen (x1.25)")
+        if any(pri_dir in path_lower for pri_dir in ["referencias", "ingenieria", "administracion", "personal"]):
+            boost *= 1.15
+            explanations.append("Boost temático: categoría formal del jardín (x1.15)")
+        if any(path_lower.endswith(ext) for ext in [".md", ".docx", ".pdf", ".txt", ".json", ".csv", ".ino", ".py"]):
+            boost *= 1.10
+            explanations.append("Boost documental: formato informativo de alto valor (x1.10)")
+
+        # Penalización leve para artefactos efímeros o cachés internas
+        if any(penal in path_lower for penal in [".system_generated", "task-", "steps\\", "output.txt"]):
+            boost *= 0.70
+            explanations.append("Penalización contextual: log/paso efímero (x0.70)")
+
+        final_score = score * boost
+        item["score"] = round(final_score, 5)
+        item["confidence"] = round(min(1.0, final_score * 35.0), 3)
+        if explain:
+            item["explanation"] = "; ".join(explanations)
+        results.append(item)
+
+    # Ordenar por puntuación descendente
+    results.sort(key=lambda x: (x["score"], -len(x["matched_by"])), reverse=True)
+    if min_score is not None:
+        results = [r for r in results if r["score"] >= min_score]
+    results = results[:limit]
+
+    return {
+        "status": "ok",
+        "query": raw_query,
+        "mode": mode,
+        "total_hits": len(results),
+        "results": results,
+        "semantic_available": bool(semantic),
+        "semantic_error": semantic_error,
+        "lexical_count": len(lexical),
+        "symbolic_count": len(symbolic_hits)
+    }
 
 
 def ask(query):
@@ -776,6 +978,7 @@ def ask(query):
         result=_ollama("/api/chat",{"model":CHAT_MODEL,"messages":[{"role":"user","content":prompt}],"stream":False},timeout=180)
         return {**found,"answer":result.get("message",{}).get("content","")}
     except Exception as exc:return {**found,"answer":"No se pudo generar respuesta local: "+str(exc)[:300]}
+
 
 
 def reconcile(job_id=None):

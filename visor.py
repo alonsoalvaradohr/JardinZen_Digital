@@ -191,8 +191,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if route == "/api/brain/search":
             from urllib.parse import parse_qs
-            query = parse_qs(urlparse(self.path).query).get("q", [""])[0]
-            self._json(brain.search(query))
+            qs = parse_qs(urlparse(self.path).query)
+            query = qs.get("q", [""])[0]
+            limit = int(qs.get("limit", [10])[0])
+            mode = qs.get("mode", ["hybrid"])[0]
+            self._json(brain.search(query, limit=limit, mode=mode))
             return
         if route == "/api/overview":
             body = json.dumps(overview(), ensure_ascii=False).encode("utf-8")

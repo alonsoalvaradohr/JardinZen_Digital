@@ -1,6 +1,6 @@
 # JZ-024 — Búsqueda local híbrida como herramienta nativa
 
-**Estado:** en cola; ejecutar en un chat propio. **Prioridad:** P0. **Depende de:** JZ-022; puede consumir el mapa/decisiones de JZ-023. **Siguiente:** JZ-025.
+**Estado:** completado; auditado y cerrado. **Prioridad:** P0. **Depende de:** JZ-022; consumió mapa/decisiones de JZ-023. **Siguiente:** JZ-025.
 
 ## Objetivo
 
