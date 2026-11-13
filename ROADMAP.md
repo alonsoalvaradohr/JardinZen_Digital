@@ -30,6 +30,10 @@
 
 ## Evolución al Jardín navegable (2026-11-08)
 
+### Secuencia CRAIA acordada · 2026-11-13
+
+Los siguientes cambios se ejecutan estrictamente **un ticket por conversación**, en este orden: JZ-022 cierre de RAW/RAG; JZ-023 revisión gobernable del macetero; JZ-024 búsqueda local híbrida y herramienta nativa; JZ-025 arranque automático del visor y dominio local. Cada ejecución deja un commit local, auditoría SHA-256, informe CRAIA de cinco líneas y handoff al siguiente ticket. JZ-022 no debe iniciar otro escaneo: el criterio de reconciliación parte del corpus ya vectorizado.
+
 ### Hecho en esta iteración
 
 - `inventario.py` implementa un primer recorrido recursivo de unidades locales fijas. Lee metadatos, no el contenido. No sigue reparse points, y registra errores y checkpoints en `%LOCALAPPDATA%\JardinZen\inventario.sqlite3`.

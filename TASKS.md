@@ -1,7 +1,14 @@
-# TASKS — Secuencia concreta
+# TASKS — Secuencia CRAIA ejecutable
 
-- [ ] **JZ-018** Reparar salud/reinicio del visor; establecer Northstar y World Model; registrar verificación y commit local.
-- [ ] **JZ-017 siguiente iteración** Extracción/indexación semántica por archivo y asignación explicable de parcela/árbol/arbusto/rama; solo modo propuesta hasta autorización gobernada.
+Un chat y un commit de implementación por ticket. No ejecutar el siguiente ticket dentro de la conversación anterior.
+
+- [ ] **JZ-022** Cerrar/reconciliar RAW/RAG sin escanear desde cero. [Ticket](tickets/queued/JZ-022-cierre-reconciliacion-raw-rag.md)
+- [ ] **JZ-023** Resolver bandeja y decisiones del macetero. [Ticket](tickets/queued/JZ-023-macetero-revision-y-gobernanza.md)
+- [ ] **JZ-024** Investigar/implementar búsqueda local híbrida y herramienta CLI/MCP + skill. [Ticket](tickets/queued/JZ-024-busqueda-local-y-herramienta-nativa.md)
+- [ ] **JZ-025** Arranque automático separado del macetero y dominio local probado. [Ticket](tickets/queued/JZ-025-daemon-y-dominio-local.md)
+- [ ] Tras JZ-025, entregar los cuatro commits e informes CRAIA y esperar del usuario el alcance del ticket 5.
+
+Las tareas F0–F6 de abajo son hitos de producto, no instrucciones para saltarse la secuencia JZ anterior.
 
 - [ ] **F0** Iniciar `INICIAR.cmd`: resolver rutas oficiales Windows; crear macetas y jardín físicos, SQLite y `STATE.md`.
 - [ ] **F0.1** Comprobar que el estado se persiste en `%LOCALAPPDATA%\JardinZen`.
