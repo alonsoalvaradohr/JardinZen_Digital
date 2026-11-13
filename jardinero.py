@@ -124,17 +124,34 @@ def clean_component(value, limit=64):
     return raw
 
 
-def denied(path):
-    parts = [p.lower() for p in Path(path).parts]
-    name = Path(path).name.lower()
+def denied(path, pots=None):
+    p = Path(path).resolve(strict=False)
+    name = p.name.lower()
+    suffix = p.suffix.lower()
+    # Si se especifican macetas o se detecta que el elemento está dentro de una maceta autorizada,
+    # evaluar las carpetas bloqueadas relativamente a la raíz de la maceta para no rechazar
+    # rutas legítimas creadas bajo temporales del sistema que contengan 'appdata'.
+    if pots:
+        for pot_raw in pots:
+            if not pot_raw:
+                continue
+            pot_root = Path(pot_raw).resolve(strict=False)
+            try:
+                rel = p.relative_to(pot_root)
+                rel_parts = [part.lower() for part in rel.parts]
+                return bool(set(rel_parts) & BLOCK_DIR or name in BLOCK_NAMES or
+                            suffix in BLOCK_EXT or any(k in name for k in BLOCK_GLOBS))
+            except ValueError:
+                continue
+    parts = [part.lower() for part in p.parts]
     return bool(set(parts) & BLOCK_DIR or name in BLOCK_NAMES or
-                Path(name).suffix in BLOCK_EXT or any(k in name for k in BLOCK_GLOBS))
+                suffix in BLOCK_EXT or any(k in name for k in BLOCK_GLOBS))
 
 
-def safe_tree(path, max_files=3000):
+def safe_tree(path, max_files=3000, pots=None):
     # No follow: symlinks, junctions and reparse points never accepted.
     seen = 0
-    if path.is_symlink() or is_reparse(path) or denied(path):
+    if path.is_symlink() or is_reparse(path) or denied(path, pots=pots):
         return False
     if path.is_file():
         return True
@@ -142,7 +159,7 @@ def safe_tree(path, max_files=3000):
         for name in dirs + files:
             entry = Path(root) / name
             seen += 1
-            if seen > max_files or denied(entry) or entry.is_symlink() or is_reparse(entry):
+            if seen > max_files or denied(entry, pots=pots) or entry.is_symlink() or is_reparse(entry):
                 return False
     return True
 
@@ -353,8 +370,25 @@ def db_connect(path):
       END;
       CREATE TABLE IF NOT EXISTS decisions(
         src TEXT PRIMARY KEY, status TEXT NOT NULL, reason TEXT NOT NULL,
-        seen_at TEXT NOT NULL);
+        seen_at TEXT NOT NULL, human_reason TEXT, category TEXT, evidence TEXT,
+        proposed_domain TEXT, proposed_project TEXT, proposed_destination TEXT,
+        confidence REAL, sample_preview TEXT, user_action TEXT, action_notes TEXT,
+        action_at TEXT);
+      CREATE TABLE IF NOT EXISTS decision_history(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, src TEXT NOT NULL, previous_status TEXT,
+        new_status TEXT NOT NULL, action TEXT NOT NULL, reason TEXT, destination TEXT,
+        notes TEXT, recorded_at TEXT NOT NULL);
     ''')
+    cols = [c[1] for c in db.execute('PRAGMA table_info(decisions)').fetchall()]
+    for col_name, col_type in [
+        ('human_reason', 'TEXT'), ('category', 'TEXT'), ('evidence', 'TEXT'),
+        ('proposed_domain', 'TEXT'), ('proposed_project', 'TEXT'),
+        ('proposed_destination', 'TEXT'), ('confidence', 'REAL'),
+        ('sample_preview', 'TEXT'), ('user_action', 'TEXT'),
+        ('action_notes', 'TEXT'), ('action_at', 'TEXT')
+    ]:
+        if col_name not in cols:
+            db.execute(f'ALTER TABLE decisions ADD COLUMN {col_name} {col_type}')
     db.commit()
     return db
 
@@ -614,9 +648,9 @@ def run(rt, cfg, max_items=None):
             run_status(run_id, 'running', 'checking_item', item, count,
                        items_examined=examined, items_seen=seen, max_items=max_items)
             reason = ('hidden' if item.name.startswith('.') else
-                      'protected_or_secret' if denied(item) else
+                      'protected_or_secret' if denied(item, pots=rt.get('pots')) else
                       'temporary_extension' if item.suffix.lower() in SKIP_EXT else
-                      'unsafe_tree' if not safe_tree(item) else None)
+                      'unsafe_tree' if not safe_tree(item, pots=rt.get('pots')) else None)
             if reason:
                 count['skipped'] += 1
                 log('ITEM_SKIPPED', run_id=run_id, source=str(item), reason=reason)
@@ -660,8 +694,10 @@ def run(rt, cfg, max_items=None):
                                items_examined=examined, items_seen=seen, max_items=max_items)
                     continue
                 if not sample.strip():
-                    db.execute('REPLACE INTO decisions(src,status,reason,seen_at) VALUES (?,?,?,?)',
-                               (str(item), 'REVIEW', current_sig, timestamp()))
+                    human = 'Sin texto extraíble (formato binario, imagen o 3D)'
+                    db.execute('''REPLACE INTO decisions(src,status,reason,seen_at,human_reason,category,evidence,sample_preview)
+                                  VALUES (?,?,?,?,?,?,?,?)''',
+                               (str(item), 'REVIEW', current_sig, timestamp(), human, 'no_extractable_text', f'Extensión {item.suffix.lower()}', ''))
                     db.commit()
                     count['review'] += 1
                     log('ITEM_REVIEW', run_id=run_id, source=str(item), reason='no_extractable_text')
@@ -674,8 +710,13 @@ def run(rt, cfg, max_items=None):
                 log('ITEM_CLASSIFIED', run_id=run_id, source=str(item), domain=verdict['domain'],
                     project=verdict['project'], description=verdict['description'], confidence=verdict['confidence'])
                 if verdict['domain'] not in DOMAINS or not (0 <= verdict['confidence'] <= 1) or verdict['confidence'] < cfg.get('min_confidence', .85):
-                    db.execute('REPLACE INTO decisions(src,status,reason,seen_at) VALUES (?,?,?,?)',
-                               (str(item), 'REVIEW', current_sig, timestamp()))
+                    human = f"Confianza insuficiente ({verdict['confidence']:.2f} < {cfg.get('min_confidence', .85)})"
+                    ev_text = f"Propuesta: {verdict['domain']}/{verdict['project']} - {verdict.get('reason','')}"
+                    db.execute('''REPLACE INTO decisions(src,status,reason,seen_at,human_reason,category,evidence,
+                                  proposed_domain,proposed_project,confidence,sample_preview)
+                                  VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
+                               (str(item), 'REVIEW', current_sig, timestamp(), human, 'low_confidence_or_invalid',
+                                ev_text, verdict['domain'], verdict['project'], verdict['confidence'], sample[:300]))
                     db.commit()
                     count['review'] += 1
                     log('ITEM_REVIEW', run_id=run_id, source=str(item), reason='low_confidence_or_invalid',
@@ -695,8 +736,12 @@ def run(rt, cfg, max_items=None):
                     count['error'] += 1
                     stage = 'move_error_reconciliation_required'
                 else:
-                    db.execute('REPLACE INTO decisions(src,status,reason,seen_at) VALUES (?,?,?,?)',
-                               (str(item), 'REVIEW', current_sig, timestamp()))
+                    human = 'Colisión de nombres o duplicado pendiente de revisión'
+                    db.execute('''REPLACE INTO decisions(src,status,reason,seen_at,human_reason,category,evidence,
+                                  proposed_domain,proposed_project,confidence,sample_preview)
+                                  VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
+                               (str(item), 'REVIEW', current_sig, timestamp(), human, 'duplicate_or_conflict',
+                                status, verdict['domain'], verdict['project'], verdict['confidence'], sample[:300]))
                     db.commit()
                     count['review'] += 1
                     stage = 'review_duplicate_or_conflict'
@@ -772,6 +817,246 @@ def ask(rt, cfg, query):
                             'messages': [{'role': 'user','content': prompt}],
                             'options': {'temperature': 0, 'num_thread': 2}}, timeout=240)
     print(res.get('message', {}).get('content', '').strip())
+
+
+def get_review_queue(rt, cfg=None):
+    """Retorna la cola reconciliada de elementos en REVIEW y estado de macetas."""
+    state_dir = Path(rt['state_dir'])
+    db = db_connect(state_dir / 'index.sqlite3')
+    db.row_factory = sqlite3.Row
+
+    # Leer historial de logs para contexto de decisiones previas
+    logs = state_dir / 'logs'
+    classified_logs = {}
+    review_logs = {}
+    if logs.is_dir():
+        for f in sorted(logs.glob('jardinero-*.jsonl')):
+            try:
+                for line in f.read_text(encoding='utf-8', errors='replace').splitlines():
+                    if not line.strip():
+                        continue
+                    item = json.loads(line)
+                    ev = item.get('event')
+                    src = item.get('source')
+                    if ev == 'ITEM_CLASSIFIED' and src:
+                        classified_logs[src] = item
+                    elif ev == 'ITEM_REVIEW' and src:
+                        review_logs[src] = item
+            except OSError:
+                pass
+
+    rows = db.execute('''SELECT src, status, reason, seen_at, human_reason, category,
+                                evidence, proposed_domain, proposed_project, proposed_destination,
+                                confidence, sample_preview, user_action, action_notes, action_at
+                         FROM decisions ORDER BY seen_at DESC''').fetchall()
+
+    items = []
+    counts_by_category = {}
+    for r in rows:
+        d = dict(r)
+        src = d['src']
+        path = Path(src)
+        exists = path.exists()
+        d['exists'] = exists
+        d['name'] = path.name
+        d['is_dir'] = path.is_dir() if exists else False
+        d['bytes'] = path.stat().st_size if exists and path.is_file() else 0
+        d['modified'] = dt.datetime.fromtimestamp(path.stat().st_mtime, dt.timezone.utc).isoformat() if exists else None
+
+        rev_ev = review_logs.get(src, {})
+        class_ev = classified_logs.get(src, {})
+
+        if not exists:
+            d['category'] = 'missing'
+            d['human_reason'] = d.get('human_reason') or 'Archivo o carpeta ya no existe en la maceta (origen ausente)'
+            d['evidence'] = 'No encontrado en el disco'
+        elif not d.get('category') or d.get('category') == 'REVIEW':
+            if rev_ev.get('reason') == 'no_extractable_text':
+                d['category'] = 'no_extractable'
+                d['human_reason'] = 'Sin texto extraíble (formato binario, imagen o 3D)'
+                d['evidence'] = f'Extensión {path.suffix.lower()}'
+            elif rev_ev.get('reason') == 'low_confidence_or_invalid':
+                d['category'] = 'low_confidence'
+                conf = class_ev.get('confidence', d.get('confidence'))
+                d['human_reason'] = f'Confianza insuficiente ({conf})'
+                d['evidence'] = f"Propuesto {class_ev.get('domain','')}/{class_ev.get('project','')}"
+            elif rev_ev.get('reason') == 'size_limit':
+                d['category'] = 'size_limit'
+                d['human_reason'] = 'Excede el límite de tamaño configurado'
+            elif path.is_file() and path.suffix.lower() in ('.jpg', '.jpeg', '.png', '.mp4', '.3mf', '.gcode', '.zip'):
+                d['category'] = 'no_extractable'
+                d['human_reason'] = 'Sin texto extraíble (formato binario, imagen, multimedia o comprimido)'
+                d['evidence'] = f'Extensión {path.suffix.lower()}'
+            elif path.is_dir():
+                d['category'] = 'review'
+                d['human_reason'] = 'Carpeta en revisión pendiente de confirmación'
+            else:
+                d['category'] = 'review'
+                d['human_reason'] = 'En observación para revisión manual'
+
+        cat = d.get('category', 'review')
+        counts_by_category[cat] = counts_by_category.get(cat, 0) + 1
+        items.append(d)
+
+    # Identificar elementos en las macetas que son omitidos por política (secretos, enlaces, etc.)
+    skipped_in_pots = []
+    pots = [Path(p) for p in rt.get('pots', [])]
+    known_srcs = set(i['src'] for i in items)
+    for pot in pots:
+        if not pot.is_dir():
+            continue
+        try:
+            for entry in sorted(pot.iterdir()):
+                if str(entry) in known_srcs:
+                    continue
+                reason = ('hidden' if entry.name.startswith('.') else
+                          'protected_or_secret' if denied(entry, pots=rt.get('pots')) else
+                          'temporary_extension' if entry.suffix.lower() in SKIP_EXT else
+                          'unsafe_tree' if not safe_tree(entry, pots=rt.get('pots')) else None)
+                if not reason:
+                    try:
+                        sample = sample_item(entry)
+                        if PRIVATE_PATTERN.search(sample):
+                            reason = 'sensitive_pattern'
+                    except Exception:
+                        pass
+                if reason:
+                    cat_name = ('sensitive' if reason == 'sensitive_pattern' else
+                                'unsafe_tree' if reason == 'unsafe_tree' else
+                                'protected_or_secret' if reason == 'protected_or_secret' else 'skipped_policy')
+                    skipped_in_pots.append({
+                        'src': str(entry),
+                        'name': entry.name,
+                        'exists': True,
+                        'is_dir': entry.is_dir(),
+                        'category': cat_name,
+                        'reason': reason,
+                        'human_reason': ('Patrón de identificación personal sensible detectado' if reason == 'sensitive_pattern' else
+                                        'Árbol no seguro (enlaces simbólicos, reparse points o demasiados archivos)' if reason == 'unsafe_tree' else
+                                        'Ruta protegida o patrón de secreto detectado' if reason == 'protected_or_secret' else
+                                        'Omitido por política de exclusión conservadora'),
+                        'bytes': entry.stat().st_size if entry.is_file() else 0
+                    })
+                    counts_by_category[cat_name] = counts_by_category.get(cat_name, 0) + 1
+        except OSError:
+            pass
+
+    history = [dict(h) for h in db.execute('''SELECT id, src, previous_status, new_status, action,
+                                                     reason, destination, notes, recorded_at
+                                              FROM decision_history ORDER BY recorded_at DESC LIMIT 50''').fetchall()]
+    db.close()
+
+    return {
+        'total_in_review': len(items),
+        'items': items,
+        'skipped_in_pots': skipped_in_pots,
+        'counts_by_category': counts_by_category,
+        'history': history
+    }
+
+
+def update_decision_action(rt, src, action, domain=None, project=None, destination=None, notes=None):
+    """Registra y ejecuta una acción de gobernanza manual sobre un elemento de la cola REVIEW.
+    
+    Acciones autorizadas:
+    - 'approve': aprueba el destino propuesto o manual y ejecuta el trasplante físico seguro.
+    - 'correct': corrige el dominio/proyecto/destino propuesto y actualiza la propuesta.
+    - 'keep': mantiene el elemento explícitamente en observación (REVIEW) con notas.
+    - 'dismiss': descarta la sugerencia (lo mantiene en maceta marcado como descartado).
+    - 'retry': limpia el estado de revisión para forzar reclasificación en la siguiente corrida.
+    """
+    state_dir = Path(rt['state_dir'])
+    db = db_connect(state_dir / 'index.sqlite3')
+    db.row_factory = sqlite3.Row
+
+    row = db.execute('SELECT * FROM decisions WHERE src=?', (src,)).fetchone()
+    prev_status = row['status'] if row else 'UNKNOWN'
+    now_ts = timestamp()
+
+    if action == 'retry':
+        with db:
+            db.execute('DELETE FROM decisions WHERE src=?', (src,))
+            db.execute('''INSERT INTO decision_history(src, previous_status, new_status, action, reason, notes, recorded_at)
+                          VALUES (?,?,?,?,?,?,?)''',
+                       (src, prev_status, 'PENDING_RETRY', 'retry', 'Usuario solicitó reclasificar', notes, now_ts))
+        db.close()
+        log('DECISION_RETRY', source=src, notes=notes)
+        return {'status': 'ok', 'action': 'retry', 'src': src}
+
+    if action == 'keep':
+        with db:
+            db.execute('''UPDATE decisions SET user_action=?, action_notes=?, action_at=? WHERE src=?''',
+                       ('keep', notes, now_ts, src))
+            db.execute('''INSERT INTO decision_history(src, previous_status, new_status, action, reason, notes, recorded_at)
+                          VALUES (?,?,?,?,?,?,?)''',
+                       (src, prev_status, 'REVIEW', 'keep', 'Mantenido explícitamente en observación', notes, now_ts))
+        db.close()
+        log('DECISION_KEEP', source=src, notes=notes)
+        return {'status': 'ok', 'action': 'keep', 'src': src}
+
+    if action == 'dismiss':
+        with db:
+            db.execute('''UPDATE decisions SET status='DISMISSED', user_action=?, action_notes=?, action_at=? WHERE src=?''',
+                       ('dismiss', notes, now_ts, src))
+            db.execute('''INSERT INTO decision_history(src, previous_status, new_status, action, reason, notes, recorded_at)
+                          VALUES (?,?,?,?,?,?,?)''',
+                       (src, prev_status, 'DISMISSED', 'dismiss', 'Propuesta descartada por el usuario', notes, now_ts))
+        db.close()
+        log('DECISION_DISMISSED', source=src, notes=notes)
+        return {'status': 'ok', 'action': 'dismiss', 'src': src}
+
+    if action == 'correct':
+        with db:
+            db.execute('''UPDATE decisions SET proposed_domain=?, proposed_project=?,
+                          proposed_destination=?, user_action=?, action_notes=?, action_at=? WHERE src=?''',
+                       (domain, project, destination, 'correct', notes, now_ts, src))
+            db.execute('''INSERT INTO decision_history(src, previous_status, new_status, action, reason, destination, notes, recorded_at)
+                          VALUES (?,?,?,?,?,?,?,?)''',
+                       (src, prev_status, 'REVIEW', 'correct', f'Destino corregido: {domain}/{project}', destination, notes, now_ts))
+        db.close()
+        log('DECISION_CORRECTED', source=src, domain=domain, project=project, destination=destination)
+        return {'status': 'ok', 'action': 'correct', 'src': src, 'domain': domain, 'project': project, 'destination': destination}
+
+    if action == 'approve':
+        # Trasplante físico seguro auditado
+        path = Path(src)
+        if not path.exists():
+            db.close()
+            raise RuntimeError(f'El origen no existe: {src}')
+        if not any(child_of(path, pot) for pot in rt['pots']):
+            db.close()
+            raise RuntimeError('Origen fuera de las macetas autorizadas')
+
+        # Determinar destino
+        dom = domain or (row['proposed_domain'] if row else None) or 'Referencias'
+        proj = project or (row['proposed_project'] if row else None) or clean_component(path.stem if path.is_file() else path.name, 45)
+        desc = clean_component(path.stem if path.is_file() else path.name, 65)
+
+        verdict = {'domain': dom, 'project': proj, 'description': desc, 'confidence': 1.0, 'reason': notes or 'Aprobado manualmente por el usuario'}
+        digest = sha256(path)
+        sample = sample_item(path)
+        cfg_runtime = {'classify_model': 'manual', 'embed_model': 'none', 'max_backup_bytes': 1_500_000_000,
+                       '_garden_root': rt['garden_root']}
+
+        status = migrate(db, rt, path, verdict, cfg_runtime, digest, sample, embed_ready=False)
+        if status == 'COMPLETE':
+            with db:
+                db.execute('''UPDATE decisions SET status='RESOLVED_MOVED', user_action=?, action_notes=?, action_at=? WHERE src=?''',
+                           ('approve', notes, now_ts, src))
+                dest_row = db.execute('SELECT dest FROM moves WHERE src=? ORDER BY created_at DESC LIMIT 1', (src,)).fetchone()
+                dest_path = dest_row[0] if dest_row else ''
+                db.execute('''INSERT INTO decision_history(src, previous_status, new_status, action, reason, destination, notes, recorded_at)
+                              VALUES (?,?,?,?,?,?,?,?)''',
+                           (src, prev_status, 'RESOLVED_MOVED', 'approve', 'Aprobado y movido físicamente', dest_path, notes, now_ts))
+            db.close()
+            log('DECISION_APPROVED_AND_MOVED', source=src, destination=dest_path)
+            return {'status': 'ok', 'action': 'approve', 'src': src, 'move_status': status, 'dest': dest_path}
+        else:
+            db.close()
+            raise RuntimeError(f'Fallo al mover físicamente el elemento: {status}')
+
+    db.close()
+    raise ValueError(f'Acción no reconocida: {action}')
 
 
 def undo(rt, op):

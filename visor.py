@@ -17,6 +17,7 @@ import inventario
 import proyectos
 import propuestas
 import brain
+import jardinero
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("JARDINERO_VIEWER_PORT", "8765"))
@@ -124,8 +125,13 @@ def overview():
                 max(created_at) AS latest FROM docs GROUP BY domain, project ORDER BY domain, project""")]
             payload["moves"] = [dict(row) for row in db.execute("""SELECT src, dest, digest, status, created_at
                 FROM moves ORDER BY created_at DESC LIMIT 40""")]
-            payload["reviews"] = [dict(row) for row in db.execute("""SELECT src, seen_at FROM decisions
-                WHERE status='REVIEW' ORDER BY seen_at DESC LIMIT 40""")]
+            payload["reviews"] = [dict(row) for row in db.execute("""SELECT src, status, reason, seen_at,
+                human_reason, category, evidence, proposed_domain, proposed_project, proposed_destination,
+                confidence, user_action, action_notes, action_at FROM decisions
+                WHERE status='REVIEW' ORDER BY seen_at DESC""")]
+            review_data = jardinero.get_review_queue(runtime)
+            payload["review_queue"] = review_data
+            payload["totals"]["reviews"] = review_data["total_in_review"]
     except (sqlite3.Error, OSError) as exc:
         payload["error"] = f"No se pudo leer SQLite en modo seguro: {exc}"
     return payload
@@ -176,6 +182,10 @@ class Handler(BaseHTTPRequestHandler):
             path = parse_qs(urlparse(self.path).query).get("path", [""])[0]
             self._json(proyectos.detail(path))
             return
+        if route == "/api/reviews/queue":
+            runtime = read_json(RUNTIME_FILE, {})
+            self._json(jardinero.get_review_queue(runtime))
+            return
         if route == "/api/proposals/status":
             self._json(propuestas.status())
             return
@@ -210,6 +220,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
+        if route == "/api/reviews/action":
+            try:
+                length = min(int(self.headers.get("Content-Length", "0")), 8192)
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                runtime = read_json(RUNTIME_FILE, {})
+                src = payload.get("src")
+                action = payload.get("action")
+                domain = payload.get("domain")
+                project = payload.get("project")
+                destination = payload.get("destination")
+                notes = payload.get("notes")
+                res = jardinero.update_decision_action(runtime, src, action, domain, project, destination, notes)
+                self._json(res)
+            except Exception as exc:
+                self._json({"status": "error", "error": f"{type(exc).__name__}: {exc}"}, 400)
+            return
         if route == "/api/brain/ask":
             try:
                 length = min(int(self.headers.get("Content-Length", "0")), 4096)

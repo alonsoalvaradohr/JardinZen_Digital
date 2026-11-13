@@ -1,6 +1,6 @@
 # JZ-023 — Macetero: revisión y gobernanza
 
-**Estado:** en cola; ejecutar en un chat propio. **Prioridad:** P0. **Depende de:** JZ-022. **Siguiente:** JZ-024.
+**Estado:** implementado / cerrado. **Prioridad:** P0. **Depende de:** JZ-022. **Siguiente:** JZ-024.
 
 ## Objetivo
 
