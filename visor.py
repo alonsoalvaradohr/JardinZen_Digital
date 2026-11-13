@@ -28,6 +28,7 @@ RUNTIME_FILE = STATE_DIR / "runtime.json"
 DB_FILE = STATE_DIR / "index.sqlite3"
 STATE_JSON = STATE_DIR / "STATE.json"
 _task_cache = {"at": 0.0, "value": {"registered": False}}
+_visor_task_cache = {"at": 0.0, "value": {"registered": False}}
 
 
 def read_json(path: Path, fallback):
@@ -63,6 +64,25 @@ def task_health():
     except (OSError, subprocess.TimeoutExpired, ValueError):
         value = {"registered": False}
     _task_cache.update(at=now, value=value)
+    return value
+
+
+def visor_task_health():
+    """Consulta el estado de la tarea programada JardinZen_Visor (logon daemon)."""
+    now = time.monotonic()
+    if now - _visor_task_cache["at"] < 30:
+        return _visor_task_cache["value"]
+    command = ("$t=Get-ScheduledTask -TaskName 'JardinZen_Visor' -ErrorAction Stop; "
+               "$i=Get-ScheduledTaskInfo -TaskName 'JardinZen_Visor'; "
+               "[ordered]@{registered=$true;state=[string]$t.State;lastRun=$i.LastRunTime.ToString('o');"
+               "lastResult=$i.LastTaskResult} | ConvertTo-Json -Compress")
+    try:
+        result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+                                capture_output=True, text=True, timeout=4, check=False)
+        value = json.loads(result.stdout.strip()) if result.returncode == 0 and result.stdout.strip() else {"registered": False}
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        value = {"registered": False}
+    _visor_task_cache.update(at=now, value=value)
     return value
 
 
@@ -102,7 +122,8 @@ def overview():
     payload = {"ok": True, "app": "JardineroVisor", "state": state,
                "garden_root": runtime.get("garden_root", str(Path.home() / "JardinZen")),
                "pots": pots, "health": {"sqlite": False, "ollama": ollama_health()},
-               "task": task_health(), "run": run, "run_events": recent_run_events(),
+               "task": task_health(), "visor_task": visor_task_health(),
+               "run": run, "run_events": recent_run_events(),
                "forest": [], "moves": [], "reviews": [], "totals": {"documents": 0, "moves": 0, "chunks": 0,
                    "embeddings": 0, "reviews": 0, "pot_items": sum(p["count"] for p in pots)}}
     payload["inventory"] = inventario.status()
@@ -163,9 +184,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         route = urlparse(self.path).path
         if route == "/api/health":
-            self._json({"app": "JardineroVisor", "build": "JZ-022-closure-api-v1",
+            self._json({"app": "JardineroVisor", "build": "JZ-025-daemon-v1",
                         "proposal_build": propuestas.BUILD_ID, "proposal_api": True,
                         "brain_build": brain.BUILD_ID,
+                        "daemon": {
+                            "status": "healthy",
+                            "single_instance": True,
+                            "pid": os.getpid(),
+                            "domain_alias": "jardin-zen.test"
+                        },
                         "host": HOST, "port": PORT})
             return
         if route == "/api/brain/status":

@@ -1,6 +1,13 @@
 ﻿$ErrorActionPreference = 'Stop'
 $port = 8765
 $url = "http://127.0.0.1:$port"
+$targetUrl = $url
+try {
+    $hosts = Get-Content -LiteralPath "$env:SystemRoot\System32\drivers\etc\hosts" -Raw -ErrorAction SilentlyContinue
+    if ($hosts -and $hosts -match "(?m)^\s*127\.0\.0\.1\s+jardin-zen\.test") {
+        $targetUrl = "http://jardin-zen.test:$port"
+    }
+} catch { }
 $script = Join-Path $PSScriptRoot 'visor.py'
 $python = $null
 $prefix = @()
@@ -30,8 +37,8 @@ foreach ($process in $ownedProcesses) {
         if ($runtimeProcess -and (Test-Path -LiteralPath $sourcePath) -and (Get-Item -LiteralPath $sourcePath).LastWriteTime -gt $runtimeProcess.StartTime) { $sourceNewer = $true }
     }
 }
-if ($ownedProcesses.Count -eq 1 -and $owners.Count -eq 1 -and $response -and $health -and -not $sourceNewer -and $health.proposal_api -and $health.proposal_build -eq 'jz018-paginated-v3' -and $health.brain_build -eq 'jz022-closure-reconciliation-v1' -and $health.build -eq 'JZ-022-closure-api-v1') {
-    Start-Process $url
+if ($ownedProcesses.Count -eq 1 -and $owners.Count -eq 1 -and $response -and $health -and -not $sourceNewer -and $health.proposal_api -and $health.proposal_build -eq 'jz018-paginated-v3' -and $health.brain_build -eq 'jz022-closure-reconciliation-v1' -and ($health.build -eq 'JZ-025-daemon-v1' -or $health.build -eq 'JZ-022-closure-api-v1')) {
+    Start-Process $targetUrl
     exit 0
 }
 foreach ($process in $ownedProcesses) { Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop }
@@ -76,7 +83,7 @@ for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Milliseconds 400
     try {
         $health = Invoke-RestMethod -Uri "$url/api/health" -TimeoutSec 1
-        if ($health.proposal_api -and $health.proposal_build -eq 'jz018-paginated-v3' -and $health.brain_build -eq 'jz022-closure-reconciliation-v1' -and $health.build -eq 'JZ-022-closure-api-v1') { $ready = $true; break }
+        if ($health.proposal_api -and $health.proposal_build -eq 'jz018-paginated-v3' -and $health.brain_build -eq 'jz022-closure-reconciliation-v1' -and ($health.build -eq 'JZ-025-daemon-v1' -or $health.build -eq 'JZ-022-closure-api-v1')) { $ready = $true; break }
     } catch { }
 }
 if (-not $ready) {
@@ -84,4 +91,4 @@ if (-not $ready) {
     if (Test-Path -LiteralPath $stderrLog) { $diagnostic = (Get-Content -LiteralPath $stderrLog -Tail 8 -ErrorAction SilentlyContinue) -join ' ' }
     throw "El visor no respondió con el build esperado en $url. $diagnostic"
 }
-Start-Process $url
+Start-Process $targetUrl
