@@ -31,7 +31,7 @@ RAW_DIR = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "JardinZen" / 
 OLLAMA = "http://127.0.0.1:11434"
 EMBED_MODEL = "qwen3-embedding:0.6b"
 CHAT_MODEL = "qwen2.5:3b"
-BUILD_ID = "jz021-recovery-acceleration-v1"
+BUILD_ID = "jz022-closure-reconciliation-v1"
 PARSER_VERSION = "jz019-extract-v1"
 CHUNK_CHARS = 1800
 CHUNK_OVERLAP = 250
@@ -778,9 +778,45 @@ def ask(query):
     except Exception as exc:return {**found,"answer":"No se pudo generar respuesta local: "+str(exc)[:300]}
 
 
+def reconcile(job_id=None):
+    """Reconcile and idempotently close job 1 if inventory traversal and embeddings are truly complete."""
+    global _thread, _active_job_id
+    with _lock:
+        if _thread and _thread.is_alive():
+            return {"status": "error", "error": "Hay un worker activo en ejecución; pause o detenga antes de reconciliar."}
+        db = _db()
+        job = _job_row(db, job_id)
+        if not job:
+            db.close()
+            return {"status": "error", "error": "No se encontró el job solicitado."}
+        jid = job["id"]
+        total_chunks = db.execute("SELECT count(*) FROM chunks INDEXED BY chunks_state_id").fetchone()[0]
+        embedded_chunks = db.execute("SELECT count(*) FROM chunks INDEXED BY chunks_state_id WHERE state='embedded'").fetchone()[0]
+        pending_chunks = db.execute("SELECT count(*) FROM chunks INDEXED BY chunks_state_id WHERE state='pending'").fetchone()[0]
+        scanned = int(job["scanned"] or 0)
+        total_items = int(job["total_items"] or 0)
+
+        # Solo marcar complete si el recorrido de inventario llegó al 100%, todos los chunks están embebidos y no hay pendientes
+        if scanned >= total_items and pending_chunks == 0 and total_chunks > 0 and embedded_chunks == total_chunks:
+            now = _now()
+            # Cuadrar contador acumulado del job con el conteo real de chunks embebidos
+            db.execute("UPDATE jobs SET status='complete', phase='complete', embedded=?, finished_at=coalesce(finished_at, ?), updated_at=?, error=NULL WHERE id=?",
+                       (embedded_chunks, now, now, jid))
+            db.execute("INSERT INTO job_events(job_id, created_at, event, phase, detail) VALUES(?,?,?,?,?)",
+                       (jid, now, "reconciled_complete", "complete",
+                        f"Reconciliación verificada JZ-022: {scanned}/{total_items} escaneados, {embedded_chunks}/{total_chunks} chunks embebidos, 0 pendientes. Cierre terminal idempotente."))
+            _commit_retry(db)
+            db.close()
+            return {"status": "ok", "action": "reconciled_complete", "job_id": jid, "scanned": scanned, "total_items": total_items, "embedded": embedded_chunks, "pending": pending_chunks}
+        db.close()
+        return {"status": "noop", "action": "conditions_not_met", "job_id": jid, "scanned": scanned, "total_items": total_items, "embedded": embedded_chunks, "pending": pending_chunks}
+
+
 def resume_if_active():
     global _thread,_active_job_id
     try:
+        # Reconciliar de forma idempotente jobs que completaron escaneo y drenado
+        reconcile()
         # Si un cierre dejó varios jobs marcados running, reanudar el de mayor
         # avance e interrumpir los demás para impedir dos escritores concurrentes.
         # `draining_embeddings` también es trabajo activo: tras un apagado
@@ -788,6 +824,10 @@ def resume_if_active():
         db=_db();rows=db.execute("SELECT * FROM jobs WHERE status IN ('running','interrupted','draining_embeddings') AND coalesce(superseded_by,0)=0").fetchall()
         if rows and (not _thread or not _thread.is_alive()):
             chosen=max(rows,key=lambda r:(r["scanned"],r["id"]))
+            # Si el job ya terminó (por ejemplo si ya está completo tras reconciliar), no reanudar hilo
+            if chosen["status"] in ("complete", "superseded"):
+                db.close()
+                return
             for other in rows:
                 if other["id"]!=chosen["id"] and other["status"] in ("running","draining_embeddings"):
                     db.execute("UPDATE jobs SET status='interrupted',updated_at=? WHERE id=?",(_now(),other["id"]))

@@ -1,5 +1,6 @@
 # STATE — Paquete distribuido
 
+2026-11-13 | implemented/complete | JZ-022 cierre verificable de RAW/RAG: Job 1 conciliado y cerrado como `complete`/`complete` tras confirmar 2,918,993/2,918,993 items escaneados, 1,158,386/1,158,386 chunks embebidos y 0 pendientes | Desajuste de 432 vectores explicado por ejecución previa de Job 2; 96 errores documentados y clasificados (65 FileNotFoundError, 27 PackageNotFoundError, 2 PdfStreamError, 1 PermissionError, 1 TypeError); backup SQLite online pre-cierre íntegro (SHA-256 `5FF86F8E7A41DDB4692D228FEEC0A0A42FCC717FC549B64F6C76A7142018DF7F`); visor actualizado y reconciliación idempotente implementada; Job 1 completado sin jobs nuevos ni recálculos.
 2026-11-11 | implemented/running | JZ-021 recuperó el job 1 desde su cursor; snapshot: 2,225,947/2,918,993 escaneados, 424,927/589,801 chunks embebidos, 164,874 pendientes, 19 incidencias restantes; `qwen3-embedding:0.6b` en RTX 4060 VRAM | Backup SQLite coherente e íntegro; job 2 se conserva `superseded`; no hay job 3; la extracción/vectores siguen en segundo plano, aún no `complete`.
 2026-11-09 | documented | JZ-020 README reconstruido para GitHub y documentación enlazada sincronizada con JZ-019 | Repo `JardinZen_Digital` sigue privado; sin base/corpus local versionados | arquitectura, quick start, privacidad, modos y límites descritos.
 

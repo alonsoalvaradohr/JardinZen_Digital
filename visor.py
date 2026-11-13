@@ -157,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         route = urlparse(self.path).path
         if route == "/api/health":
-            self._json({"app": "JardineroVisor", "build": "JZ-021-recovery-api-v1",
+            self._json({"app": "JardineroVisor", "build": "JZ-022-closure-api-v1",
                         "proposal_build": propuestas.BUILD_ID, "proposal_api": True,
                         "brain_build": brain.BUILD_ID,
                         "host": HOST, "port": PORT})

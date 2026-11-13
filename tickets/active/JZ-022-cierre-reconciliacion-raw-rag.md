@@ -1,6 +1,6 @@
 # JZ-022 — Cierre verificable de RAW/RAG
 
-**Estado:** en cola; ejecutar en un chat propio después del prompt incluido en el handoff de esta planificación.  
+**Estado:** completado · 2026-11-13.  
 **Prioridad:** P0. **Depende de:** JZ-021. **Siguiente:** JZ-023.
 
 ## Objetivo

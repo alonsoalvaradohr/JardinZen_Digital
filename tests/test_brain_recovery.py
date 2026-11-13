@@ -99,6 +99,49 @@ class BrainRecoveryTests(unittest.TestCase):
         self.assertEqual(brain._excluded(path), "EXCLUDED_GENERATED")
         self.assertEqual(brain._skip_root(path), r"C:\project\.tooling\pio-core-c5")
 
+    def test_reconcile_idempotent_closure_when_complete(self):
+        db = brain._db()
+        db.execute("UPDATE jobs SET status='running', phase='embedding', scanned=2918993, total_items=2918993, embedded=10 WHERE id=1")
+        # Insert test chunks
+        db.execute("INSERT INTO chunks(id, doc_id, chunk_ix, body, model, embedding, state) VALUES(1, 1, 0, 't', 'm', X'00', 'embedded')")
+        db.execute("INSERT INTO chunks(id, doc_id, chunk_ix, body, model, embedding, state) VALUES(2, 1, 1, 't', 'm', X'00', 'embedded')")
+        db.commit(); db.close()
+
+        res1 = brain.reconcile(1)
+        self.assertEqual(res1["status"], "ok")
+        self.assertEqual(res1["action"], "reconciled_complete")
+        self.assertEqual(res1["embedded"], 2)
+
+        db = sqlite3.connect(brain.DB_FILE)
+        job1 = db.execute("SELECT status, phase, embedded, finished_at FROM jobs WHERE id=1").fetchone()
+        self.assertEqual(job1[0], "complete")
+        self.assertEqual(job1[1], "complete")
+        self.assertEqual(job1[2], 2)
+        self.assertIsNotNone(job1[3])
+        events = db.execute("SELECT count(*) FROM job_events WHERE job_id=1 AND event='reconciled_complete'").fetchone()[0]
+        self.assertEqual(events, 1)
+        db.close()
+
+        # Idempotent re-run
+        res2 = brain.reconcile(1)
+        self.assertEqual(res2["status"], "ok")
+        self.assertEqual(res2["action"], "reconciled_complete")
+
+    def test_reconcile_does_not_close_if_pending_embeddings(self):
+        db = brain._db()
+        db.execute("UPDATE jobs SET status='running', phase='embedding', scanned=2918993, total_items=2918993 WHERE id=1")
+        db.execute("INSERT INTO chunks(id, doc_id, chunk_ix, body, model, embedding, state) VALUES(1, 1, 0, 't', 'm', NULL, 'pending')")
+        db.commit(); db.close()
+
+        res = brain.reconcile(1)
+        self.assertEqual(res["status"], "noop")
+        self.assertEqual(res["action"], "conditions_not_met")
+
+        db = sqlite3.connect(brain.DB_FILE)
+        job1 = db.execute("SELECT status FROM jobs WHERE id=1").fetchone()[0]
+        self.assertEqual(job1, "running")
+        db.close()
+
 
 if __name__ == "__main__":
     unittest.main()
