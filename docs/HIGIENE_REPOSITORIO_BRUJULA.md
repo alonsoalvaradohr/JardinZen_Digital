@@ -29,14 +29,14 @@ Todo archivo rastreado por Git (`git ls-files`) debe pertenecer exactamente a un
 | `tooling/mcp` | `mcp_server.py` | Servidor local MCP JSON-RPC sobre `stdio` para agentes |
 | `tooling/higiene` | `brujula_hygiene.py`, `.githooks/*`, `.github/workflows/*` | Validador determinista de higiene, ganchos Git y CI |
 | `tooling/skills` | `skills/<nombre>/SKILL.md` | Skills reutilizables para agentes locales (`brujula-local-agent`, `local-brain-search`) |
-| `tooling/lanzadores` | `*.ps1`, `*.cmd` en raíz | Lanzadores de bandeja, consola y tarea programada en Windows |
+| `tooling/lanzadores` | `*.ps1`, `*.cmd` en raíz | Lanzadores manuales, de tarea programada y de dominio local (`ABRIR_JARDIN.cmd/.ps1`, `INICIAR.cmd/.ps1`, `INICIAR_VISOR.cmd/.ps1`, `INSTALAR_VISOR_AUTORUN.cmd`, `DESINSTALAR_VISOR_AUTORUN.cmd`, `DETENER.cmd`, `DETENER_JARDIN.cmd`, `REANUDAR.cmd`, `EJECUTAR.cmd`, `BUSCAR.cmd`, `PREGUNTAR.cmd`, `configurar_dominio.ps1`) |
 | `configuracion` | `.gitignore`, `config.json`, `requirements-brain.txt` | Configuración declarativa, exclusiones y dependencias |
 | `gobierno_craia` | `AGENTS.md`, `NORTHSTAR.md`, `WORLD_MODEL.md`, `BACKLOG.md`, `ROADMAP.md`, `STATE.md`, `TASKS.md` | Contratos rectores y estado operativo de gobernanza CRAIA |
-| `gobierno_craia/tickets` | `tickets/queued/JZ-*.md`, `tickets/active/JZ-*.md`, `tickets/archived/JZ-*.md` | Tickets de trabajo (un ticket por chat/cambio) |
-| `auditorias` | `audits/JZ-*-AUDITORIA.md`, `audits/JZ-*-SHA256.txt` | Evidencia de cierre y manifiestos criptográficos SHA-256 |
-| `pruebas` | `tests/test_*.py` | Baterías de pruebas unitarias, de contrato y de aislamiento |
-| `datos/evaluacion` | `tests/*.json`, `tests/data/*.json` | Conjuntos curados/sintéticos y resultados de evaluación (`brain_gold_set.json`, `search_eval_results.json`) |
-| `documentacion` | `README.md`, `PROMPT_DESPLIEGUE_VISOR.md`, `docs/*.md` | Documentación técnica, manuales y guías de operación |
+| `gobierno_craia/tickets` | `tickets/JZ-*.md`, `tickets/queued/JZ-*.md`, `tickets/active/JZ-*.md`, `tickets/archived/JZ-*.md` | Tickets de trabajo (un ticket por chat/cambio) |
+| `auditorias` | `audits/JZ-*-AUDITORIA.md`, `audits/JZ-*-SHA256.txt`, `audits/JZ-*-SHA256.json`, `audits/JZ-*-SHA256.sha256` | Evidencia de cierre y manifiestos criptográficos SHA-256 |
+| `pruebas` | `tests/test_*.py`, `tests/eval_search_battery.py` | Baterías de pruebas unitarias, de contrato, de aislamiento y de evaluación |
+| `datos/evaluacion` | `tests/*.json`, `tests/data/*.json` | Conjuntos curados/sintéticos y resultados de evaluación (`search_eval_results.json`) |
+| `documentacion` | `README.md`, `PROMPT_DESPLIEGUE_VISOR.md`, `docs/*.md` | Documentación técnica, manuales y guías de operación (`DAEMON_Y_DOMINIO_LOCAL.md`, `HIGIENE_REPOSITORIO_BRUJULA.md`) |
 
 ---
 
@@ -63,7 +63,7 @@ Cuando un commit agrega o modifica archivos del repositorio, puede actualizarse 
 ```powershell
 python brujula_hygiene.py --sync-repo-index
 ```
-> Nota: Para sincronizar las notas Markdown de gobierno en la bóveda Obsidian (`%LOCALAPPDATA%\JardinZen\raw\Notas_Gobierno_Proyecto`), se utiliza `brain.sync_markdown()`.
+> Nota: Para sincronizar las notas Markdown de entidades y proyectos en la bóveda Obsidian (`%USERPROFILE%\JardinZen\Brain\`), se utiliza `brain.sync_markdown()`.
 
 ---
 

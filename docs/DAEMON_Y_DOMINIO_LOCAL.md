@@ -108,22 +108,33 @@ O manualmente:
 ## 5. Endpoints de Verificación de Salud (Health Checks)
 
 - **Salud del Daemon:** `GET http://127.0.0.1:8765/api/health`
-  - Respuesta esperada:
+  - Respuesta esperada (actualizada en JZ-029):
     ```json
     {
       "app": "JardineroVisor",
-      "build": "JZ-025-daemon-v1",
+      "build": "JZ-029-visor-alias-v1",
       "proposal_build": "jz018-paginated-v3",
       "proposal_api": true,
-      "brain_build": "jz022-closure-reconciliation-v1",
+      "brain_build": "jz026-corpus-coverage-v1",
       "daemon": {
         "status": "healthy",
         "single_instance": true,
-        "pid": 41508,
+        "pid": 40824,
         "domain_alias": "jardin-zen.test"
+      },
+      "alias": {
+        "domain": "jardin-zen.test",
+        "configured": false,
+        "configured_ip": null,
+        "resolved": false,
+        "resolved_ip": null,
+        "error": "[Errno 11001] getaddrinfo failed",
+        "elevation_required": true,
+        "standard_url": "http://localhost:8765",
+        "alias_url": "http://jardin-zen.test:8765"
       },
       "host": "127.0.0.1",
       "port": 8765
     }
     ```
-- **Monitoreo desde el Visor:** El panel web muestra en tiempo real el estado de la tarea `JardinZen_Visor` y de la tarea `JardinZen_Jardinero` de forma separada en la tira de estado del sistema.
+- **Monitoreo desde el Visor:** El panel web muestra en tiempo real el estado de la tarea `JardinZen_Visor`, de la tarea `JardinZen_Jardinero` y la distinción estricta entre alias configurado en `hosts` y resolución DNS real.

@@ -123,13 +123,13 @@ No ejecutes este instalador si solo quieres abrir el visor o indexar los discos.
 
 | Ruta local | Contenido |
 |---|---|
-| `%LOCALAPPDATA%\JardinZen\inventario.sqlite3` | Mapa de metadatos y catálogo estructural |
-| `%LOCALAPPDATA%\JardinZen\brain.sqlite3` | RAW comprimido, hashes de origen, FTS5, fragmentos, embeddings y cursor RAG |
-| `%LOCALAPPDATA%\JardinZen\propuestas.sqlite3` | Cola de propuestas metadata-only |
-| `%LOCALAPPDATA%\JardinZen\index.sqlite3` | Índice heredado usado por el organizador de macetas |
-| `%LOCALAPPDATA%\JardinZen\backups\` | Respaldos de operaciones del organizador |
-| `%USERPROFILE%\JardinZen\Brain\` | Notas compactas Markdown para navegación estilo Obsidian |
-| `%USERPROFILE%\JardinZen\` | Destino del organizador, según la configuración local |
+| `%LOCALAPPDATA%\JardinZen\inventario.sqlite3` | Mapa de metadatos y catálogo estructural (`items`, `projects`, `project_modules`, `project_candidates`) |
+| `%LOCALAPPDATA%\JardinZen\brain.sqlite3` | RAW comprimido, hashes de origen, FTS5 (`raw_fts`), fragmentos (`chunks`), embeddings (`vec_chunks`), aristas (`edges`), cursor RAG (`jobs`) y mutaciones auditadas (`agent_mutations`) |
+| `%LOCALAPPDATA%\JardinZen\propuestas.sqlite3` | Cola de propuestas metadata-only con destinos externos bloqueados |
+| `%LOCALAPPDATA%\JardinZen\index.sqlite3` | Índice del organizador de macetas (`moves`, `docs`, `chunks`, `decisions`, `decision_history`) |
+| `%LOCALAPPDATA%\JardinZen\backups\` | Respaldos íntegros de operaciones del organizador y snapshots SQLite previos a mantenimiento |
+| `%USERPROFILE%\JardinZen\Brain\` | Notas compactas Markdown para navegación estilo Obsidian (`Inicio.md`, `World Model.md`, parcelas y árboles) |
+| `%USERPROFILE%\JardinZen\` | Destino canónico del organizador de macetas (`<Dominio>\<Proyecto>\AAAAMMDD\<Nombre>\<Descripcion.ext>`) |
 
 Las bases SQLite, respaldos, logs, cursores y contenido extraído están excluidos de Git. Clonar el repositorio no descarga el índice de otra computadora. Las notas Markdown son un índice de entidades, no una copia por archivo del corpus. Puedes abrir la carpeta `Brain` como vault de Obsidian.
 
@@ -176,4 +176,4 @@ Este proyecto sigue un ticket por cambio. Antes de modificar el comportamiento, 
 
 ## Estado y licencia
 
-Jardín Zen Digital es un prototipo local en evolución, no un producto de producción. La ingesta RAW/RAG, el clasificador contextual y la evaluación siguen en desarrollo. El repositorio no contiene un archivo `LICENSE`; los derechos de reutilización no están definidos todavía.
+Jardín Zen Digital opera en producción local sobre el equipo del usuario con ingesta RAW/RAG reconciliada (JZ-019..JZ-026), búsqueda híbrida evaluada (JZ-024), macetero contextual gobernable (JZ-023/JZ-027), daemon de inicio de sesión con diagnóstico de alias RFC 2606 (JZ-025/JZ-029) y arnés de agentes e higiene continua BRÚJULA (JZ-028/JZ-030). La expansión a nuevas raíces externas (F2) y el grafo simbólico de imports/enlaces (F2/F5) continúan en evolución bajo gobernanza por tickets. El repositorio es privado y no contiene aún un archivo `LICENSE` público.

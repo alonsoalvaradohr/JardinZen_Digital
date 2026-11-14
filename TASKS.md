@@ -14,13 +14,13 @@ Un chat y un commit de implementación por ticket. No ejecutar el siguiente tick
 
 Las tareas F0–F6 de abajo son hitos de producto, no instrucciones para saltarse la secuencia JZ anterior.
 
-- [ ] **F0** Iniciar `INICIAR.cmd`: resolver rutas oficiales Windows; crear macetas y jardín físicos, SQLite y `STATE.md`.
-- [ ] **F0.1** Comprobar que el estado se persiste en `%LOCALAPPDATA%\JardinZen`.
-- [ ] **F1** Detectar Ollama/instalar vía winget si falta; descargar `qwen2.5:3b` y `qwen3-embedding:0.6b` al equipo.
-- [ ] **F1.1** Procesar primer lote de hasta 30 elementos de las macetas, sólo si el modelo existe; sin migración con clasificación incierta.
-- [ ] **F1.2** Verificar SHA256 de cada movimiento y archivar respaldo e índice local.
-- [ ] **F3** Instalar tarea Windows `JardinZen_Jardinero` cada 15 min, sin crear duplicados.
+- [x] **F0** Iniciar `INICIAR.cmd`: resolver rutas oficiales Windows; crear macetas y jardín físicos, SQLite y `STATE.md`.
+- [x] **F0.1** Comprobar que el estado se persiste en `%LOCALAPPDATA%\JardinZen`.
+- [x] **F1** Detectar Ollama/instalar vía winget si falta; descargar `qwen2.5:3b` y `qwen3-embedding:0.6b` al equipo.
+- [x] **F1.1** Procesar primer lote de hasta 30 elementos de las macetas, sólo si el modelo existe; sin migración con clasificación incierta.
+- [x] **F1.2** Verificar SHA256 de cada movimiento y archivar respaldo e índice local.
+- [x] **F3** Instalar tarea Windows `JardinZen_Jardinero` cada 60 min (y `JardinZen_Visor` al iniciar sesión), sin crear duplicados.
 - [ ] **F2, diferida** Autorizar explícitamente otros orígenes y estrategia de respaldo por volumen antes de migrar legado multi-TB.
 - [x] **F4, ejecutada en JZ-024/JZ-026** Evaluación de 50 consultas y recuperación semántica/híbrida (`Recall@5` = 88.9%, abstención = 100%).
 
-El sistema no presupone que exista `E:` ni modifica dispositivos ajenos al scope.
+El sistema no presupone que exista `E:` en una instalación nueva ni modifica dispositivos ajenos al scope autorizado.

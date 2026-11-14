@@ -32,17 +32,17 @@ Antes de ejecutar cualquier lote se generaron respaldos íntegros y se verificó
 
 | Métrica | Antes (Baseline JZ-030) | Después (Cierre JZ-030) | Evidencia / Verificación |
 |---|---:|---:|---|
-| **Archivos rastreados (`git ls-files`)** | 89 | 98 | +9 archivos nuevos (`brujula_hygiene.py`, `.githooks/pre-commit`, `.github/workflows/hygiene.yml`, `docs/HIGIENE_REPOSITORIO_BRUJULA.md`, `tests/test_jz030_hygiene.py`, `audits/JZ-027-SHA256.txt`, `audits/JZ-029-SHA256.txt`, `audits/JZ-030-AUDITORIA.md`, `audits/JZ-030-SHA256.txt`) |
+| **Archivos rastreados (`git ls-files`)** | 89 | 102 | +9 archivos en JZ-030 (`brujula_hygiene.py`, `.githooks/pre-commit`, `.github/workflows/hygiene.yml`, `docs/HIGIENE_REPOSITORIO_BRUJULA.md`, `tests/test_jz030_hygiene.py`, `audits/JZ-027-SHA256.txt`, `audits/JZ-029-SHA256.txt`, `audits/JZ-030-AUDITORIA.md`, `audits/JZ-030-SHA256.txt`) + 4 de JZ-031 |
 | **Archivos en categoría `sin_clasificar`** | 0 | 0 | `python brujula_hygiene.py --check` (`unclassified_count = 0`) |
 | **Duplicados exactos SHA-256 en repo** | 0 | 0 | `duplicate_groups_count = 0` |
 | **Enlaces Markdown relativos rotos** | 4 | 0 | Corregidos los 4 enlaces `tickets/queued/JZ-022..025` en [`TASKS.md`](../TASKS.md) (`broken_links_count = 0`) |
 | **Desfase de builds en `ABRIR_JARDIN.ps1`** | 2 listas desactualizadas | 0 | Actualizados `$expectedBrainBuilds` y `$expectedVisorBuilds` en [`ABRIR_JARDIN.ps1`](../ABRIR_JARDIN.ps1) |
 | **Manifiestos `audits/JZ-*-SHA256.txt` faltantes** | 2 (`JZ-027`, `JZ-029`) | 0 | Creados [`audits/JZ-027-SHA256.txt`](JZ-027-SHA256.txt), [`audits/JZ-029-SHA256.txt`](JZ-029-SHA256.txt) y [`audits/JZ-030-SHA256.txt`](JZ-030-SHA256.txt) |
-| **Contradicciones documentales CRAIA** | 6 documentos con desfase | 0 | Conciliados `WORLD_MODEL.md`, `STATE.md`, `BACKLOG.md`, `ROADMAP.md`, `README.md`, `PROMPT_DESPLIEGUE_VISOR.md` y tickets `JZ-021`, `JZ-025`, `JZ-028` |
+| **Contradicciones documentales CRAIA y Markdown (`md_gobierno`)** | 12 documentos con desfase | 0 | Conciliados `AGENTS.md`, `WORLD_MODEL.md`, `STATE.md`, `TASKS.md`, `BACKLOG.md`, `ROADMAP.md`, `README.md`, `PROMPT_DESPLIEGUE_VISOR.md`, `docs/DAEMON_Y_DOMINIO_LOCAL.md`, `docs/HIGIENE_REPOSITORIO_BRUJULA.md`, `skills/*/SKILL.md` (y sus despliegues en `.codex` y `.gemini`), `tickets/JZ-017`, `tickets/active/JZ-019,021,025,028` (`markdown_governance_count = 0`) |
 | **Residuos temporales en `tmp/`** | 1 (`test_brujula_synthetic.txt`) | 0 | Limpiado `tmp/` y aislados los tests de [`tests/test_jz028_brujula.py`](../tests/test_jz028_brujula.py) con `mock.patch` |
 | **Secretos o PII en repo y en `origin/main..HEAD`** | 0 | 0 | `secrets_count = 0` |
-| **Entradas del repo en `inventario.sqlite3`** | 27 archivos (pre-Git) y 0 proyectos | 98 archivos + 12 dirs + proyecto `JardinZen_Digital` (`git_repo`) | `python brujula_hygiene.py --sync-repo-index` |
-| **Notas Obsidian sincronizadas (`Brain`)** | 12 proyectos / 36 arbustos | 13 proyectos / 36 arbustos | `brain.sync_markdown()` incluye ahora `JardinZen_Digital` |
+| **Entradas del repo en `inventario.sqlite3`** | 27 archivos (pre-Git) y 0 proyectos | 102 archivos + 12 dirs (`kind='directory'`) + proyecto `JardinZen_Digital` (`kind='git'`, `volume='E:'`) | `python brujula_hygiene.py --sync-repo-index` |
+| **Notas Obsidian sincronizadas (`Brain`)** | 12 proyectos / 36 arbustos | 14 proyectos / 36 arbustos | `brain.sync_markdown()` incluye `JardinZen_Digital` y actualiza `Inicio.md` y `World Model.md` |
 
 ---
 
@@ -76,12 +76,21 @@ Antes de ejecutar cualquier lote se generaron respaldos íntegros y se verificó
 
 ### Lote 4 — Actualización incremental de mapas locales RAW/RAG (Completado)
 - **Cambios:**
-  - Ejecución de `python brujula_hygiene.py --sync-repo-index` para registrar los archivos rastreados y el proyecto `JardinZen_Digital` (`kind='git_repo'`) en `%LOCALAPPDATA%\JardinZen\inventario.sqlite3`.
-  - Ejecución de `brain.sync_markdown()` para actualizar la bóveda de notas Markdown en `C:\Users\alons\JardinZen\Brain` (`13` proyectos y `36` arbustos documentados).
+  - Ejecución de `python brujula_hygiene.py --sync-repo-index` para registrar los archivos rastreados (`kind='file'`), directorios (`kind='directory'`) y el proyecto `JardinZen_Digital` (`kind='git'`, `volume='E:'`) en `%LOCALAPPDATA%\JardinZen\inventario.sqlite3` con el esquema exacto de `inventario.py` y `proyectos.py`.
+  - Actualización de `brain.sync_markdown()` y de la bóveda de notas Markdown en `C:\Users\alons\JardinZen\Brain` (`Inicio.md`, `World Model.md`).
+
+### Lote 5 — Auditoría exhaustiva y purga de contradicciones en todos los archivos Markdown, World Model, Invariantes, Skills y Brain (Completado)
+- **Cambios:**
+  - [`AGENTS.md`](../AGENTS.md): incorporación de la Regla 17 (*Harness BRÚJULA e higiene determinista del repositorio, JZ-028/JZ-030*).
+  - [`WORLD_MODEL.md`](../WORLD_MODEL.md): sincronización de las Capas 1–6 (`agent_mutations`, `decision_history`, ruta real `%USERPROFILE%\JardinZen\Brain\`, aristas `contained_in` con `method='filesystem_ancestry'` y `state='FACT'`) y estado verificable a 2026-11-14.
+  - [`ROADMAP.md`](../ROADMAP.md), [`STATE.md`](../STATE.md), [`TASKS.md`](../TASKS.md), [`BACKLOG.md`](../BACKLOG.md), [`README.md`](../README.md), [`INICIAR.ps1`](../INICIAR.ps1), [`jardinero.py`](../jardinero.py) y `%LOCALAPPDATA%\JardinZen\STATE.md`: purga de estados obsoletos (`F0/F1/F3/F4: PENDIENTE` -> `EJECUTADA`), unificación del intervalo real de la tarea `JardinZen_Jardinero` (`60 minutos` en lugar de `15 minutos`) y retiro de notas de planificación ya superadas.
+  - [`tickets/active/JZ-019-brain-local-raw-rag.md`](../tickets/active/JZ-019-brain-local-raw-rag.md) y [`tickets/JZ-017-tuberia-clasificacion-contextual.md`](../tickets/JZ-017-tuberia-clasificacion-contextual.md): eliminación del bloque duplicado `## Cierre` con placeholders `OBJETIVO: pendiente` en `JZ-019`, actualización de su cabecera a `COMPLETED` y nota de trazabilidad en `JZ-017`.
+  - [`skills/brujula-local-agent/SKILL.md`](../skills/brujula-local-agent/SKILL.md) y [`skills/local-brain-search/SKILL.md`](../skills/local-brain-search/SKILL.md) (junto con sus copias desplegadas en `~/.codex/skills/` y `~/.gemini/config/skills/`): alineación de cifras exactas del corpus (`3,415,257` inventariados, `2,918,993` elegibles, `1,158,386` chunks vectorizados), nombre canónico `jardinzen_brujula` y las 6 herramientas MCP.
+  - [`brujula_hygiene.py`](../brujula_hygiene.py) y [`tests/test_jz030_hygiene.py`](../tests/test_jz030_hygiene.py): adición de `check_markdown_governance()` (que detecta secciones `## Cierre` duplicadas, placeholders `OBJETIVO: pendiente`, documentos rectores sin `# ` o con afirmaciones obsoletas y skills sin frontmatter YAML) y compilación sintáctica Python en memoria (`compile()`) sin escribir en `__pycache__/`.
 
 ---
 
-## 4. Distribución del Repositorio por Categoría Ontológica (98 archivos rastreados)
+## 4. Distribución del Repositorio por Categoría Ontológica (102 archivos rastreados)
 
 | Categoría Ontológica | Archivos | Descripción |
 |---|---:|---|
@@ -93,9 +102,9 @@ Antes de ejecutar cualquier lote se generaron respaldos íntegros y se verificó
 | `tooling/lanzadores` | 9 | `ABRIR_JARDIN.cmd/.ps1`, `INICIAR_VISOR.cmd`, `INICIAR_VISOR_BANDEJA.ps1`, `REGISTRAR_TAREA.cmd/.ps1`, `REGISTRAR_VISOR_INICIO.cmd/.ps1`, `run_jardinero.cmd` |
 | `configuracion` | 3 | `.gitignore`, `config.json`, `requirements-brain.txt` |
 | `gobierno_craia` | 7 | `AGENTS.md`, `NORTHSTAR.md`, `WORLD_MODEL.md`, `BACKLOG.md`, `ROADMAP.md`, `STATE.md`, `TASKS.md` |
-| `gobierno_craia/tickets` | 20 | 13 en `tickets/active/JZ-018..JZ-030` + 7 en `tickets/archived/JZ-010..JZ-017` |
-| `auditorias` | 25 | 13 informes `audits/JZ-018..030-AUDITORIA.md` + 11 manifiestos `audits/JZ-019,021..030-SHA256.txt` + `audits/AUDITORIA_CIERRE_FASE1.md` |
-| `pruebas` | 12 | `tests/test_*.py` |
+| `gobierno_craia/tickets` | 21 | 14 en `tickets/active/JZ-018..JZ-031` + 7 en `tickets/archived/JZ-010..JZ-017` |
+| `auditorias` | 27 | 14 informes `audits/JZ-018..031-AUDITORIA.md` + 12 manifiestos `audits/JZ-019,021..031-SHA256.txt` + `audits/AUDITORIA_CIERRE_FASE1.md` |
+| `pruebas` | 13 | `tests/test_*.py` |
 | `datos/evaluacion` | 3 | `tests/data/brain_gold_set.json`, `tests/data/gold_set_v1.json`, `tests/search_eval_results.json` |
 | `documentacion` | 5 | `README.md`, `PROMPT_DESPLIEGUE_VISOR.md`, `docs/BRUJULA_CONFIG_AGENTES.md`, `docs/ESQUEMA_CANONICO_Y_DECISIONES.md`, `docs/HIGIENE_REPOSITORIO_BRUJULA.md` |
 | **`sin_clasificar`** | **0** | **Cero archivos sin dueño o propósito conocido** |

@@ -2,7 +2,7 @@
 
 ## Identidad
 
-- Estado: IMPLEMENTED · INGESTION RUNNING
+- Estado: COMPLETED (implementado en JZ-019; ingesta completada y reconciliada en JZ-021/JZ-022/JZ-026)
 - Prioridad: P0
 - Objetivo: extraer texto localmente de documentos de C:/D:/E:, indexar FTS + embeddings Ollama con progreso durable y reducir falsos árboles del catálogo.
 - Alcance de lectura: raíces físicas ya inventariadas `C:\`, `D:\`, `E:\`.
@@ -25,14 +25,6 @@
 - Persistir cursor por ruta, checkpoint por archivo, hash del origen, versión de parser y modelo de embedding.
 - Mantener RAW/FTS/chunks/embeddings separados del inventario físico y del journal de movimientos.
 - No generar un Markdown por cada archivo. Markdown es una vista de entidades/proyectos; SQLite mantiene el corpus masivo.
-
-## Cierre
-
-OBJETIVO: pendiente.
-PUNTO: pendiente.
-VISTO: pendiente.
-CAUSA: 226 incluye 181 raíces de manifiesto y 45 raíces Git con copias/worktrees/dependencias.
-SIGUIENTE: construir e iniciar la tubería segura local.
 
 ## Evidencia de ejecución · 2026-11-09
 

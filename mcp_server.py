@@ -356,11 +356,46 @@ def handle_get_evidence(args: Dict[str, Any]) -> Dict[str, Any]:
     path_param = args.get("path", "").strip()
     max_chars = min(int(args.get("max_chars", 8000)), MAX_CONTENT_CHARS)
 
+    def _fallback_direct_file() -> Optional[Dict[str, Any]]:
+        if path_param and os.path.exists(path_param):
+            safe, resolved, msg = validate_path_security(
+                path_param,
+                [PROJECT_WORKSPACE_ROOT, GARDEN_CANONICAL_ROOT] + AUTHORIZED_POT_ROOTS,
+            )
+            if not safe:
+                return {"status": "error", "error": f"Acceso a evidencia denegado: {msg}"}
+            with open(resolved, "r", encoding="utf-8", errors="replace") as f:
+                content = f.read(max_chars)
+            return {
+                "status": "ok",
+                "doc_id": None,
+                "path": str(resolved),
+                "name": resolved.name,
+                "content": content,
+                "truncated": len(content) == max_chars,
+                "source": "filesystem_direct",
+            }
+        return None
+
     brain_db = brain.DB_FILE
-    if not os.path.exists(brain_db):
+    try:
+        db_available = os.path.exists(brain_db)
+    except OSError:
+        db_available = False
+
+    if not db_available:
+        fb = _fallback_direct_file()
+        if fb is not None:
+            return fb
         return {"status": "error", "error": "brain.sqlite3 no disponible."}
 
-    con = _connect_brain_readonly(brain_db)
+    try:
+        con = _connect_brain_readonly(brain_db)
+    except Exception as exc:
+        fb = _fallback_direct_file()
+        if fb is not None:
+            return fb
+        return {"status": "error", "error": str(exc)}
     cur = con.cursor()
 
     try:
@@ -373,25 +408,9 @@ def handle_get_evidence(args: Dict[str, Any]) -> Dict[str, Any]:
             row = cur.fetchone()
 
         if not row:
-            # Si no está en el índice pero la ruta existe en disco local seguro
-            if path_param and os.path.exists(path_param):
-                res_path = Path(path_param).resolve()
-                # Permitir lectura segura dentro del workspace del proyecto o JardinZen
-                safe, resolved, msg = validate_path_security(path_param, [PROJECT_WORKSPACE_ROOT, GARDEN_CANONICAL_ROOT] + AUTHORIZED_POT_ROOTS)
-                if not safe:
-                    return {"status": "error", "error": f"Acceso a evidencia denegado: {msg}"}
-
-                with open(resolved, "r", encoding="utf-8", errors="replace") as f:
-                    content = f.read(max_chars)
-                return {
-                    "status": "ok",
-                    "doc_id": None,
-                    "path": str(resolved),
-                    "name": resolved.name,
-                    "content": content,
-                    "truncated": len(content) == max_chars,
-                    "source": "filesystem_direct"
-                }
+            fb = _fallback_direct_file()
+            if fb is not None:
+                return fb
             return {"status": "error", "error": "Documento o ruta no encontrada."}
 
         content = ""

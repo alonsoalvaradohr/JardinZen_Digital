@@ -12,10 +12,10 @@
 2026-11-11 | implemented/running | JZ-021 recuperó el job 1 desde su cursor; snapshot: 2,225,947/2,918,993 escaneados, 424,927/589,801 chunks embebidos, 164,874 pendientes, 19 incidencias restantes; `qwen3-embedding:0.6b` en RTX 4060 VRAM | Backup SQLite coherente e íntegro; job 2 se conserva `superseded`; no hay job 3; la extracción/vectores siguen en segundo plano, aún no `complete`.
 2026-11-09 | documented | JZ-020 README reconstruido para GitHub y documentación enlazada sincronizada con JZ-019 | Repo `JardinZen_Digital` sigue privado; sin base/corpus local versionados | arquitectura, quick start, privacidad, modos y límites descritos.
 
-- Estado del visor JZ-025: **DESPLEGADO Y EJECUTANDO COMO DAEMON** en `http://127.0.0.1:8765` (alias `http://jardin-zen.test:8765`); tarea programada al inicio de sesión `JardinZen_Visor` registrada; RAW/RAG local completado con cursor durable.
-- Fase 0 real: **PENDIENTE** (se ejecuta con `INICIAR.cmd`).
-- Fase 1 real: **PENDIENTE** (requiere modelo local; si falta, no mueve archivos).
-- Fase 2: **BLOQUEADA** (sin autorización de raíces de migración masiva).
-- Fase 3: **PENDIENTE** (se instala vía Programador de tareas).
-- Fase 4: **PENDIENTE DE EVALUACIÓN**.
-- Estado vivo tras arranque: `%LOCALAPPDATA%\JardinZen\STATE.md`.
+- Estado del visor JZ-025/JZ-029: **DESPLEGADO Y EJECUTANDO COMO DAEMON** en `http://127.0.0.1:8765` (`http://localhost:8765`; alias opcional `http://jardin-zen.test:8765` vía `hosts`); tarea programada al inicio de sesión `JardinZen_Visor` registrada; RAW/RAG local completado y reconciliado con cursor durable (`1,158,386` chunks embebidos, `0` pendientes).
+- Fase 0 real: **EJECUTADA** (`runtime.json`, `index.sqlite3`, macetas `00_MACETA` y jardín `%USERPROFILE%\JardinZen` activos).
+- Fase 1 real: **EJECUTADA / EN OPERACIÓN (`F1_F3_RUNNING`)** (`qwen2.5:3b` y `qwen3-embedding:0.6b` activos en Ollama local; 22 trasplantes completados con SHA-256 verificado y 47 decisiones en bandeja `REVIEW`).
+- Fase 2: **BLOQUEADA** (sin autorización de raíces externas de migración física).
+- Fase 3: **EJECUTADA** (tareas `JardinZen_Jardinero` cada 60 min y `JardinZen_Visor` al iniciar sesión registradas en el Programador de Tareas).
+- Fase 4: **EJECUTADA (JZ-024 / JZ-026)** (`Recall@5` = 88.9% y abstención = 100.0% sobre 50 consultas ground truth).
+- Estado vivo tras cada corrida del jardinero: `%LOCALAPPDATA%\JardinZen\STATE.md`.

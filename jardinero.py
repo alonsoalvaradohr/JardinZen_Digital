@@ -930,7 +930,7 @@ def run(rt, cfg, max_items=None):
                            error=f'{type(exc).__name__}: {exc}'[:400])
     phase = 'F1_F3_RUNNING' if not (state / 'STOP').exists() else 'STOP_REQUESTED'
     report(state, phase, {**count, 'embed_model_ready': embed_ready, 'pending_reconciliation': faults,
-                          'phase2': 'SIN_RAICES_EXTERNAS_AUTORIZADAS', 'phase4': 'PENDIENTE_EVALUACION'})
+                          'phase2': 'SIN_RAICES_EXTERNAS_AUTORIZADAS', 'phase4': 'EJECUTADA_JZ024_JZ026'})
     db.close()
     exit_code = 0 if count['error'] == 0 and faults == 0 else 3
     final_status = 'complete' if exit_code == 0 else 'complete_with_errors'

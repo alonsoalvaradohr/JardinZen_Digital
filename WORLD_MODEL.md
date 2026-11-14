@@ -20,21 +20,21 @@ La metáfora no impone un único árbol a cada archivo. Un archivo puede tener u
 ## Capas de conocimiento
 
 1. **Mapa de metadatos (`inventario.sqlite3`):** ruta, padre, nombre, formato, tamaño, fechas del sistema, atributos y estado de recorrido. No lee el contenido.
-2. **Catálogo estructural (`projects`, `project_modules`, `project_candidates`):** 13 árboles con raíz Git, 61 módulos/raíces relacionadas y 36 grupos de manifiestos en arbustos de revisión en el último mapa. Una raíz Git confirma un repositorio, no que sea un proyecto vigente; las raíces archivadas se ven como repositorios en el catálogo.
-3. **Cerebro textual/vectorial (`brain.sqlite3`):** extracción RAW comprimida, procedencia/hash, chunks, FTS5 y embeddings del trabajo reanudable JZ-019. `index.sqlite3` es el índice heredado del organizador de macetas. Ninguna de estas bases equivale al mapa completo de metadatos.
+2. **Catálogo estructural (`projects`, `project_modules`, `project_candidates`):** 13 árboles con raíz Git (incluyendo el repositorio `JardinZen_Digital` sincronizado incrementalmente), 61 módulos/raíces relacionadas y 36 grupos de manifiestos en arbustos de revisión. Una raíz Git confirma un repositorio, no que sea un proyecto vigente; las raíces archivadas se ven como repositorios en el catálogo.
+3. **Cerebro textual/vectorial (`brain.sqlite3`):** extracción RAW comprimida, procedencia/hash, chunks, FTS5, embeddings del trabajo reanudable JZ-019..JZ-026 y registro de mutaciones gobernadas de agentes (`agent_mutations`). `index.sqlite3` es el índice del organizador de macetas (movimientos `moves`, cola `decisions` e historial de feedback `decision_history`). Ninguna de estas bases equivale al mapa completo de metadatos.
 4. **World Model:** entidades y aristas con clase de evidencia, fuente, fecha, versión de parser/modelo y estado (observado, derivado, candidato, confirmado, rechazado, desconocido).
-5. **Brain Markdown:** notas por jardín/parcela/árbol/arbusto con propiedades estables y enlaces a evidencia. Los millones de hojas y estados permanecen en SQLite; no duplicar cada registro como archivo Markdown por defecto.
-6. **Propuestas/gobernanza:** destino y nombre candidatos, alternativas, razones, evidencia, riesgos, decisión humana y eventual operación transaccional. Proponer no muta archivos.
+5. **Brain Markdown (`%USERPROFILE%\JardinZen\Brain\`):** notas compactas por jardín/parcela/árbol/arbusto sincronizadas vía `brain.sync_markdown()` con propiedades estables y enlaces a evidencia. Los millones de hojas y estados permanecen en SQLite; no duplicar cada registro como archivo Markdown por defecto.
+6. **Propuestas y gobernanza (`propuestas.sqlite3` e `index.sqlite3`):** destino y nombre candidatos, alternativas, razones, evidencia del Second Brain, riesgos, decisión humana (`decision_history`), mutaciones auditadas de agentes (`agent_mutations`) y eventual operación transaccional con respaldo SHA-256. Proponer no muta archivos.
 
 ## Tipos de arista
 
-- `contains`: contención de ruta observada.
-- `project_root_of`: raíz de proyecto respaldada por marcador/confirmación.
-- `module_of`: módulo respaldado por manifiesto/dependencia.
-- `links_to` / `imports`: referencia literal analizada por parser local.
-- `same_content_as`: igualdad de hash, calculada explícitamente.
-- `lexical_candidate` / `semantic_candidate`: similitud recuperada; siempre tentativa.
-- `human_confirmed`: decisión de Alonso con fecha y alcance.
+- `contained_in` (o contención estructural `contains`): relación factual (`FACT`, `score=1.0`, método `filesystem_ancestry`) persistida en la tabla `edges` de `brain.sqlite3` (`doc:<id>` -> `tree:<sha256_16>`) cuando la ruta física del documento pertenece a la raíz confirmada de un árbol Git.
+- `project_root_of`: raíz de proyecto respaldada por marcador `.git`/confirmación en `projects`.
+- `module_of`: módulo respaldado por manifiesto/dependencia o identidad compartida (`same_repository_identity`) en `project_modules`.
+- `links_to` / `imports`: referencia literal analizada por parser local (planificada para F2).
+- `same_content_as`: igualdad de hash SHA-256, calculada explícitamente.
+- `lexical_candidate` / `semantic_candidate`: coincidencia recuperada por FTS5 BM25 o distancia vectorial L2 (`sqlite-vec`); siempre tentativa, nunca dibujada como arista `FACT`.
+- `human_confirmed`: decisión humana persistida con fecha, acción (`approve`, `correct`, `keep`, `dismiss`, `retry`) y alcance en `decision_history`.
 
 Cada arista guarda fuente, evidencia, fecha, regla/modelo y nivel de certeza. Similitud nunca se dibuja como conexión confirmada.
 
@@ -42,13 +42,13 @@ Cada arista guarda fuente, evidencia, fecha, regla/modelo y nivel de certeza. Si
 
 Primero se identifica la parcela y el proyecto conocido, luego rama/colección, finalmente nombre descriptivo del archivo. Ruta confirmada, raíz Git/manifiestos y referencias explícitas preceden a búsqueda FTS/vectorial; el LLM local resume o propone solo después de recibir evidencia acotada. Señales fuertes en conflicto, datos no extraíbles o raíz no autorizada terminan en `REVIEW`.
 
-## Estado verificable a 2026-11-13
+## Estado verificable a 2026-11-14
 
-- `inventario.sqlite3` contiene el barrido metadata-only de 3,415,257 entradas en C:, D: y E:, con rutas inaccesibles/exclusiones registradas.
-- `proyectos.py` recatalogó 13 raíces Git, 61 módulos y 36 arbustos candidatos desde 9,478 marcadores (más la sincronización incremental del repositorio propio en JZ-030). El estado previo de 226 árboles mezclaba 181 manifiestos y repositorios/copies; se reemplazó. Herramientas instaladas y carpetas generadas se excluyen de árboles/candidatos.
-- `brain.sqlite3` conserva RAW comprimido, FTS5, chunks y embeddings Ollama con cursor durable. La ingesta de C:/D:/E: se ejecuta en el equipo local; su base no se publica en GitHub. Los únicos enlaces FACT de los documentos al jardín son por contención de ruta. La similitud no crea hechos ni destinos.
-- JZ-021 y JZ-022 completaron y reconciliaron el job 1 sobre el universo elegible de 2,918,993 archivos: 155,151 documentos extraídos, 1,158,386 chunks embebidos con `qwen3-embedding:0.6b` y cero embeddings pendientes (`status='complete'`, `phase='complete'`). JZ-026 auditó la matriz de cobertura completa por volumen y formato sin llamar “leído” a lo omitido.
-- JZ-024 implementó la búsqueda local híbrida explicable (FTS5 BM25 + simbólica + vectorial L2 con RRF k=60) evaluada sobre 50 consultas ground truth con Recall@5 de 88.9% y 100% de abstención.
-- `index.sqlite3` es el índice del organizador de macetas; JZ-023 y JZ-027 añadieron bandeja gobernable, propuestas contextuales apoyadas en el Second Brain y registro durable de feedback en `decision_history`.
-- JZ-028 y JZ-029 establecieron el protocolo MCP/skill BRÚJULA (`mcp_server.py`, tabla `agent_mutations` en `brain.sqlite3`), el arranque automático del visor (`JardinZen_Visor`) y el diagnóstico diferenciado del alias local `jardin-zen.test` (RFC 2606).
-- JZ-017 añadió propuestas metadata-only por archivo en `propuestas.sqlite3` con destino candidato bloqueado; no autoriza escritura en `I:\My Drive\...` ni en otras raíces cloud/virtuales.
+- `inventario.sqlite3` contiene el barrido metadata-only de 3,415,257 entradas iniciales en C:, D: y E:, más la actualización incremental e idempotente de las rutas del propio repositorio `JardinZen_Digital` (`python brujula_hygiene.py --sync-repo-index`), con rutas inaccesibles/exclusiones registradas.
+- `proyectos.py` recatalogó 13 raíces Git (`kind='git'`), 61 módulos y 36 arbustos candidatos desde 9,478 marcadores. El estado previo de 226 árboles mezclaba 181 manifiestos y repositorios/copias; se reemplazó. Herramientas instaladas y carpetas generadas se excluyen de árboles/candidatos.
+- `brain.sqlite3` conserva RAW comprimido, FTS5 (`raw_fts`), `chunks`, `vec_chunks` (1024 float32 con `qwen3-embedding:0.6b`), aristas `edges` (33,106 relaciones `contained_in` de tipo `FACT`) y auditoría de agentes (`agent_mutations`). Su base nunca se publica en GitHub.
+- JZ-021, JZ-022 y JZ-026 completaron, reconciliaron y auditaron el Job 1 sobre el universo elegible de 2,918,993 archivos en C:/D:/E:: 160,302 registros en `documents` (155,151 `EXTRACTED`, 3,680 `UNSUPPORTED_BINARY`, 804 `EMPTY`, 571 `SENSITIVE_REVIEW`, 96 `ERROR`), 1,158,386 chunks vectorizados sin huérfanos y cero embeddings pendientes (`status='complete'`, `phase='complete'`).
+- JZ-024 implementó la búsqueda local híbrida explicable (FTS5 BM25 + simbólica + vectorial L2 con RRF k=60) evaluada sobre 50 consultas ground truth con `Recall@5` de 88.9% (40/45) y 100% de abstención (5/5).
+- `index.sqlite3` es el índice del organizador de macetas; JZ-023 y JZ-027 añadieron bandeja gobernable (`/api/reviews/queue`), propuestas contextuales (`get_contextual_proposal`) apoyadas en el Second Brain y registro durable de feedback en `decision_history`.
+- JZ-028, JZ-029 y JZ-030 establecieron el protocolo MCP/skill BRÚJULA (`mcp_server.py`), el arranque automático del visor (`JardinZen_Visor`), el diagnóstico del alias local `jardin-zen.test` (RFC 2606) y el validador determinista de higiene por commit (`brujula_hygiene.py`, `.githooks/pre-commit`, `.github/workflows/hygiene.yml`).
+- JZ-017 mantiene la cola de propuestas metadata-only por archivo en `propuestas.sqlite3` con destinos externos bloqueados (`REVIEW_BLOCKED_EXTERNAL_ROOT`); no autoriza escritura en `I:\My Drive\...` ni en otras raíces cloud/virtuales.

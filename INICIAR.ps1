@@ -119,7 +119,7 @@ if (-not $RunOnly) {
     }
 }
 
-# F1: ejecucion fisica de un lote seguro; siguientes lotes cada 15 min por tarea Windows.
+# F1: ejecucion fisica de un lote seguro; siguientes lotes cada 60 min por tarea Windows.
 Write-Host 'Jardinero: ejecutando lote...'
 & $exe @pyArgs (Join-Path $repo 'jardinero.py') run --runtime $runtime --config $config
 $runExit = $LASTEXITCODE
@@ -130,8 +130,8 @@ if (-not $RunOnly -and -not $NoSchedule) {
         $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument ('/c ""{0}""' -f $entry) -WorkingDirectory $repo
         $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(60) -RepetitionInterval (New-TimeSpan -Minutes 60) -RepetitionDuration (New-TimeSpan -Days 3650)
         $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 3) -StartWhenAvailable
-        Register-ScheduledTask -TaskName 'JardinZen_Jardinero' -Action $action -Trigger $trigger -Settings $settings -Description 'Jardinero local; ingesta fisica desde dos macetas cada 15 minutos' -Force -ErrorAction Stop | Out-Null
-        Write-Host 'F3: Tarea JardinZen_Jardinero instalada, periodo de 15 minutos.'
+        Register-ScheduledTask -TaskName 'JardinZen_Jardinero' -Action $action -Trigger $trigger -Settings $settings -Description 'Jardinero local; ingesta fisica desde dos macetas cada 60 minutos' -Force -ErrorAction Stop | Out-Null
+        Write-Host 'F3: Tarea JardinZen_Jardinero instalada, periodo de 60 minutos.'
     } catch {
         Write-Warning "No se pudo instalar tarea programada: $($_.Exception.Message)"
         Write-Warning 'El primer lote ya se ejecuto; F3 sigue pendiente de programacion.'

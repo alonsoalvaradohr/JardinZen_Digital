@@ -42,6 +42,7 @@ class TestJZ030RepositoryHygiene(unittest.TestCase):
         self.assertEqual(metrics["forbidden_count"], 0)
         self.assertEqual(metrics["duplicate_groups_count"], 0)
         self.assertEqual(metrics["broken_links_count"], 0)
+        self.assertEqual(metrics["markdown_governance_count"], 0)
         self.assertEqual(metrics["secrets_count"], 0)
         self.assertEqual(metrics["syntax_errors_count"], 0)
 
@@ -69,6 +70,18 @@ class TestJZ030RepositoryHygiene(unittest.TestCase):
         fake_token = "ghp_" + ("A1b2C3d4E5" * 3)
         secret_doc.write_text(f"Token filtrado: {fake_token}\n", encoding="utf-8")
 
+        # 5. Crear documento rector con afirmación obsoleta y ticket con sección ## Cierre duplicada / pendiente
+        state_doc = self.tmp_dir / "STATE.md"
+        state_doc.write_text("# STATE\n- Fase 4: **PENDIENTE DE EVALUACIÓN**\n", encoding="utf-8")
+
+        tickets_dir = self.tmp_dir / "tickets" / "active"
+        tickets_dir.mkdir(parents=True, exist_ok=True)
+        bad_ticket = tickets_dir / "JZ-999-prueba.md"
+        bad_ticket.write_text(
+            "# JZ-999\n\n## Cierre\n- OBJETIVO: ok\n\n## Cierre\n- OBJETIVO: pendiente\n",
+            encoding="utf-8",
+        )
+
         before_files = {p.relative_to(self.tmp_dir).as_posix(): p.read_bytes() for p in self.tmp_dir.rglob("*") if p.is_file()}
 
         report = brujula_hygiene.run_hygiene_audit(self.tmp_dir, staged_only=False)
@@ -80,6 +93,9 @@ class TestJZ030RepositoryHygiene(unittest.TestCase):
         self.assertIn("exact_duplicate_sha256", rules_triggered)
         self.assertIn("broken_markdown_link", rules_triggered)
         self.assertIn("secret_github_pat", rules_triggered)
+        self.assertIn("stale_governance_claim", rules_triggered)
+        self.assertIn("duplicate_ticket_cierre", rules_triggered)
+        self.assertIn("stale_ticket_placeholder", rules_triggered)
 
         # Verificar que ningún archivo fue borrado ni modificado por el validador
         after_files = {p.relative_to(self.tmp_dir).as_posix(): p.read_bytes() for p in self.tmp_dir.rglob("*") if p.is_file()}
@@ -103,11 +119,11 @@ class TestJZ030RepositoryHygiene(unittest.TestCase):
                 kind TEXT,
                 extension TEXT,
                 size INTEGER,
-                created TEXT,
-                modified TEXT,
+                created REAL,
+                modified REAL,
                 attributes TEXT,
-                first_seen TEXT,
-                last_seen TEXT
+                first_seen REAL,
+                last_seen REAL
             );
             CREATE TABLE projects (
                 path TEXT PRIMARY KEY,
@@ -135,11 +151,15 @@ class TestJZ030RepositoryHygiene(unittest.TestCase):
 
         con = sqlite3.connect(str(inv_db))
         cur = con.cursor()
-        proj = cur.execute("SELECT name, kind, file_count FROM projects WHERE path = ?", (str(REPO_ROOT.resolve()),)).fetchone()
+        proj = cur.execute("SELECT name, kind, volume, file_count FROM projects WHERE path = ?", (str(REPO_ROOT.resolve()),)).fetchone()
         self.assertIsNotNone(proj)
         self.assertEqual(proj[0], "JardinZen_Digital")
-        self.assertEqual(proj[1], "git_repo")
-        self.assertGreaterEqual(proj[2], 89)
+        self.assertEqual(proj[1], "git")
+        self.assertEqual(proj[2], "E:")
+        self.assertGreaterEqual(proj[3], 89)
+        dir_row = cur.execute("SELECT kind FROM items WHERE path = ?", (str(REPO_ROOT.resolve()),)).fetchone()
+        self.assertIsNotNone(dir_row)
+        self.assertEqual(dir_row[0], "directory")
         con.close()
 
 

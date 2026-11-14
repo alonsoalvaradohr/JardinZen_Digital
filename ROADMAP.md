@@ -2,10 +2,10 @@
 
 | Hito | Acción real al ejecutar `INICIAR.cmd` | Criterio |
 |---|---|---|
-| F0 | Crear macetas permanentes Descargas y Escritorio; jardín y BD locales. | Directorios existentes, index.sqlite3 accesible y estado persistido. |
-| F1 | Clasificación local, copia de respaldo, traslado físico, SHA-256, FTS5 + embeddings. | Cada elemento trasladado aparece en `moves.COMPLETE` y `docs`, con digest verificado. |
-| F3 | Instalar tarea repetitiva Windows de 15 minutos y ejecutar primer lote. | `JardinZen_Jardinero` inscrita, sin más de una instancia. |
-| F2 | Recorrer y reestructurar otras raíces y unidades, previa autorización. | BLOQUEADA: sin rutas explícitas ni política de respaldo y dependencias revisada. |
+| F0 | Crear macetas permanentes Descargas y Escritorio; jardín y BD locales. | **EJECUTADA:** directorios existentes, `index.sqlite3` accesible y estado persistido en `%LOCALAPPDATA%\JardinZen`. |
+| F1 | Clasificación local, copia de respaldo, traslado físico, SHA-256, FTS5 + embeddings. | **EJECUTADA / ACTIVA (`F1_F3_RUNNING`):** 22 trasplantes verificados en `moves.COMPLETE` y `docs`; 47 decisiones en bandeja `REVIEW` gobernable. |
+| F3 | Instalar tarea repetitiva Windows de 60 minutos y ejecutar primer lote. | **EJECUTADA:** `JardinZen_Jardinero` (cada 60 min) y `JardinZen_Visor` (`AtLogOn`) inscritas, sin más de una instancia. |
+| F2 | Recorrer y reestructurar otras raíces y unidades, previa autorización. | **BLOQUEADA:** sin rutas externas explícitas autorizadas para migración física. |
 | F4 | Evaluación de consultas y mejora de ontología/modelo. | **EJECUTADA (JZ-024 / JZ-026):** 50 consultas ground truth evaluadas (`Recall@5` = 88.9%, abstención = 100.0%). |
 
 ## Topología
@@ -26,13 +26,13 @@
 - Política conservadora de exclusión. Una clasificación incierta NO mueve el archivo.
 - Sin procesamiento automático de recursos no extraíbles o archivos sensibles.
 - Sin borrado automático de duplicados ni de respaldos.
-- Proceso de instalación **en el equipo Windows del usuario**: el ZIP sólo contiene ejecutables fuente y documentos, no se ha ejecutado aún sobre ese equipo.
+- El repositorio versiona únicamente código fuente, interfaz, herramientas y documentación CRAIA; el estado operativo vivo reside siempre en `%LOCALAPPDATA%\JardinZen`.
 
-## Evolución al Jardín navegable (2026-11-08)
+## Evolución al Jardín navegable (2026-11-08 a 2026-11-14)
 
 ### Secuencia CRAIA acordada · 2026-11-13
 
-Los siguientes cambios se ejecutan estrictamente **un ticket por conversación**, en este orden: JZ-022 cierre de RAW/RAG; JZ-023 revisión gobernable del macetero; JZ-024 búsqueda local híbrida y herramienta nativa; JZ-025 arranque automático del visor y dominio local. Cada ejecución deja un commit local, auditoría SHA-256, informe CRAIA de cinco líneas y handoff al siguiente ticket. JZ-022 no debe iniciar otro escaneo: el criterio de reconciliación parte del corpus ya vectorizado.
+Los siguientes cambios se ejecutan estrictamente **un ticket por conversación**, en este orden: JZ-022 cierre de RAW/RAG; JZ-023 revisión gobernable del macetero; JZ-024 búsqueda local híbrida y herramienta nativa; JZ-025 arranque automático del visor y dominio local; seguidos por la serie JZ-026..JZ-030. Cada ejecución deja un commit local, auditoría SHA-256, informe CRAIA de cinco líneas y handoff al siguiente ticket. JZ-022 no inicia otro escaneo: el criterio de reconciliación parte del corpus ya vectorizado.
 
 ### Hecho en esta iteración
 
@@ -41,7 +41,7 @@ Los siguientes cambios se ejecutan estrictamente **un ticket por conversación**
 - `visor.html` muestra avance, unidades, errores y exclusiones.
 - El primer recorrido terminó en C:, D: y E:: 3,415,257 entradas, 495,330 carpetas, 303 errores de acceso, 203 enlaces/reparse points omitidos y 153 carpetas excluidas. Estado `complete_with_errors`; no equivale a cobertura perfecta.
 - `proyectos.py` recatalogó 13 raíces Git, 61 módulos y 36 arbustos candidatos, a partir de 9,478 marcadores. El anterior 226 mezclaba manifiestos y repositorios. Carpetas de herramientas/paquetes se excluyen para reducir falsos candidatos.
-- JZ-019 creó `brain.sqlite3` con extracción RAW, FTS5, chunks, embeddings Ollama y cursor durable. El job de C:/D:/E: cuenta 2,918,993 archivos y sigue corriendo en segundo plano; el progreso vivo se consulta desde el visor, no desde esta instantánea de documentación.
+- JZ-019 creó `brain.sqlite3` con extracción RAW, FTS5, chunks, embeddings Ollama y cursor durable sobre el universo elegible de 2,918,993 archivos en C:/D:/E:.
 - JZ-021 corrigió la recuperación del job 1, evitó barridos duplicados, reintentó errores transitorios y completó el vaciado de embeddings. En JZ-022 se comprobó el alcance total de 2,918,993 archivos y 1,158,386 chunks embebidos con 0 pendientes, cerrando el job 1 de forma terminal e idempotente como `complete`.
 - JZ-022 formaliza el cierre de RAW/RAG: backup coherente verificado (SHA-256 `5FF86F8E7A41DDB4692D228FEEC0A0A42FCC717FC549B64F6C76A7142018DF7F`), análisis de los 96 errores y desajuste de 432 vectores históricos del Job 2, cierre idempotente en `brain.py` y visualización de cobertura completa en el visor.
 - JZ-023 completa la revisión y gobernanza del macetero: cola de 47 decisiones REVIEW explicada con motivos legibles, categorización automática y evidencia; panel interactivo de gobernanza en el visor con acciones trazables (`approve`, `correct`, `keep`, `dismiss`, `retry`); movimientos físicos con SHA-256 verificados y rollback seguro; 18 pruebas unitarias pasando.
@@ -51,9 +51,9 @@ Los siguientes cambios se ejecutan estrictamente **un ticket por conversación**
 - JZ-027 completa el macetero contextual y aprendizaje gobernado: propuestas con evidencia del Second Brain, árboles confirmados y feedback humano (`decision_history`), reteniendo en `REVIEW` cualquier elemento con confianza calibrada < 0.85 y manteniendo `undo` íntegro.
 - JZ-028 completa el harness BRÚJULA para agentes locales: protocolo unificado MCP v2.0.0 (`mcp_server.py`), skill CRAIA de procedencia estricta y anti-traversal desplegada en Codex y Antigravity, separación estricta de capacidades, registro duradero de decisiones en `decision_history` y mutaciones en `agent_mutations` (`brain.sqlite3`).
 - JZ-029 completa la disponibilidad del visor al iniciar sesión con alias local RFC 2606 (`jardin-zen.test`), distinción estricta de estados (tarea registrada vs proceso activo vs health vs resolución DNS), frontend visual enriquecido con dashboard de gobernanza, visor de evidencia/citas BRÚJULA y trazabilidad duradera inmutable de agentes locales sin bloqueos WAL.
-- JZ-030 completa la higiene, clasificación ontológica y gobernanza continua del repositorio bajo BRÚJULA: catálogo completo de las rutas rastreadas (cero archivos sin clasificar, cero enlaces rotos, cero secretos expuestos), sincronización documental, validador determinista por commit (`brujula_hygiene.py`), hook `pre-commit` instalable, workflow CI y actualización incremental de `inventario.sqlite3` y `brain.sqlite3` para el repositorio.
+- JZ-030 completa la higiene, clasificación ontológica y gobernanza continua del repositorio bajo BRÚJULA: catálogo completo de las rutas rastreadas (cero archivos sin clasificar, cero enlaces rotos, cero secretos expuestos), sincronización documental, validador determinista por commit (`brujula_hygiene.py`), hook `pre-commit` instalable, workflow CI y actualización incremental de `inventario.sqlite3` y de la bóveda Markdown `Brain` para el repositorio.
 - `visor.html` ahora visualiza los árboles detectados agrupados por carpeta contenedora. La agrupación indica vecindad en el disco, no relación semántica. Tamaño = archivos del subárbol; ramas principales = carpetas inmediatas. El drag solo persiste coordenadas en el navegador.
-- El inventario y el mapa son una línea base. No detectan todavía altas/cambios/eliminaciones en forma incremental, ni extraen enlaces, imports o dependencias.
+- El inventario global de los discos C:, D: y E: es una línea base (mientras que el repositorio `JardinZen_Digital` sí se sincroniza incrementalmente mediante `brujula_hygiene.py --sync-repo-index`). La extracción simbólica de enlaces Markdown, imports y dependencias de código para todo el jardín corresponde a la Fase F2.
 
 ### Principios inspirados en Obsidian
 
@@ -92,4 +92,4 @@ No mantener una tarea de millones de elementos dentro de una conversación de IA
 
 - La fecha de creación se obtiene de `st_birthtime` cuando Windows/Python la exponen; la fecha modificada es `st_mtime`. La resolución depende del sistema de archivos. El campo de propietario no equivale a quién creó el archivo y no se registra como tal.
 - El primer mapa es un inventario de rutas accesibles; archivos protegidos o unidades desconectadas pueden producir errores. Las entradas cloud observadas antes de identificar G:/I: son un fragmento incompleto, no se contarán como cobertura de esas unidades.
-- El inventario actual es una línea base. No actualiza aún eliminaciones ni cambios posteriores con una reconciliación incremental.
+- El inventario global de los discos C:, D: y E: es una línea base inicial; aún no ejecuta vigilancia continua de sistema de archivos para todo el equipo (salvo la sincronización incremental explícita del repositorio `JardinZen_Digital`).

@@ -25,18 +25,18 @@ import datetime
 import hashlib
 import json
 import os
-import py_compile
 import re
 import sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 HERE = Path(__file__).resolve().parent
 
 ONTOLOGY_CATEGORIES: Dict[str, str] = {
-    "producto/codigo": "Módulos Python ejecutables del producto (jardinero, inventario, brain, visor, daemon, proyectos, propuestas)",
+    "producto/codigo": "Módulos Python ejecutables del producto (jardinero, inventario, brain, visor, daemon, proyectos, propuestas, evaluación)",
     "interfaz": "Interfaz gráfica web local del visor (HTML/CSS/JS)",
     "tooling/mcp": "Servidor MCP e integraciones de protocolo para agentes locales",
     "tooling/higiene": "Validador determinista de higiene, ganchos Git y CI del repositorio (JZ-030)",
@@ -45,7 +45,7 @@ ONTOLOGY_CATEGORIES: Dict[str, str] = {
     "configuracion": "Configuración base, dependencias y reglas de exclusión Git",
     "gobierno_craia": "Documentos rectores CRAIA en raíz (AGENTS, NORTHSTAR, WORLD_MODEL, BACKLOG, ROADMAP, STATE, TASKS)",
     "gobierno_craia/tickets": "Tickets CRAIA en cola, activos y archivados",
-    "auditorias": "Auditorías técnicas de cierre y manifiestos SHA-256 verificables",
+    "auditorias": "Auditorías técnicas de cierre, reportes verificables y manifiestos SHA-256",
     "pruebas": "Baterías de pruebas unitarias, de contrato y de integración",
     "datos/evaluacion": "Conjuntos de datos sintéticos o curados de evaluación (gold sets)",
     "documentacion": "Documentación técnica, manuales y guías operativas",
@@ -53,6 +53,7 @@ ONTOLOGY_CATEGORIES: Dict[str, str] = {
 
 ROOT_CODE_FILES = {
     "brain.py",
+    "eval_search_battery.py",
     "inventario.py",
     "jardinero.py",
     "propuestas.py",
@@ -316,7 +317,7 @@ def check_secrets(repo_root: Path, files: List[str]) -> List[Dict[str, Any]]:
 
 
 def check_python_syntax(repo_root: Path, files: List[str]) -> List[Dict[str, Any]]:
-    """Verifica que todos los archivos .py rastreados compilen sin errores de sintaxis."""
+    """Verifica que todos los archivos .py rastreados compilen en memoria sin errores de sintaxis ni mutar __pycache__."""
     errors: List[Dict[str, Any]] = []
     for rel in files:
         if not rel.endswith(".py"):
@@ -325,14 +326,115 @@ def check_python_syntax(repo_root: Path, files: List[str]) -> List[Dict[str, Any
         if not full.is_file():
             continue
         try:
-            py_compile.compile(str(full), doraise=True)
-        except py_compile.PyCompileError as exc:
+            source_bytes = full.read_bytes()
+            compile(source_bytes, str(full), "exec")
+        except SyntaxError as exc:
+            errors.append({
+                "file": rel,
+                "line": exc.lineno or 0,
+                "rule": "python_syntax_error",
+                "message": f"Error de sintaxis Python en {rel}:{exc.lineno or 0}: {exc.msg}",
+            })
+        except Exception as exc:
             errors.append({
                 "file": rel,
                 "rule": "python_syntax_error",
-                "message": f"Error de sintaxis Python en {rel}: {exc.msg}",
+                "message": f"Error al compilar {rel}: {exc}",
             })
     return errors
+
+
+STALE_GOVERNANCE_CLAIMS: List[Tuple[str, str, str]] = [
+    ("STATE.md", "Fase 4: **PENDIENTE DE EVALUACIÓN**", "STATE.md declara Fase 4 como PENDIENTE DE EVALUACIÓN pese a haberse ejecutado en JZ-024/JZ-026"),
+    ("STATE.md", "- F0: PENDIENTE", "STATE.md declara F0 como PENDIENTE pese a estar ejecutada"),
+    ("STATE.md", "- F1: PENDIENTE", "STATE.md declara F1 como PENDIENTE pese a estar ejecutada"),
+    ("STATE.md", "- F3: PENDIENTE", "STATE.md declara F3 como PENDIENTE pese a estar ejecutada"),
+    ("STATE.md", "- F4: PENDIENTE", "STATE.md declara F4 como PENDIENTE pese a estar ejecutada"),
+    ("ROADMAP.md", "No ejecutado en tu máquina desde este ZIP", "ROADMAP.md conserva texto obsoleto de entrega inicial en ZIP"),
+    ("ROADMAP.md", "El job 1 continúa en segundo plano", "ROADMAP.md afirma que el job 1 sigue en segundo plano pese a estar reconciliado en JZ-022"),
+    ("BACKLOG.md", "La ingesta total sigue en segundo plano", "BACKLOG.md afirma que la ingesta total sigue en segundo plano pese a estar completada en JZ-021/JZ-022"),
+    ("BACKLOG.md", "El primer chat de ejecución debe atender solo JZ-026", "BACKLOG.md conserva nota obsoleta de planificación previa a JZ-026"),
+]
+
+
+def check_markdown_governance(repo_root: Path, files: List[str]) -> List[Dict[str, Any]]:
+    """
+    Audita la consistencia semántica y estructural de los archivos Markdown (.md):
+    1. Documentos rectores CRAIA en raíz deben tener encabezado principal (`# `) y no estar vacíos.
+    2. Ningún documento de gobernanza debe contener afirmaciones obsoletas conocidas (STALE_GOVERNANCE_CLAIMS).
+    3. Ningún ticket activo (`tickets/active/*.md`) debe tener bloques `## Cierre` duplicados ni marcadores `OBJETIVO: pendiente` / `PUNTO: pendiente`.
+    4. Las skills (`skills/*/SKILL.md`) deben tener frontmatter YAML válido (`name:` y `description:`).
+    """
+    issues: List[Dict[str, Any]] = []
+    for rel in files:
+        if not rel.lower().endswith(".md"):
+            continue
+        full = repo_root / rel
+        if not full.is_file():
+            continue
+        try:
+            text = full.read_text(encoding="utf-8", errors="replace")
+        except Exception:
+            continue
+
+        stripped = text.strip()
+        if not stripped:
+            issues.append({
+                "file": rel,
+                "rule": "empty_markdown_file",
+                "message": f"Archivo Markdown vacío: {rel}",
+            })
+            continue
+
+        # 1. Documentos rectores en raíz
+        if rel in ROOT_GOVERNANCE_FILES:
+            has_h1 = any(line.lstrip("\ufeff").startswith("# ") for line in stripped.splitlines())
+            if not has_h1:
+                issues.append({
+                    "file": rel,
+                    "rule": "missing_h1_governance",
+                    "message": f"Documento rector CRAIA sin encabezado principal '# ': {rel}",
+                })
+
+        # 2. Afirmaciones obsoletas conocidas en documentos de gobernanza
+        for target_file, forbidden_phrase, explanation in STALE_GOVERNANCE_CLAIMS:
+            if rel == target_file and forbidden_phrase in text:
+                issues.append({
+                    "file": rel,
+                    "rule": "stale_governance_claim",
+                    "message": f"Contradicción u obsolescencia documental en {rel}: {explanation}",
+                })
+
+        # 3. Tickets activos: sin secciones '## Cierre' duplicadas ni placeholders 'OBJETIVO: pendiente'
+        if rel.startswith("tickets/active/"):
+            cierre_headings = [
+                idx for idx, line in enumerate(stripped.splitlines(), start=1)
+                if line.strip().lower() == "## cierre"
+            ]
+            if len(cierre_headings) > 1:
+                issues.append({
+                    "file": rel,
+                    "line": cierre_headings[-1],
+                    "rule": "duplicate_ticket_cierre",
+                    "message": f"Ticket activo con sección '## Cierre' duplicada en {rel} (líneas {cierre_headings})",
+                })
+            if re.search(r"-\s*OBJETIVO:\s*pendiente\b", text, flags=re.IGNORECASE):
+                issues.append({
+                    "file": rel,
+                    "rule": "stale_ticket_placeholder",
+                    "message": f"Ticket activo conserva placeholder sin cerrar 'OBJETIVO: pendiente' en {rel}",
+                })
+
+        # 4. Skills de agentes: frontmatter YAML obligatorio
+        if rel.startswith("skills/") and rel.endswith("SKILL.md"):
+            if not stripped.startswith("---") or "name:" not in stripped[:400] or "description:" not in stripped[:600]:
+                issues.append({
+                    "file": rel,
+                    "rule": "invalid_skill_frontmatter",
+                    "message": f"Skill sin frontmatter YAML válido (name/description) en {rel}",
+                })
+
+    return issues
 
 
 def suggest_derived_updates(changed_files: List[str]) -> List[str]:
@@ -391,11 +493,12 @@ def run_hygiene_audit(repo_root: Path, staged_only: bool = False) -> Dict[str, A
     forbidden = check_forbidden_files(target_files)
     duplicates = check_duplicates(repo_root, all_tracked)
     broken_links = check_markdown_links(repo_root, target_files)
+    markdown_governance = check_markdown_governance(repo_root, target_files)
     secrets = check_secrets(repo_root, target_files)
     syntax_errors = check_python_syntax(repo_root, target_files)
     suggestions = suggest_derived_updates(target_files)
 
-    all_errors = unclassified + forbidden + duplicates + broken_links + secrets + syntax_errors
+    all_errors = unclassified + forbidden + duplicates + broken_links + markdown_governance + secrets + syntax_errors
     status = "ok" if len(all_errors) == 0 else "error"
 
     return {
@@ -410,6 +513,7 @@ def run_hygiene_audit(repo_root: Path, staged_only: bool = False) -> Dict[str, A
             "forbidden_count": len(forbidden),
             "duplicate_groups_count": len(duplicates),
             "broken_links_count": len(broken_links),
+            "markdown_governance_count": len(markdown_governance),
             "secrets_count": len(secrets),
             "syntax_errors_count": len(syntax_errors),
             "total_errors": len(all_errors),
@@ -424,7 +528,9 @@ def run_hygiene_audit(repo_root: Path, staged_only: bool = False) -> Dict[str, A
 def sync_repo_to_local_inventory(repo_root: Path) -> Dict[str, Any]:
     """
     Actualiza incrementalmente las entradas del repositorio en %LOCALAPPDATA%\\JardinZen\\inventario.sqlite3
-    (tablas `items` y `projects`) sin escanear el resto del disco y sin bloquear brain.sqlite3.
+    (tablas `items` y `projects`) respetando exactamente el esquema de `inventario.py` y `proyectos.py`
+    (`kind='directory'`, `kind='file'`, `projects.kind='git'`, `volume='E:'`, timestamps float Unix)
+    sin escanear el resto del disco y sin bloquear brain.sqlite3.
     """
     app_data = Path(os.environ.get("LOCALAPPDATA", "")) / "JardinZen"
     inv_db = app_data / "inventario.sqlite3"
@@ -432,9 +538,11 @@ def sync_repo_to_local_inventory(repo_root: Path) -> Dict[str, Any]:
         return {"status": "skipped", "reason": f"No existe {inv_db}"}
 
     tracked = get_tracked_files(repo_root, staged_only=False)
+    now_ts = time.time()
     now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
     repo_str = str(repo_root.resolve())
-    drive = repo_root.drive.rstrip("\\") + "\\" if repo_root.drive else "E:\\"
+    drive_root = repo_root.drive.rstrip("\\") + "\\" if repo_root.drive else "E:\\"
+    volume_code = drive_root[:2]
 
     con = sqlite3.connect(str(inv_db), timeout=10.0)
     cur = con.cursor()
@@ -442,7 +550,7 @@ def sync_repo_to_local_inventory(repo_root: Path) -> Dict[str, Any]:
     total_bytes = 0
 
     try:
-        # Asegurar el directorio raíz del repositorio y sus subdirectorios en `items`
+        # Asegurar el directorio raíz del repositorio y sus subdirectorios en `items` con kind='directory'
         dirs_seen: Set[Path] = {repo_root.resolve()}
         for rel in tracked:
             full = (repo_root / rel).resolve()
@@ -456,19 +564,20 @@ def sync_repo_to_local_inventory(repo_root: Path) -> Dict[str, Any]:
         for dpath in sorted(dirs_seen):
             try:
                 st = dpath.stat()
-                ctime = datetime.datetime.fromtimestamp(st.st_ctime, datetime.timezone.utc).isoformat()
-                mtime = datetime.datetime.fromtimestamp(st.st_mtime, datetime.timezone.utc).isoformat()
+                ctime = float(st.st_ctime)
+                mtime = float(st.st_mtime)
             except OSError:
-                ctime = mtime = now_iso
+                ctime = mtime = now_ts
             cur.execute(
                 """
                 INSERT INTO items (path, root, parent, name, kind, extension, size, created, modified, attributes, first_seen, last_seen)
-                VALUES (?, ?, ?, ?, 'dir', '', 0, ?, ?, '16', ?, ?)
+                VALUES (?, ?, ?, ?, 'directory', '', 0, ?, ?, 'directory', ?, ?)
                 ON CONFLICT(path) DO UPDATE SET
+                    kind='directory',
                     modified=excluded.modified,
                     last_seen=excluded.last_seen
                 """,
-                (str(dpath), drive, str(dpath.parent), dpath.name, ctime, mtime, now_iso, now_iso),
+                (str(dpath), drive_root, str(dpath.parent), dpath.name, ctime, mtime, now_ts, now_ts),
             )
 
         py_modules = 0
@@ -479,8 +588,8 @@ def sync_repo_to_local_inventory(repo_root: Path) -> Dict[str, Any]:
             st = full.stat()
             size = int(st.st_size)
             total_bytes += size
-            ctime = datetime.datetime.fromtimestamp(st.st_ctime, datetime.timezone.utc).isoformat()
-            mtime = datetime.datetime.fromtimestamp(st.st_mtime, datetime.timezone.utc).isoformat()
+            ctime = float(st.st_ctime)
+            mtime = float(st.st_mtime)
             ext = full.suffix.lower()
             if ext == ".py":
                 py_modules += 1
@@ -488,18 +597,19 @@ def sync_repo_to_local_inventory(repo_root: Path) -> Dict[str, Any]:
             cur.execute(
                 """
                 INSERT INTO items (path, root, parent, name, kind, extension, size, created, modified, attributes, first_seen, last_seen)
-                VALUES (?, ?, ?, ?, 'file', ?, ?, ?, ?, '32', ?, ?)
+                VALUES (?, ?, ?, ?, 'file', ?, ?, ?, ?, 'archive', ?, ?)
                 ON CONFLICT(path) DO UPDATE SET
+                    kind='file',
                     size=excluded.size,
                     modified=excluded.modified,
                     last_seen=excluded.last_seen,
                     extension=excluded.extension
                 """,
-                (str(full), drive, str(full.parent), full.name, ext, size, ctime, mtime, now_iso, now_iso),
+                (str(full), drive_root, str(full.parent), full.name, ext, size, ctime, mtime, now_ts, now_ts),
             )
             upserted_items += 1
 
-        # Registrar/actualizar el proyecto JardinZen_Digital en la tabla `projects` si existe
+        # Registrar/actualizar el proyecto JardinZen_Digital en la tabla `projects` con kind='git'
         cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='projects'")
         if cur.fetchone():
             evidence = {
@@ -510,9 +620,10 @@ def sync_repo_to_local_inventory(repo_root: Path) -> Dict[str, Any]:
             cur.execute(
                 """
                 INSERT INTO projects (path, name, kind, volume, plot_path, evidence, file_count, dir_count, bytes, branch_count, module_count)
-                VALUES (?, ?, 'git_repo', ?, ?, ?, ?, ?, ?, 1, ?)
+                VALUES (?, ?, 'git', ?, ?, ?, ?, ?, ?, 1, ?)
                 ON CONFLICT(path) DO UPDATE SET
-                    kind=excluded.kind,
+                    kind='git',
+                    volume=excluded.volume,
                     evidence=excluded.evidence,
                     file_count=excluded.file_count,
                     dir_count=excluded.dir_count,
@@ -522,8 +633,8 @@ def sync_repo_to_local_inventory(repo_root: Path) -> Dict[str, Any]:
                 (
                     repo_str,
                     repo_root.name,
-                    drive,
-                    str(repo_root.parent),
+                    volume_code,
+                    drive_root,
                     json.dumps(evidence, ensure_ascii=False),
                     upserted_items,
                     len(dirs_seen),
@@ -600,6 +711,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             f"[BRÚJULA Higiene JZ-030] modo={report['mode']} estado={report['status'].upper()} | "
             f"archivos={m['total_files_checked']} | sin_clasificar={m['unclassified_count']} | "
             f"duplicados={m['duplicate_groups_count']} | links_rotos={m['broken_links_count']} | "
+            f"md_gobierno={m['markdown_governance_count']} | "
             f"prohibidos={m['forbidden_count']} | secretos={m['secrets_count']} | "
             f"errores_sintaxis={m['syntax_errors_count']}"
         )

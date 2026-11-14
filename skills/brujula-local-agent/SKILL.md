@@ -9,9 +9,10 @@ Este documento define el contrato operativo y la secuencia metodológica obligat
 
 ## 1. Principio Rector: Local-First, Privacidad y Mínimo Privilegio
 
-1. **Localidad absoluta:** El equipo local cuenta con 2.9 millones de archivos inventariados y más de 1.15 millones de pasajes indexados en `%LOCALAPPDATA%\JardinZen\brain.sqlite3`.
+1. **Localidad absoluta:** El equipo local cuenta con 3,415,257 entradas inventariadas en `%LOCALAPPDATA%\JardinZen\inventario.sqlite3`, un universo elegible de 2,918,993 archivos en `C:\`, `D:\` y `E:\`, y 1,158,386 pasajes vectorizados en `%LOCALAPPDATA%\JardinZen\brain.sqlite3`.
 2. **Sin fugas de datos:** Nombres reales, rutas absolutas privadas y contenidos de archivos locales **NUNCA** se transmiten a APIs remotas ni motores de búsqueda en internet.
 3. **Mínimo privilegio:** Por defecto, todas las capacidades de los agentes son de **solo lectura**. La mutación de archivos y trasplantes requiere validación anti-path-traversal, hash SHA-256 pre/post y registro durable en `agent_mutations`.
+4. **Higiene determinista por commit (`JZ-030`):** Todo cambio en el repositorio debe pasar `python brujula_hygiene.py --check` (0 archivos sin clasificar, 0 enlaces Markdown rotos, 0 duplicados SHA-256, 0 secretos, 0 contradicciones documentales). Los hooks y validadores nunca invocan un LLM ni borran o reescriben archivos automáticamente.
 
 ---
 
@@ -65,18 +66,24 @@ Evaluación de suficiencia: ¿Requiere información externa de actualidad/librer
 
 ---
 
-## 4. Herramientas MCP BRÚJULA (`mcp_server.py`)
+## 4. Herramientas MCP BRÚJULA (`mcp_server.py`) y Validador de Higiene (`brujula_hygiene.py`)
 
-El servidor MCP local expone las siguientes herramientas estandarizadas:
+El servidor MCP local (`jardinzen_brujula`) expone las siguientes 6 herramientas estandarizadas sobre `stdio` (JSON-RPC 2.0):
 
 | Herramienta | Capacidad | Entrada | Salida |
 |---|---|---|---|
-| `search_local_brain` | Búsqueda híbrida (RRF) | `query`, `limit`, `mode` | Resultados con citas `[n]`, scores y explicaciones. |
-| `ask_local_brain` | Síntesis local con Ollama | `query` | Respuesta en lenguaje natural con citas de pasajes. |
-| `get_entity` | Inspección de ontología | `entity_id` o `path` | Entidad, detalles y conexiones en el World Model. |
-| `get_evidence` | Inspección documental segura | `doc_id` o `path`, `max_chars` | Texto primario extraído o descomprimido sin fugas. |
-| `record_feedback` | Aprendizaje humano/agente | `src`, `action`, `notes`, `ticket` | Registro durable en `decision_history`. |
-| `ingest_change` | Mutación atómica gobernada | `ticket`, `operation`, `target_path` | Verificación hash, rollback y log en `agent_mutations`. |
+| `search_local_brain` | Búsqueda híbrida (RRF k=60) | `query`, `limit`, `mode` | Resultados con citas `[n]`, scores y explicaciones. |
+| `ask_local_brain` | Síntesis local con Ollama | `query` | Respuesta en español con citas verificables de pasajes. |
+| `get_entity` | Inspección de ontología | `entity_id` o `path` | Entidad (`doc:` o `tree:`), detalles y aristas `contained_in` en el World Model. |
+| `get_evidence` | Inspección documental segura | `doc_id` o `path`, `max_chars` | Texto primario extraído o descomprimido en modo lectura no bloqueante (`immutable=1`). |
+| `record_feedback` | Aprendizaje humano/agente | `src`, `action`, `notes`, `ticket` | Registro durable en `decision_history` (`index.sqlite3`). |
+| `ingest_change` | Mutación atómica gobernada | `ticket`, `operation`, `target_path` | Validación anti-traversal, SHA-256 pre/post y log en `agent_mutations` (`brain.sqlite3`). |
+
+Para verificar la higiene del repositorio y sincronizar su reflejo en `inventario.sqlite3`:
+```powershell
+python brujula_hygiene.py --check
+python brujula_hygiene.py --sync-repo-index
+```
 
 ---
 

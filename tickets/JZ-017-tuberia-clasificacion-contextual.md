@@ -46,7 +46,7 @@ Una señal fuerte contradictoria, múltiples proyectos plausibles o evidencia in
 
 ### Estación C — Resolver proyecto y grupo
 
-- Consultar primero el catálogo de los 226 árboles/606 módulos descubiertos (si sigue vigente, mostrar fecha del mapa) y enriquecer progresivamente proyectos con evidencia legible.
+- Consultar primero el catálogo de árboles y módulos descubiertos en `inventario.sqlite3` (el mapa inicial de 226 entradas fue recatalogado en JZ-019 a 13 árboles Git confirmados, 61 módulos y 36 arbustos en revisión) y enriquecer progresivamente proyectos con evidencia legible.
 - Para cada archivo registrar candidatos de proyecto/ruta y evidencia exacta: marcador, ancestro, README/manifiesto, texto citado en fragmentos locales, enlace explícito, coincidencia lexical/vectorial.
 - Para un lote/carpeta calcular el destino por conjunto: consenso de archivos, pertenencia a una raíz Git/proyecto, fecha/contexto; reportar desacuerdos. No usar solo una muestra de ocho archivos para declarar que todo el conjunto representa un proyecto.
 - Conservar contenedores originales como contexto de agrupación; separar subgrupos solo en la propuesta y solicitar revisión si eso alteraría límites de proyecto o una carpeta Git.
