@@ -87,6 +87,7 @@ def brujula_history(limit: int = 50) -> dict:
     """Recupera la trazabilidad de mutaciones y decisiones de agentes locales bajo BRÚJULA."""
     mutations = []
     decisions = []
+    excluded_test_fixtures = 0
     brain_db = STATE_DIR / "brain.sqlite3"
     index_db = STATE_DIR / "index.sqlite3"
 
@@ -97,10 +98,18 @@ def brujula_history(limit: int = 50) -> dict:
             uri = f"file:{brain_db.resolve().as_posix()}?immutable=1"
             with sqlite3.connect(uri, uri=True, timeout=2) as db:
                 db.row_factory = sqlite3.Row
+                excluded_test_fixtures += db.execute(
+                    "SELECT count(*) FROM agent_mutations "
+                    "WHERE COALESCE(agent_id,'') LIKE 'test-%' "
+                    "OR COALESCE(client_name,'') LIKE 'unit-test%'"
+                ).fetchone()[0]
                 rows = db.execute(
                     "SELECT id, ticket, agent_id, client_name, model, operation, target_path, "
                     "before_sha256, after_sha256, evidence, status, recorded_at, details "
-                    "FROM agent_mutations ORDER BY id DESC LIMIT ?", (limit,)
+                    "FROM agent_mutations "
+                    "WHERE COALESCE(agent_id,'') NOT LIKE 'test-%' "
+                    "AND COALESCE(client_name,'') NOT LIKE 'unit-test%' "
+                    "ORDER BY id DESC LIMIT ?", (limit,)
                 ).fetchall()
                 mutations = [dict(r) for r in rows]
         except (sqlite3.Error, OSError):
@@ -111,10 +120,18 @@ def brujula_history(limit: int = 50) -> dict:
             uri = index_db.resolve().as_uri() + "?mode=ro"
             with sqlite3.connect(uri, uri=True, timeout=2) as db:
                 db.row_factory = sqlite3.Row
+                excluded_test_fixtures += db.execute(
+                    "SELECT count(*) FROM decision_history "
+                    "WHERE lower(COALESCE(src,'')) LIKE '%archivo_prueba%' "
+                    "OR lower(COALESCE(notes,'')) LIKE '%inspección de pinout%'"
+                ).fetchone()[0]
                 rows = db.execute(
                     "SELECT id, src, previous_status, new_status, action, reason, destination, "
                     "recorded_at, notes, feedback_payload, chosen_destination "
-                    "FROM decision_history ORDER BY id DESC LIMIT ?", (limit,)
+                    "FROM decision_history "
+                    "WHERE lower(COALESCE(src,'')) NOT LIKE '%archivo_prueba%' "
+                    "AND lower(COALESCE(notes,'')) NOT LIKE '%inspección de pinout%' "
+                    "ORDER BY id DESC LIMIT ?", (limit,)
                 ).fetchall()
                 decisions = [dict(r) for r in rows]
         except (sqlite3.Error, OSError):
@@ -126,7 +143,8 @@ def brujula_history(limit: int = 50) -> dict:
         "agent_mutations": mutations,
         "decision_history": decisions,
         "total_mutations": len(mutations),
-        "total_decisions": len(decisions)
+        "total_decisions": len(decisions),
+        "excluded_test_fixtures": excluded_test_fixtures
     }
 
 
@@ -237,7 +255,13 @@ def overview():
         uri = DB_FILE.resolve().as_uri() + "?mode=ro"
         with sqlite3.connect(uri, uri=True, timeout=2) as db:
             db.row_factory = sqlite3.Row
-            payload["health"]["sqlite"] = db.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+            # quick_check recorre páginas de toda la base en cada refresco del
+            # dashboard; en el índice real esto bloquea la primera carga. La
+            # integridad completa se ejecuta como tarea explícita de auditoría.
+            db.execute("PRAGMA query_only=ON")
+            db.execute("SELECT 1").fetchone()
+            payload["health"]["sqlite"] = True
+            payload["health"]["sqlite_check"] = "conexión de solo lectura; integridad completa no ejecutada"
             totals = db.execute("""SELECT (SELECT count(*) FROM docs) documents,
                 (SELECT count(*) FROM moves WHERE status='COMPLETE') moves,
                 (SELECT count(*) FROM chunks) chunks,

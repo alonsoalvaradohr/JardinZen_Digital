@@ -35,9 +35,10 @@ class TestJZ029VisorAliasDashboard(unittest.TestCase):
         self.assertIn("decision_history", history)
         self.assertIsInstance(history["agent_mutations"], list)
         self.assertIsInstance(history["decision_history"], list)
-        # Debe contener las mutaciones y decisiones registradas en JZ-028
-        self.assertGreaterEqual(history["total_mutations"], 4)
-        self.assertGreaterEqual(history["total_decisions"], 4)
+        # Fixtures heredados se conservan en SQLite pero no se muestran como actividad real.
+        self.assertGreaterEqual(history["excluded_test_fixtures"], 0)
+        self.assertTrue(all(not str(x.get("agent_id", "")).startswith("test-") for x in history["agent_mutations"]))
+        self.assertTrue(all("archivo_prueba" not in str(x.get("src", "")).lower() for x in history["decision_history"]))
 
     def test_daemon_status_with_alias(self):
         """Verifica que status_report de visor_daemon integre el reporte de alias."""

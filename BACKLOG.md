@@ -1,5 +1,7 @@
 # BACKLOG — Sólo elementos no críticos para el primer jardín
 
+- [x] **JZ-031 / P0 — Visor sin datos:** reparado error de sintaxis JS, paneles de macetero y BRÚJULA desacoplados, resumen agilizado y fixtures ocultos de vista sin borrar la trazabilidad. [Ticket](tickets/active/JZ-031-visor-datos-y-cargadores.md) · [Auditoría](audits/JZ-031-AUDITORIA.md).
+
 ## Serie de tickets ejecutados recientemente
 
 - [x] **JZ-030 / P1 — BRÚJULA: higiene y gobernanza continua del repositorio:** auditar y clasificar cada ruta, retirar redundancias probadas por lotes reversibles, fijar chequeos seguros por commit y conciliar el remoto GitHub sin borrar historia ni publicar datos privados. [Ticket activo](tickets/active/JZ-030-harness-higiene-repositorio.md) · [Auditoría](audits/JZ-030-AUDITORIA.md).
