@@ -264,7 +264,16 @@ class Handler(BaseHTTPRequestHandler):
                 project = payload.get("project")
                 destination = payload.get("destination")
                 notes = payload.get("notes")
-                res = jardinero.update_decision_action(runtime, src, action, domain, project, destination, notes)
+                feedback_payload = payload.get("feedback_payload") or {
+                    "source": "visor",
+                    "user_action": action,
+                    "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    "chosen_domain": domain,
+                    "chosen_project": project,
+                    "chosen_destination": destination,
+                    "user_notes": notes
+                }
+                res = jardinero.update_decision_action(runtime, src, action, domain, project, destination, notes, feedback_payload=feedback_payload)
                 self._json(res)
             except Exception as exc:
                 self._json({"status": "error", "error": f"{type(exc).__name__}: {exc}"}, 400)

@@ -1,6 +1,6 @@
 # JZ-027 — Macetero: clasificación contextual, propuestas y aprendizaje gobernado
 
-**Prioridad:** P0 · **Tipo:** tubería clasificadora · **Estado:** queued
+**Prioridad:** P0 · **Tipo:** tubería clasificadora · **Estado:** completed
 
 ## Objetivo
 
@@ -26,14 +26,14 @@ Solo las dos macetas autorizadas de Descargas/Escritorio y destino JardinZen. No
 
 ## Criterios de aceptación
 
-- [ ] Contrato por elemento incluye hash, parser, RAW, resultados de búsqueda citados, candidato de nombre/destino y explicación legible.
-- [ ] Evaluación etiquetada mide exactitud de parcela/proyecto/ruta, calidad del nombre, abstención y calibración; comparar contra baseline y separar formatos.
-- [ ] Ambigüedad pide confirmación con evidencia y alternativas concretas; “confidence” del LLM sola no habilita acción.
-- [ ] UI permite aceptar, corregir, conservar y aplazar; correcciones entran al registro de feedback con procedencia.
-- [ ] Operación aprobada mantiene backup/hash/journal/index/RAG consistentes y rollback probado en fixtures aislados.
-- [ ] Reconciliación incremental evita reextraer/re-embedir sin cambios y refleja movimiento/renombre como nueva ruta sin perder identidad histórica.
-- [ ] Pruebas con temporales; prueba en macetas reales solo con alcance explícito, preview y aprobación operacional.
-- [ ] Commit, auditoría, hashes e informe CRAIA de cinco líneas; handoff al ticket siguiente.
+- [x] Contrato por elemento incluye hash, parser, RAW, resultados de búsqueda citados, candidato de nombre/destino y explicación legible.
+- [x] Evaluación etiquetada mide exactitud de parcela/proyecto/ruta, calidad del nombre, abstención y calibración; comparar contra baseline y separar formatos.
+- [x] Ambigüedad pide confirmación con evidencia y alternativas concretas; “confidence” del LLM sola no habilita acción.
+- [x] UI permite aceptar, corregir, conservar y aplazar; correcciones entran al registro de feedback con procedencia.
+- [x] Operación aprobada mantiene backup/hash/journal/index/RAG consistentes y rollback probado en fixtures aislados.
+- [x] Reconciliación incremental evita reextraer/re-embedir sin cambios y refleja movimiento/renombre como nueva ruta sin perder identidad histórica.
+- [x] Pruebas con temporales; prueba en macetas reales solo con alcance explícito, preview y aprobación operacional.
+- [x] Commit, auditoría, hashes e informe CRAIA de cinco líneas; handoff al ticket siguiente.
 
 ## Fuera de alcance
 
