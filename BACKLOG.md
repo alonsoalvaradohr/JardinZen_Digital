@@ -2,6 +2,8 @@
 
 ## Siguiente serie de tickets (especificaciones; todavía no ejecutadas)
 
+- [ ] **JZ-030 / P1 — BRÚJULA: higiene y gobernanza continua del repositorio:** auditar y clasificar cada ruta, retirar redundancias probadas por lotes reversibles, fijar chequeos seguros por commit y conciliar el remoto GitHub sin borrar historia ni publicar datos privados. [Ticket](tickets/queued/JZ-030-harness-higiene-repositorio.md).
+
 - [x] **JZ-026 / P0 — Segundo cerebro: conciliación y cobertura real del equipo:** reconciliar inventario, extracción RAW, FTS, vectores, relaciones y consultas; publicar cobertura por etapa y formatos sin llamar “leído” a lo omitido. [Ticket activo](tickets/active/JZ-026-second-brain-corpus-integral.md) · [Auditoría](audits/JZ-026-AUDITORIA.md).
 - [x] **JZ-027 / P0 — Macetero contextual y aprendizaje gobernado:** proponer nombre AAAAMMDD, descripción breve y ruta con contenido + contexto del brain; revisión humana en incertidumbre, movimientos con autorización y feedback evaluable. [Ticket activo](tickets/active/JZ-027-macetero-clasificacion-aprendizaje.md) · [Auditoría](audits/JZ-027-AUDITORIA.md).
 - [x] **JZ-028 / P0 — Harness BRÚJULA para agentes:** protocolo MCP/skill e iteración local → web opcional → local, cambios atómicos, verificación, trazabilidad y commit; integración por cliente debe probarse explícitamente. [Ticket activo](tickets/active/JZ-028-harness-brujula-agentes.md) · [Auditoría](audits/JZ-028-AUDITORIA.md).

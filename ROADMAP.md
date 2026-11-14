@@ -62,6 +62,8 @@ La documentación oficial de [plugins core](https://obsidian.md/help/plugins) de
 
 **Nueva serie propuesta (sin ejecución aún):**
 
+**JZ-030 — Higiene gobernada del repositorio:** auditar la estructura y su historia, clasificar archivos según la ontología, corregir redundancia demostrable y añadir validaciones seguras por commit; mantener GitHub trazable sin force push ni publicación de datos privados. “Cero ruido” se mide como cero archivos sin propósito conocido y cero fallos críticos de higiene, no como eliminación indiscriminada.
+
 1. **JZ-026 — Cerrar la brecha entre inventario y conocimiento:** auditar corpus RAW/RAG y definir cobertura verificable por raíz y tipo de archivo, incluyendo las razones de exclusión y una evaluación real de búsqueda. “Completo” se refiere a un universo explícito, no a todos los archivos del equipo.
 2. **JZ-027 — Hacer que el macetero proponga trasplantes con contexto:** nombre, ubicación y evidencia por elemento; feedback humano medible; movimiento reversible solo bajo autorización.
 3. **JZ-028 — Compartir la fuente local mediante BRÚJULA:** harness CRAIA para agentes con búsqueda citada, web opcional y refinamiento local, prueba por cliente y trazabilidad de cada actualización.
