@@ -1,6 +1,6 @@
 # JZ-028 — Harness BRÚJULA para agentes locales
 
-**BRÚJULA:** Búsqueda local, Razonamiento con evidencia, Uso gobernado, Justificación, Validación, Localidad y Auditoría. **Prioridad:** P0 · **Estado:** queued
+**BRÚJULA:** Búsqueda local, Razonamiento con evidencia, Uso gobernado, Justificación, Validación, Localidad y Auditoría. **Prioridad:** P0 · **Estado:** active
 
 ## Objetivo
 
