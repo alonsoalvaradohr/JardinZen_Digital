@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
+import socket
 import inventario
 import proyectos
 import propuestas
@@ -29,6 +30,104 @@ DB_FILE = STATE_DIR / "index.sqlite3"
 STATE_JSON = STATE_DIR / "STATE.json"
 _task_cache = {"at": 0.0, "value": {"registered": False}}
 _visor_task_cache = {"at": 0.0, "value": {"registered": False}}
+_alias_cache = {"at": 0.0, "value": {}}
+
+
+def check_alias_status(domain: str = "jardin-zen.test") -> dict:
+    """Inspecciona con precisión el estado del alias RFC 2606 sin confundir estático con DNS real."""
+    now = time.monotonic()
+    if now - _alias_cache["at"] < 10:
+        return _alias_cache["value"]
+
+    hosts_file = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "drivers" / "etc" / "hosts"
+    configured = False
+    configured_ip = None
+    if hosts_file.is_file():
+        try:
+            content = hosts_file.read_text(encoding="utf-8", errors="replace")
+            for line in content.splitlines():
+                line = line.strip()
+                if line.startswith("#"):
+                    continue
+                parts = line.split()
+                if len(parts) >= 2 and parts[1].lower() == domain.lower():
+                    configured = True
+                    configured_ip = parts[0]
+                    break
+        except OSError:
+            pass
+
+    resolved = False
+    resolved_ip = None
+    error_msg = None
+    try:
+        resolved_ip = socket.gethostbyname(domain)
+        resolved = (resolved_ip in ("127.0.0.1", "::1"))
+    except socket.gaierror as e:
+        error_msg = str(e)
+    except OSError as e:
+        error_msg = str(e)
+
+    res = {
+        "domain": domain,
+        "configured": configured,
+        "configured_ip": configured_ip,
+        "resolved": resolved,
+        "resolved_ip": resolved_ip,
+        "error": error_msg,
+        "elevation_required": not configured,
+        "standard_url": f"http://localhost:{PORT}",
+        "alias_url": f"http://{domain}:{PORT}"
+    }
+    _alias_cache.update(at=now, value=res)
+    return res
+
+
+def brujula_history(limit: int = 50) -> dict:
+    """Recupera la trazabilidad de mutaciones y decisiones de agentes locales bajo BRÚJULA."""
+    mutations = []
+    decisions = []
+    brain_db = STATE_DIR / "brain.sqlite3"
+    index_db = STATE_DIR / "index.sqlite3"
+
+    if brain_db.is_file():
+        try:
+            # En Windows con bases WAL masivas (15GB+), el modo immutable=1 o ro evita
+            # bloqueos de lectura al consultar trazabilidad de mutaciones
+            uri = f"file:{brain_db.resolve().as_posix()}?immutable=1"
+            with sqlite3.connect(uri, uri=True, timeout=2) as db:
+                db.row_factory = sqlite3.Row
+                rows = db.execute(
+                    "SELECT id, ticket, agent_id, client_name, model, operation, target_path, "
+                    "before_sha256, after_sha256, evidence, status, recorded_at, details "
+                    "FROM agent_mutations ORDER BY id DESC LIMIT ?", (limit,)
+                ).fetchall()
+                mutations = [dict(r) for r in rows]
+        except (sqlite3.Error, OSError):
+            pass
+
+    if index_db.is_file():
+        try:
+            uri = index_db.resolve().as_uri() + "?mode=ro"
+            with sqlite3.connect(uri, uri=True, timeout=2) as db:
+                db.row_factory = sqlite3.Row
+                rows = db.execute(
+                    "SELECT id, src, previous_status, new_status, action, reason, destination, "
+                    "recorded_at, notes, feedback_payload, chosen_destination "
+                    "FROM decision_history ORDER BY id DESC LIMIT ?", (limit,)
+                ).fetchall()
+                decisions = [dict(r) for r in rows]
+        except (sqlite3.Error, OSError):
+            pass
+
+    return {
+        "ok": True,
+        "build": "jz029-dashboard-v1",
+        "agent_mutations": mutations,
+        "decision_history": decisions,
+        "total_mutations": len(mutations),
+        "total_decisions": len(decisions)
+    }
 
 
 def read_json(path: Path, fallback):
@@ -119,10 +218,13 @@ def overview():
     state = read_json(STATE_JSON, {})
     run = read_json(STATE_DIR / "RUN.json", {})
     pots = pot_items(runtime.get("pots", []))
+    alias_info = check_alias_status()
     payload = {"ok": True, "app": "JardineroVisor", "state": state,
                "garden_root": runtime.get("garden_root", str(Path.home() / "JardinZen")),
                "pots": pots, "health": {"sqlite": False, "ollama": ollama_health()},
                "task": task_health(), "visor_task": visor_task_health(),
+               "alias": alias_info,
+               "brujula": brujula_history(15),
                "run": run, "run_events": recent_run_events(),
                "forest": [], "moves": [], "reviews": [], "totals": {"documents": 0, "moves": 0, "chunks": 0,
                    "embeddings": 0, "reviews": 0, "pot_items": sum(p["count"] for p in pots)}}
@@ -184,7 +286,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         route = urlparse(self.path).path
         if route == "/api/health":
-            self._json({"app": "JardineroVisor", "build": "JZ-025-daemon-v1",
+            alias_info = check_alias_status()
+            self._json({"app": "JardineroVisor", "build": "JZ-029-visor-alias-v1",
                         "proposal_build": propuestas.BUILD_ID, "proposal_api": True,
                         "brain_build": brain.BUILD_ID,
                         "daemon": {
@@ -193,7 +296,16 @@ class Handler(BaseHTTPRequestHandler):
                             "pid": os.getpid(),
                             "domain_alias": "jardin-zen.test"
                         },
+                        "alias": alias_info,
                         "host": HOST, "port": PORT})
+            return
+        if route == "/api/alias/status":
+            self._json(check_alias_status())
+            return
+        if route == "/api/brujula/history":
+            from urllib.parse import parse_qs
+            limit = int(parse_qs(urlparse(self.path).query).get("limit", [50])[0])
+            self._json(brujula_history(limit))
             return
         if route == "/api/brain/status":
             self._json(brain.status())

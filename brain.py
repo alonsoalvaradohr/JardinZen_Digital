@@ -79,7 +79,7 @@ def _now():
 
 def _db(readonly=False):
     STATE_DIR.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(f"file:{DB_FILE.as_posix()}?mode=ro" if readonly else DB_FILE,
+    db = sqlite3.connect(f"file:{DB_FILE.as_posix()}?immutable=1" if readonly else DB_FILE,
                          uri=readonly, timeout=30)
     db.row_factory = sqlite3.Row
     if not readonly:
@@ -1098,6 +1098,13 @@ def coverage_summary():
 def resume_if_active():
     global _thread,_active_job_id
     try:
+        # Consultar primero en modo de solo lectura para evitar locks si ya está completo
+        db_ro = _db(readonly=True)
+        active_candidates = db_ro.execute("SELECT id FROM jobs WHERE status IN ('running','interrupted','draining_embeddings') AND coalesce(superseded_by,0)=0").fetchall()
+        db_ro.close()
+        if not active_candidates:
+            return
+
         # Reconciliar de forma idempotente jobs que completaron escaneo y drenado
         reconcile()
         # Si un cierre dejó varios jobs marcados running, reanudar el de mayor

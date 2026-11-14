@@ -24,7 +24,7 @@ STATE_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local
 LOG_DIR = STATE_DIR / "logs"
 DAEMON_LOG = LOG_DIR / "daemon.log"
 TASK_NAME = "JardinZen_Visor"
-BUILD_ID = "JZ-025-daemon-v1"
+BUILD_ID = "JZ-029-visor-alias-v1"
 
 
 def log(msg: str):
@@ -225,10 +225,17 @@ def stop_daemon() -> bool:
 
 
 def status_report() -> dict:
-    """Genera un informe completo de estado del daemon, tarea y salud."""
+    """Genera un informe completo de estado del daemon, tarea, salud y alias."""
     health = check_health()
     pids = get_running_visor_pids()
     task = get_task_status()
+    alias_info = None
+    try:
+        import visor
+        alias_info = visor.check_alias_status()
+    except Exception:
+        pass
+
     report = {
         "ok": True,
         "build": BUILD_ID,
@@ -237,6 +244,7 @@ def status_report() -> dict:
         "health": health,
         "pids": pids,
         "task": task,
+        "alias": alias_info,
         "single_instance": len(pids) <= 1,
     }
     return report

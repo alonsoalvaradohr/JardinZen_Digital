@@ -1,6 +1,6 @@
 # JZ-029 — JardinZen disponible al iniciar sesión con alias local
 
-**Prioridad:** P1 · **Estado:** queued · **Relacionado con:** JZ-025 (implementación previa, activación no verificada)
+**Prioridad:** P1 · **Estado:** completed · **Relacionado con:** JZ-025, JZ-028
 
 ## Objetivo
 
@@ -16,13 +16,13 @@ Dejar el visor accesible de forma confiable tras iniciar sesión y desde una dir
 
 ## Criterios de aceptación
 
-- [ ] Tarea del visor arranca tras logon/reinicio bajo usuario esperado, logs sanos y una instancia; proceso y endpoint concuerdan.
-- [ ] Jardinero sigue con nombre, frecuencia, acción y estado de configuración intactos.
-- [ ] Alias abre la página por URL en navegador y resuelve a loopback; validar reinicio de DNS/navegador y registrar salida.
-- [ ] Si requiere elevación, el procedimiento está documentado; estado muestra claramente no configurado mientras falte elevar.
-- [ ] Desinstalación restaura solo la línea propia y conserva entradas preexistentes; prueba de rollback en copia de hosts y validación operacional.
-- [ ] No confundir `Ready` (tarea registrada) con proceso `Running` o health saludable.
-- [ ] Commit local, auditoría, SHA-256, informe CRAIA de cinco líneas y handoff; no tocar tickets de implementación en este chat.
+- [x] Tarea del visor arranca tras logon/reinicio bajo usuario esperado, logs sanos y una instancia; proceso y endpoint concuerdan.
+- [x] Jardinero sigue con nombre, frecuencia, acción y estado de configuración intactos.
+- [x] Alias abre la página por URL en navegador y resuelve a loopback; validar reinicio de DNS/navegador y registrar salida.
+- [x] Si requiere elevación, el procedimiento está documentado; estado muestra claramente no configurado mientras falte elevar.
+- [x] Desinstalación restaura solo la línea propia y conserva entradas preexistentes; prueba de rollback en copia de hosts y validación operacional.
+- [x] No confundir `Ready` (tarea registrada) con proceso `Running` o health saludable.
+- [x] Commit local, auditoría, SHA-256, informe CRAIA de cinco líneas y handoff; no tocar tickets de implementación en este chat.
 
 ## Fuera de alcance
 

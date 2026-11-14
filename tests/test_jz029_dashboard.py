@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Pruebas unitarias para el visor, alias RFC 2606 y trazabilidad BRÚJULA (JZ-029)."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import unittest
+from pathlib import Path
+
+import visor
+import visor_daemon
+
+HERE = Path(__file__).resolve().parent.parent
+
+
+class TestJZ029VisorAliasDashboard(unittest.TestCase):
+    def test_alias_distinction(self):
+        """Verifica que check_alias_status distinga configurado, resuelto, elevación y URLs."""
+        status = visor.check_alias_status("jardin-zen.test")
+        self.assertEqual(status["domain"], "jardin-zen.test")
+        self.assertIn("configured", status)
+        self.assertIn("resolved", status)
+        self.assertIn("elevation_required", status)
+        self.assertIn("standard_url", status)
+        self.assertIn("alias_url", status)
+        self.assertEqual(status["standard_url"], "http://localhost:8765")
+        self.assertEqual(status["alias_url"], "http://jardin-zen.test:8765")
+
+    def test_brujula_history_retrieval(self):
+        """Verifica la recuperación de agent_mutations y decision_history sin bloqueos WAL."""
+        history = visor.brujula_history(limit=10)
+        self.assertTrue(history["ok"])
+        self.assertIn("agent_mutations", history)
+        self.assertIn("decision_history", history)
+        self.assertIsInstance(history["agent_mutations"], list)
+        self.assertIsInstance(history["decision_history"], list)
+        # Debe contener las mutaciones y decisiones registradas en JZ-028
+        self.assertGreaterEqual(history["total_mutations"], 4)
+        self.assertGreaterEqual(history["total_decisions"], 4)
+
+    def test_daemon_status_with_alias(self):
+        """Verifica que status_report de visor_daemon integre el reporte de alias."""
+        rep = visor_daemon.status_report()
+        self.assertTrue(rep["ok"])
+        self.assertEqual(rep["port"], 8765)
+        self.assertIn("alias", rep)
+        self.assertIn("task", rep)
+        self.assertTrue(rep["single_instance"])
+
+    def test_health_endpoint_response(self):
+        """Verifica que /api/health devuelva la estructura completa de JZ-029."""
+        health = visor_daemon.check_health()
+        self.assertIsNotNone(health, "El visor daemon debe estar activo y responder en 8765.")
+        self.assertEqual(health.get("app"), "JardineroVisor")
+        self.assertEqual(health.get("build"), "JZ-029-visor-alias-v1")
+        self.assertIn("daemon", health)
+        self.assertIn("alias", health)
+        self.assertEqual(health["host"], "127.0.0.1")
+        self.assertEqual(health["port"], 8765)
+
+    def test_jardinero_task_preserved(self):
+        """Verifica que la tarea programada JardinZen_Jardinero permanezca intacta y separada."""
+        cmd = (
+            "$t = Get-ScheduledTask -TaskName 'JardinZen_Jardinero' -ErrorAction SilentlyContinue; "
+            "if ($t) { [ordered]@{exists=$true;state=[string]$t.State;action=$t.Actions[0].Execute} | ConvertTo-Json -Compress } "
+            "else { [ordered]@{exists=$false} | ConvertTo-Json -Compress }"
+        )
+        res = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=5,
+        )
+        self.assertEqual(res.returncode, 0)
+        data = json.loads(res.stdout.strip())
+        self.assertTrue(data.get("exists"), "JardinZen_Jardinero debe estar registrada.")
+        self.assertEqual(data.get("state"), "Ready")
+
+
+if __name__ == "__main__":
+    unittest.main()
