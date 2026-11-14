@@ -19,11 +19,12 @@ Jardín Zen Digital combina un organizador físico de macetas con un mapa consul
 
 | Parte | Función | Estado del proyecto |
 |---|---|---|
-| **Visor local** | Explorar la arboleda, consultar trabajos y operar controles desde el navegador. | Disponible en `127.0.0.1:8765`. |
-| **Mapa de metadatos** | Registrar rutas, nombres, formatos, tamaños, fechas y errores de acceso. | Línea base creada en C:, D: y E:. No lee el contenido. |
-| **Catálogo del jardín** | Reconocer raíces Git, módulos y grupos de manifiestos sin llamar “proyecto” a cada `package.json`. | Último mapa: 13 árboles, 61 módulos y 36 arbustos candidatos. |
-| **Cerebro RAW/RAG** | Extraer formatos compatibles, buscar texto con FTS5 y recuperar fragmentos con embeddings locales. | Job reanudable habilitado; el índice permanece en el equipo que lo ejecuta. |
-| **Organizador de macetas** | Clasificar y organizar lotes preparados voluntariamente en `00_MACETA`. | Operación separada; no clasifica ni ordena automáticamente todos los discos. |
+| **Visor local y daemon** | Explorar la arboleda, consultar trabajos, revisar el macetero y monitorear la trazabilidad BRÚJULA. | Disponible en `127.0.0.1:8765` (`localhost:8765`, alias opcional `jardin-zen.test:8765`) con tarea de logon `JardinZen_Visor`. |
+| **Mapa de metadatos** | Registrar rutas, nombres, formatos, tamaños, fechas y errores de acceso. | Línea base creada en C:, D: y E: (3,415,257 entradas). No lee el contenido. |
+| **Catálogo del jardín** | Reconocer raíces Git, módulos y grupos de manifiestos sin llamar “proyecto” a cada `package.json`. | Mapa recatalogado: raíces Git confirmadas, módulos y arbustos candidatos en revisión. |
+| **Cerebro RAW/RAG y búsqueda híbrida** | Extraer formatos compatibles, buscar con FTS5 BM25 + coincidencia simbólica + embeddings locales (`sqlite-vec` + RRF k=60). | Job 1 completado y reconciliado sobre el universo elegible de C:/D:/E:; evaluado con 50 consultas ground truth (`Recall@5` = 88.9%, abstención = 100%). |
+| **Organizador de macetas y gobernanza** | Proponer nombre/destino contextual con evidencia del Second Brain y feedback humano (`decision_history`) para elementos en `00_MACETA`. | Operación separada con cola `REVIEW` gobernable, transacciones SHA-256 y `undo`. |
+| **Harness BRÚJULA (MCP + Higiene)** | Servidor MCP stdio (`mcp_server.py`), skills para agentes locales y validador de higiene por commit (`brujula_hygiene.py`). | Activo en modo local-first, anti-traversal y sin llamadas remotas con datos privados. |
 
 Los conteos del catálogo son una instantánea del mapa más reciente, no estadísticas sincronizadas con GitHub. El índice personal y sus documentos nunca se suben con este repositorio.
 
@@ -136,22 +137,25 @@ Por defecto, el mapa RAW/RAG de esta fase cubre las raíces físicas C:, D: y E:
 
 ## Límites de la automatización
 
-- El índice completo está en construcción por lotes; un archivo inventariado no implica que su contenido ya se haya leído.
-- No existe todavía asignación semántica, validada archivo por archivo, entre todo el corpus y cada árbol o arbusto. La similitud vectorial recupera texto, pero no prueba pertenencia ni autoriza un destino.
-- La cola de propuestas disponible compara metadatos y mantiene los destinos bloqueados. No equivale a aprobación ni a una operación física.
-- La organización física de macetas es otra ruta de ejecución. Respeta exclusiones de secretos, repositorios y confianza; revisa `AGENTS.md` antes de colocar documentos en esas macetas.
-- El primer barrido registró errores de acceso y omitió enlaces/reparse points. El mapa no promete cobertura perfecta ni seguimiento incremental de cada cambio del disco.
-- No se mide todavía Recall@5 con un conjunto de consultas etiquetado. No debe presentarse una cifra de precisión sin esa evaluación.
+- Un archivo inventariado en `inventario.sqlite3` no implica que su contenido se haya leído: la matriz de cobertura (`/api/brain/coverage`) distingue explícitamente universo elegible, extraído (`EXTRACTED`), vacío (`EMPTY`), revisión sensible (`SENSITIVE_REVIEW`), binario no soportado (`UNSUPPORTED_BINARY`) y errores (`ERROR`).
+- No existe asignación semántica autónoma que mueva archivos fuera de las macetas: la similitud vectorial recupera texto y sugiere contexto, pero no prueba pertenencia por sí sola ni autoriza un trasplante sin validación o revisión humana.
+- En el macetero (`jardinero.py`), la confianza del modelo Ollama se calibra con árboles confirmados, resultados del Second Brain y feedback humano (`decision_history`); cualquier incertidumbre (`< 0.85`) permanece en `00_MACETA` bajo estado `REVIEW`.
+- La cola metadata-only de `propuestas.py` (`propuestas.sqlite3`) mantiene los destinos candidatos bloqueados y nunca ejecuta movimientos físicos.
+- El barrido inicial registró errores de acceso y omitió enlaces/reparse points; el mapa no promete cobertura de unidades cloud/virtuales (`I:\My Drive`).
+- La batería de evaluación (`tests/eval_search_battery.py`) mide `Recall@5` (88.9%) y abstención (100.0%) sobre 50 consultas etiquetadas.
 
 ## Arquitectura y documentación
 
 ```text
-visor.py / visor.html     Interfaz HTTP local y API
-inventario.py             Mapa durable de metadatos
-proyectos.py              Catálogo estructural del jardín
-brain.py                  Extracción RAW, FTS5, embeddings y consultas RAG
-propuestas.py              Cola explicable de propuestas no mutantes
-jardinero.py              Organizador por lotes de las macetas autorizadas
+visor.py / visor.html     Interfaz HTTP local, API de gobernanza y dashboard BRÚJULA
+visor_daemon.py           Gestor de ciclo de vida del daemon (JardinZen_Visor) y salud local
+inventario.py             Mapa durable de metadatos (C:, D:, E:)
+proyectos.py              Catálogo estructural determinista del jardín (árboles, módulos, arbustos)
+brain.py                  Extracción RAW, FTS5, sqlite-vec, búsqueda híbrida RRF y cobertura
+propuestas.py             Cola explicable de propuestas metadata-only no mutantes
+jardinero.py              Organizador transaccional de macetas con propuestas contextuales y undo
+mcp_server.py             Servidor local MCP v2.0.0 (JSON-RPC 2.0 stdio) para agentes BRÚJULA
+brujula_hygiene.py        Validador determinista de higiene, clasificación, enlaces y secretos por commit
 ```
 
 | Documento | Pregunta que responde |
@@ -161,7 +165,9 @@ jardinero.py              Organizador por lotes de las macetas autorizadas
 | [Invariantes y operación](AGENTS.md) | ¿Qué está permitido, qué se protege y cómo se revierte? |
 | [Roadmap](ROADMAP.md) | ¿Qué fases existen y cuáles faltan? |
 | [Backlog](BACKLOG.md) | ¿Qué trabajo está priorizado? |
-| [Auditoría JZ-019](audits/JZ-019-AUDITORIA.md) | ¿Qué se implementó, qué fallaba y qué límites quedan? |
+| [Daemon y dominio local](docs/DAEMON_Y_DOMINIO_LOCAL.md) | ¿Cómo operan el auto-arranque del visor y el alias RFC 2606? |
+| [Higiene del repositorio](docs/HIGIENE_REPOSITORIO_BRUJULA.md) | ¿Cómo se clasifica cada ruta y cómo se valida cada commit sin LLM? |
+| [Auditoría JZ-019](audits/JZ-019-AUDITORIA.md) | ¿Qué se implementó en el cerebro RAW/RAG inicial y qué límites quedan? |
 | [Tickets](tickets/) | ¿Qué alcance y evidencia tiene cada fase? |
 
 ## Contribuir

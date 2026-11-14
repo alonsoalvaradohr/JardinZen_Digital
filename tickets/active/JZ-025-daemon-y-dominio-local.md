@@ -1,6 +1,6 @@
 # JZ-025 — Arranque automático del visor y dominio local
 
-**Estado:** en cola; ejecutar en un chat propio. **Prioridad:** P1. **Depende de:** JZ-022; mantener separado del programador de macetas. **Siguiente:** handoff al usuario para definir el ticket 5.
+**Estado:** completado; auditado y cerrado (2026-11-13). **Prioridad:** P1. **Depende de:** JZ-022; mantener separado del programador de macetas. **Siguiente:** serie JZ-026 a JZ-029.
 
 ## Objetivo
 

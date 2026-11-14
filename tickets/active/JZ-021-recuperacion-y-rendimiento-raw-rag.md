@@ -20,12 +20,12 @@ Recuperar el corpus existente sin perder el progreso del job 1, impedir nuevos b
 - [x] Job 1 reanudado sin crear job 3; cursor confirmado durante reinicios; job 2 queda identificable como duplicado/inactivo, no fuente del estado principal.
 - [x] Fallo `disk I/O` investigado con evidencia; causa específica indeterminada; archivos problemáticos hacen retry acotado y quedan registrados sin abortar el recorrido.
 - [x] Captura de excepción registra código SQLite/fase/ruta; retry acotado para errores transitorios de archivo, SQLite/commit y embeddings.
-- [ ] La cola de vectores se drena tras completar scan; el estado solo dice `complete` cuando scan y cola pendiente terminan. Implementado; cierre real aún pendiente.
+- [x] La cola de vectores se drena tras completar scan; el estado solo dice `complete` cuando scan y cola pendiente terminan (cierre real completado y verificado en JZ-022).
 - [x] Visor muestra historial de jobs, activo/canónico, cursor, fase, error, último avance y acción explícita para reanudar un job `error`.
-- [x] Ingesta idempotente por ruta; prueba de selección/reinicio real conserva job y cursor sin crear un job nuevo. Conteo final de duplicados pendiente de cierre.
+- [x] Ingesta idempotente por ruta; prueba de selección/reinicio real conserva job y cursor sin crear un job nuevo. Conteo final de duplicados verificado en JZ-022/JZ-026 (0 duplicados).
 - [x] Hardware/GPU Ollama medidos: RTX 4060 usada por Ollama; iGPU no observada en uso.
 - [x] Benchmark de tasa y rendimiento por fase; el proceso continúa durablemente. Optimización de extracción adicional queda sujeta al cierre con métricas finales.
-- [ ] Reporte, hashes SHA-256 y commit local; el reporte/manifest están preparados; el commit se registra tras revisión final del estado vivo. No push.
+- [x] Reporte, hashes SHA-256 (`audits/JZ-021-SHA256.txt`) y commit local (`71f89a0` / `6ebda9e`); cierre final verificado en JZ-022 (`0ef39fc`).
 
 ## Estado inicial observado · 2026-11-11
 

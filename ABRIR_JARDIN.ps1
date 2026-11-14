@@ -37,7 +37,9 @@ foreach ($process in $ownedProcesses) {
         if ($runtimeProcess -and (Test-Path -LiteralPath $sourcePath) -and (Get-Item -LiteralPath $sourcePath).LastWriteTime -gt $runtimeProcess.StartTime) { $sourceNewer = $true }
     }
 }
-if ($ownedProcesses.Count -eq 1 -and $owners.Count -eq 1 -and $response -and $health -and -not $sourceNewer -and $health.proposal_api -and $health.proposal_build -eq 'jz018-paginated-v3' -and $health.brain_build -eq 'jz022-closure-reconciliation-v1' -and ($health.build -eq 'JZ-025-daemon-v1' -or $health.build -eq 'JZ-022-closure-api-v1')) {
+$expectedBrainBuilds = @('jz026-corpus-coverage-v1', 'jz022-closure-reconciliation-v1')
+$expectedVisorBuilds = @('JZ-029-visor-alias-v1', 'JZ-025-daemon-v1', 'JZ-022-closure-api-v1')
+if ($ownedProcesses.Count -eq 1 -and $owners.Count -eq 1 -and $response -and $health -and -not $sourceNewer -and $health.proposal_api -and $health.proposal_build -eq 'jz018-paginated-v3' -and ($expectedBrainBuilds -contains $health.brain_build) -and ($expectedVisorBuilds -contains $health.build)) {
     Start-Process $targetUrl
     exit 0
 }
@@ -83,7 +85,7 @@ for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Milliseconds 400
     try {
         $health = Invoke-RestMethod -Uri "$url/api/health" -TimeoutSec 1
-        if ($health.proposal_api -and $health.proposal_build -eq 'jz018-paginated-v3' -and $health.brain_build -eq 'jz022-closure-reconciliation-v1' -and ($health.build -eq 'JZ-025-daemon-v1' -or $health.build -eq 'JZ-022-closure-api-v1')) { $ready = $true; break }
+        if ($health.proposal_api -and $health.proposal_build -eq 'jz018-paginated-v3' -and ($expectedBrainBuilds -contains $health.brain_build) -and ($expectedVisorBuilds -contains $health.build)) { $ready = $true; break }
     } catch { }
 }
 if (-not $ready) {

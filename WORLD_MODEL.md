@@ -42,12 +42,13 @@ Cada arista guarda fuente, evidencia, fecha, regla/modelo y nivel de certeza. Si
 
 Primero se identifica la parcela y el proyecto conocido, luego rama/colección, finalmente nombre descriptivo del archivo. Ruta confirmada, raíz Git/manifiestos y referencias explícitas preceden a búsqueda FTS/vectorial; el LLM local resume o propone solo después de recibir evidencia acotada. Señales fuertes en conflicto, datos no extraíbles o raíz no autorizada terminan en `REVIEW`.
 
-## Estado verificable a 2026-11-09
+## Estado verificable a 2026-11-13
 
 - `inventario.sqlite3` contiene el barrido metadata-only de 3,415,257 entradas en C:, D: y E:, con rutas inaccesibles/exclusiones registradas.
-- `proyectos.py` recatalogó 13 raíces Git, 61 módulos y 36 arbustos candidatos desde 9,478 marcadores. El estado previo de 226 árboles mezclaba 181 manifiestos y repositorios/copies; se reemplazó. Herramientas instaladas y carpetas generadas se excluyen de árboles/candidatos.
+- `proyectos.py` recatalogó 13 raíces Git, 61 módulos y 36 arbustos candidatos desde 9,478 marcadores (más la sincronización incremental del repositorio propio en JZ-030). El estado previo de 226 árboles mezclaba 181 manifiestos y repositorios/copies; se reemplazó. Herramientas instaladas y carpetas generadas se excluyen de árboles/candidatos.
 - `brain.sqlite3` conserva RAW comprimido, FTS5, chunks y embeddings Ollama con cursor durable. La ingesta de C:/D:/E: se ejecuta en el equipo local; su base no se publica en GitHub. Los únicos enlaces FACT de los documentos al jardín son por contención de ruta. La similitud no crea hechos ni destinos.
-- JZ-021 conserva el job 1 y muestra historial, fase, cursor e incidencias; separa el cierre del recorrido del drenado vectorial. El job actual sigue ejecutándose y no se declara completo hasta cubrir 2,918,993 filas y dejar cero embeddings pendientes.
-- `index.sqlite3` es el índice heredado del organizador y no representa cada entrada del inventario.
-- JZ-017 añadió propuestas metadata-only por archivo con coincidencia léxica de nombre y destino candidato bloqueado. No implementa extracción semántica ni la ruta `thermal-test`.
-- `I:\My Drive\...` es raíz cloud/virtual fuera de escritura autorizada y no se trasplanta por inferencia.
+- JZ-021 y JZ-022 completaron y reconciliaron el job 1 sobre el universo elegible de 2,918,993 archivos: 155,151 documentos extraídos, 1,158,386 chunks embebidos con `qwen3-embedding:0.6b` y cero embeddings pendientes (`status='complete'`, `phase='complete'`). JZ-026 auditó la matriz de cobertura completa por volumen y formato sin llamar “leído” a lo omitido.
+- JZ-024 implementó la búsqueda local híbrida explicable (FTS5 BM25 + simbólica + vectorial L2 con RRF k=60) evaluada sobre 50 consultas ground truth con Recall@5 de 88.9% y 100% de abstención.
+- `index.sqlite3` es el índice del organizador de macetas; JZ-023 y JZ-027 añadieron bandeja gobernable, propuestas contextuales apoyadas en el Second Brain y registro durable de feedback en `decision_history`.
+- JZ-028 y JZ-029 establecieron el protocolo MCP/skill BRÚJULA (`mcp_server.py`, tabla `agent_mutations` en `brain.sqlite3`), el arranque automático del visor (`JardinZen_Visor`) y el diagnóstico diferenciado del alias local `jardin-zen.test` (RFC 2606).
+- JZ-017 añadió propuestas metadata-only por archivo en `propuestas.sqlite3` con destino candidato bloqueado; no autoriza escritura en `I:\My Drive\...` ni en otras raíces cloud/virtuales.

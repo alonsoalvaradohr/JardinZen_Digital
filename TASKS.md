@@ -2,11 +2,15 @@
 
 Un chat y un commit de implementación por ticket. No ejecutar el siguiente ticket dentro de la conversación anterior.
 
-- [ ] **JZ-022** Cerrar/reconciliar RAW/RAG sin escanear desde cero. [Ticket](tickets/queued/JZ-022-cierre-reconciliacion-raw-rag.md)
-- [ ] **JZ-023** Resolver bandeja y decisiones del macetero. [Ticket](tickets/queued/JZ-023-macetero-revision-y-gobernanza.md)
-- [ ] **JZ-024** Investigar/implementar búsqueda local híbrida y herramienta CLI/MCP + skill. [Ticket](tickets/queued/JZ-024-busqueda-local-y-herramienta-nativa.md)
-- [ ] **JZ-025** Arranque automático separado del macetero y dominio local probado. [Ticket](tickets/queued/JZ-025-daemon-y-dominio-local.md)
-- [ ] Tras JZ-025, entregar los cuatro commits e informes CRAIA y esperar del usuario el alcance del ticket 5.
+- [x] **JZ-022** Cerrar/reconciliar RAW/RAG sin escanear desde cero. [Ticket](tickets/active/JZ-022-cierre-reconciliacion-raw-rag.md)
+- [x] **JZ-023** Resolver bandeja y decisiones del macetero. [Ticket](tickets/active/JZ-023-macetero-revision-y-gobernanza.md)
+- [x] **JZ-024** Investigar/implementar búsqueda local híbrida y herramienta CLI/MCP + skill. [Ticket](tickets/active/JZ-024-busqueda-local-y-herramienta-nativa.md)
+- [x] **JZ-025** Arranque automático separado del macetero y dominio local probado. [Ticket](tickets/active/JZ-025-daemon-y-dominio-local.md)
+- [x] **JZ-026** Segundo cerebro: conciliación y cobertura real del equipo. [Ticket](tickets/active/JZ-026-second-brain-corpus-integral.md)
+- [x] **JZ-027** Macetero: clasificación contextual, propuestas y aprendizaje gobernado. [Ticket](tickets/active/JZ-027-macetero-clasificacion-aprendizaje.md)
+- [x] **JZ-028** Harness BRÚJULA para agentes locales. [Ticket](tickets/active/JZ-028-harness-brujula-agentes.md)
+- [x] **JZ-029** JardinZen disponible al iniciar sesión con alias local y frontend visual. [Ticket](tickets/active/JZ-029-visor-autostart-alias.md)
+- [x] **JZ-030** BRÚJULA: higiene, clasificación y gobernanza continua del repositorio. [Ticket](tickets/active/JZ-030-harness-higiene-repositorio.md)
 
 Las tareas F0–F6 de abajo son hitos de producto, no instrucciones para saltarse la secuencia JZ anterior.
 
@@ -17,6 +21,6 @@ Las tareas F0–F6 de abajo son hitos de producto, no instrucciones para saltars
 - [ ] **F1.2** Verificar SHA256 de cada movimiento y archivar respaldo e índice local.
 - [ ] **F3** Instalar tarea Windows `JardinZen_Jardinero` cada 15 min, sin crear duplicados.
 - [ ] **F2, diferida** Autorizar explícitamente otros orígenes y estrategia de respaldo por volumen antes de migrar legado multi-TB.
-- [ ] **F4, diferida** Evaluación de 50 consultas y recuperación semántica `Recall@5`.
+- [x] **F4, ejecutada en JZ-024/JZ-026** Evaluación de 50 consultas y recuperación semántica/híbrida (`Recall@5` = 88.9%, abstención = 100%).
 
 El sistema no presupone que exista `E:` ni modifica dispositivos ajenos al scope.

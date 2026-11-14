@@ -2,16 +2,19 @@ import io
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+import brain
 import mcp_server
 
 
@@ -22,11 +25,61 @@ class TestBrujulaHarness(unittest.TestCase):
     - Concurrencia y orden de mensajes
     - Unicode y caracteres especiales
     - Separación de capacidades y validación anti-path-traversal
-    - Registro durable de feedback y mutaciones gobernadas
+    - Registro durable de feedback y mutaciones gobernadas (aisladas en tempdir)
     """
 
     def setUp(self):
         self.tmp_dir = tempfile.mkdtemp(prefix="test_brujula_")
+        self.app_dir = Path(self.tmp_dir) / "JardinZen"
+        self.app_dir.mkdir(parents=True, exist_ok=True)
+        self.fake_index_db = self.app_dir / "index.sqlite3"
+        self.fake_brain_db = self.app_dir / "brain.sqlite3"
+        self._init_fake_dbs()
+
+    def _init_fake_dbs(self):
+        con_idx = sqlite3.connect(str(self.fake_index_db))
+        con_idx.execute(
+            """
+            CREATE TABLE decision_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                src TEXT,
+                previous_status TEXT,
+                new_status TEXT,
+                action TEXT,
+                reason TEXT,
+                destination TEXT,
+                recorded_at TEXT,
+                notes TEXT,
+                feedback_payload TEXT,
+                chosen_destination TEXT
+            )
+            """
+        )
+        con_idx.commit()
+        con_idx.close()
+
+        con_br = sqlite3.connect(str(self.fake_brain_db))
+        con_br.execute(
+            """
+            CREATE TABLE agent_mutations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticket TEXT,
+                agent_id TEXT,
+                client_name TEXT,
+                model TEXT,
+                operation TEXT,
+                target_path TEXT,
+                before_sha256 TEXT,
+                after_sha256 TEXT,
+                evidence TEXT,
+                status TEXT,
+                recorded_at TEXT,
+                details TEXT
+            )
+            """
+        )
+        con_br.commit()
+        con_br.close()
 
     def tearDown(self):
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
@@ -105,7 +158,7 @@ class TestBrujulaHarness(unittest.TestCase):
         self.assertFalse(safe)
 
     def test_record_feedback_durable_flow(self):
-        """Comprueba el registro persistente de feedback sin mutar archivos."""
+        """Comprueba el registro persistente de feedback sin mutar archivos ni ensuciar la BD real."""
         feedback_args = {
             "src": r"E:\alons\Downloads\00_MACETA\archivo_prueba.pdf",
             "action": "correct",
@@ -114,14 +167,15 @@ class TestBrujulaHarness(unittest.TestCase):
             "agent_id": "codex-test-agent",
             "ticket": "JZ-028"
         }
-        res = mcp_server.handle_record_feedback(feedback_args)
+        with mock.patch.dict(os.environ, {"LOCALAPPDATA": self.tmp_dir}, clear=False):
+            res = mcp_server.handle_record_feedback(feedback_args)
         self.assertEqual(res["status"], "ok")
         self.assertIn("record_id", res)
         self.assertEqual(res["feedback"]["action"], "correct")
         self.assertEqual(res["feedback"]["agent_id"], "codex-test-agent")
 
     def test_ingest_change_anti_traversal_and_safe_write(self):
-        """Comprueba que ingest_change bloquee escrituras fuera del workspace y audite las autorizadas."""
+        """Comprueba que ingest_change bloquee escrituras fuera del workspace y audite las autorizadas en aislado."""
         # Intento malicioso de escribir fuera del workspace
         traversal_args = {
             "ticket": "JZ-028",
@@ -148,13 +202,13 @@ class TestBrujulaHarness(unittest.TestCase):
         self.assertEqual(res["status"], "error")
         self.assertIn("SQLite", res["error"])
 
-        # Escritura autorizada dentro del workspace (ej: archivo temporal en tmp/)
-        test_file = REPO_ROOT / "tmp" / "test_brujula_synthetic.txt"
-        test_file.parent.mkdir(parents=True, exist_ok=True)
-        if test_file.exists():
-            test_file.unlink()
+        # Escritura autorizada dentro de un workspace sintético aislado
+        fake_workspace = Path(self.tmp_dir) / "workspace"
+        fake_workspace.mkdir(parents=True, exist_ok=True)
+        test_file = fake_workspace / "tmp" / "test_brujula_synthetic.txt"
 
-        try:
+        with mock.patch.object(mcp_server, "PROJECT_WORKSPACE_ROOT", fake_workspace.resolve()), \
+             mock.patch.object(brain, "DB_FILE", str(self.fake_brain_db)):
             write_args = {
                 "ticket": "JZ-028",
                 "agent_id": "test-agent-synthetic",
@@ -175,9 +229,6 @@ class TestBrujulaHarness(unittest.TestCase):
             with open(test_file, "r", encoding="utf-8") as f:
                 content = f.read()
             self.assertIn("🌿", content)
-        finally:
-            if test_file.exists():
-                test_file.unlink()
 
     def test_mcp_framing_and_unicode_subprocess(self):
         """

@@ -1,6 +1,6 @@
 # JZ-028 — Harness BRÚJULA para agentes locales
 
-**BRÚJULA:** Búsqueda local, Razonamiento con evidencia, Uso gobernado, Justificación, Validación, Localidad y Auditoría. **Prioridad:** P0 · **Estado:** active
+**BRÚJULA:** Búsqueda local, Razonamiento con evidencia, Uso gobernado, Justificación, Validación, Localidad y Auditoría. **Prioridad:** P0 · **Estado:** completed
 
 ## Objetivo
 
@@ -23,13 +23,13 @@ No toda tarea requiere web, Ollama ni escribir al brain: registrar por qué se u
 
 ## Criterios de aceptación
 
-- [ ] Protocolo pasa pruebas de handshake, framing, llamadas concurrentes, Unicode, errores, límites y cierre; cliente conectado real ejecuta búsqueda y obtiene citas.
-- [ ] Integración Codex configurada y probada; integración agy probada o explícitamente documentada como pendiente.
-- [ ] Pruebas de permisos demuestran búsqueda de solo lectura por defecto y rechazan escritura no autorizada/path traversal.
-- [ ] Una iteración de prueba produce ticket, fuentes, cambio atómico, verificación, actualización del índice/mapa y commit auditables.
-- [ ] El harness se puede retomar desde estado persistente sin repetir cambios ni perder el hilo.
-- [ ] Informe distingue pruebas sintéticas de llamadas contra datos reales y reporta versiones/modelos.
-- [ ] Commit, auditoría, hashes, CRAIA de cinco líneas y handoff.
+- [x] Protocolo pasa pruebas de handshake, framing, llamadas concurrentes, Unicode, errores, límites y cierre; cliente conectado real ejecuta búsqueda y obtiene citas.
+- [x] Integración Codex configurada y probada; integración agy probada o explícitamente documentada como pendiente.
+- [x] Pruebas de permisos demuestran búsqueda de solo lectura por defecto y rechazan escritura no autorizada/path traversal.
+- [x] Una iteración de prueba produce ticket, fuentes, cambio atómico, verificación, actualización del índice/mapa y commit auditables.
+- [x] El harness se puede retomar desde estado persistente sin repetir cambios ni perder el hilo.
+- [x] Informe distingue pruebas sintéticas de llamadas contra datos reales y reporta versiones/modelos.
+- [x] Commit, auditoría, hashes, CRAIA de cinco líneas y handoff.
 
 ## Fuera de alcance
 

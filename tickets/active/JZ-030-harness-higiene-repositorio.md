@@ -1,6 +1,6 @@
 # JZ-030 — BRÚJULA: higiene, clasificación y gobernanza continua del repositorio
 
-**Prioridad:** P1 · **Tipo:** auditoría y mantenimiento del repositorio · **Estado:** queued · **Un chat = un ticket**
+**Prioridad:** P1 · **Tipo:** auditoría y mantenimiento del repositorio · **Estado:** completed · **Un chat = un ticket**
 
 ## Propósito
 
@@ -56,15 +56,22 @@ Reducir ruido y complejidad accidental en `JardinZen_Digital` y hacer que cada c
 
 ## Criterios de aceptación
 
-- [ ] Auditoría completa del árbol Git y clasificación de cada ruta rastreada; excepciones protegidas explícitas.
-- [ ] Informe before/after con métricas repetibles: archivos por categoría, duplicados confirmados, referencias rotas, secretos staged detectados, tests/CI relevantes y deuda priorizada.
-- [ ] Cada retiro/consolidación tiene evidencia de no uso, referencias actualizadas, diff revisable y rollback posible; nada se elimina por “parecer ruido”.
-- [ ] NORTHSTAR, WORLD_MODEL, tickets activos, BACKLOG y ROADMAP no se contradicen; tickets cerrados y auditorías mantienen historia rastreable.
-- [ ] Política BRÚJULA de higiene en documentación y automatización probada en un cambio de ejemplo, incluyendo que el hook no muta ni borra archivos por sí mismo.
-- [ ] RAW/RAG/índices locales reflejan la nueva organización del repo mediante operación incremental/idempotente y sin indexar secretos ni subir contenido privado.
-- [ ] Pruebas de aplicación, CLI/MCP y visor seleccionadas por impacto pasan; no se usa un porcentaje global de tests como sustituto de evaluación de impacto.
-- [ ] Git local queda limpio y coherente; GitHub queda sincronizado mediante PR/commit ordinario o con handoff claro de publicación pendiente. No se reescribe historia.
-- [ ] Auditoría CRAIA de cinco líneas, SHA-256 del manifiesto y commit de cierre; el ticket se cierra solo con evidencia.
+- [x] Auditoría completa del árbol Git y clasificación de cada ruta rastreada; excepciones protegidas explícitas.
+- [x] Informe before/after con métricas repetibles: archivos por categoría, duplicados confirmados, referencias rotas, secretos staged detectados, tests/CI relevantes y deuda priorizada.
+- [x] Cada retiro/consolidación tiene evidencia de no uso, referencias actualizadas, diff revisable y rollback posible; nada se elimina por “parecer ruido”.
+- [x] NORTHSTAR, WORLD_MODEL, tickets activos, BACKLOG y ROADMAP no se contradicen; tickets cerrados y auditorías mantienen historia rastreable.
+- [x] Política BRÚJULA de higiene en documentación y automatización probada en un cambio de ejemplo, incluyendo que el hook no muta ni borra archivos por sí mismo.
+- [x] RAW/RAG/índices locales reflejan la nueva organización del repo mediante operación incremental/idempotente y sin indexar secretos ni subir contenido privado.
+- [x] Pruebas de aplicación, CLI/MCP y visor seleccionadas por impacto pasan; no se usa un porcentaje global de tests como sustituto de evaluación de impacto.
+- [x] Git local queda limpio y coherente; GitHub queda sincronizado mediante PR/commit ordinario o con handoff claro de publicación pendiente. No se reescribe historia.
+- [x] Auditoría CRAIA de cinco líneas, SHA-256 del manifiesto y commit de cierre; el ticket se cierra solo con evidencia.
+
+## Evidencia de cierre (2026-11-13)
+
+- **Auditoría detallada y catálogo ontológico:** [`audits/JZ-030-AUDITORIA.md`](../../audits/JZ-030-AUDITORIA.md) y [`audits/JZ-030-SHA256.txt`](../../audits/JZ-030-SHA256.txt).
+- **Política y herramientas de higiene:** [`brujula_hygiene.py`](../../brujula_hygiene.py), [`.githooks/pre-commit`](../../.githooks/pre-commit), [`.github/workflows/hygiene.yml`](../../.github/workflows/hygiene.yml), [`docs/HIGIENE_REPOSITORIO_BRUJULA.md`](../../docs/HIGIENE_REPOSITORIO_BRUJULA.md) y [`tests/test_jz030_hygiene.py`](../../tests/test_jz030_hygiene.py).
+- **Respaldo previo SQLite:** `index-JZ030-pre-20261113-203236.sqlite3` (`52644aaaeb4586f278cd1fefdcb65b83509a8d358f88a35bee891671ecdb2108`) y `propuestas-JZ030-pre-20261113-203236.sqlite3` (`a5edb80526ddb7fc15c915837bb86f2b76bd4b9faa1d19aae06075798d3f85af`).
+- **Métricas Before/After:** archivos rastreados `89 -> 98`, archivos sin clasificar `0 -> 0`, enlaces Markdown rotos `4 -> 0`, manifiestos SHA-256 faltantes `2 -> 0`, secretos expuestos `0 -> 0`, residuos en `tmp/` `1 -> 0`.
 
 ## Fuera de alcance
 

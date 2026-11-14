@@ -279,6 +279,22 @@ def validate_path_security(path_str: str, allowed_roots: List[Path]) -> Tuple[bo
     return False, None, f"Violación de seguridad: la ruta '{resolved}' no está bajo ninguna raíz autorizada ({allowed_desc})."
 
 
+def _connect_brain_readonly(brain_db: str) -> sqlite3.Connection:
+    """
+    Conecta en modo lectura a brain.sqlite3 con timeout y fallback a immutable=1
+    cuando un WAL masivo o contención de bloqueos impide abrir el archivo inmediatamente.
+    """
+    try:
+        con = sqlite3.connect(f"file:{brain_db}?mode=ro", uri=True, timeout=2.0)
+        con.row_factory = sqlite3.Row
+        con.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
+        return con
+    except sqlite3.OperationalError:
+        con = sqlite3.connect(f"file:{brain_db}?immutable=1", uri=True)
+        con.row_factory = sqlite3.Row
+        return con
+
+
 def handle_get_entity(args: Dict[str, Any]) -> Dict[str, Any]:
     entity_id = args.get("entity_id", "").strip()
     path_param = args.get("path", "").strip()
@@ -287,8 +303,7 @@ def handle_get_entity(args: Dict[str, Any]) -> Dict[str, Any]:
     if not os.path.exists(brain_db):
         return {"status": "error", "error": "brain.sqlite3 no disponible."}
 
-    con = sqlite3.connect(f"file:{brain_db}?mode=ro", uri=True)
-    con.row_factory = sqlite3.Row
+    con = _connect_brain_readonly(brain_db)
     cur = con.cursor()
 
     try:
@@ -345,8 +360,7 @@ def handle_get_evidence(args: Dict[str, Any]) -> Dict[str, Any]:
     if not os.path.exists(brain_db):
         return {"status": "error", "error": "brain.sqlite3 no disponible."}
 
-    con = sqlite3.connect(f"file:{brain_db}?mode=ro", uri=True)
-    con.row_factory = sqlite3.Row
+    con = _connect_brain_readonly(brain_db)
     cur = con.cursor()
 
     try:

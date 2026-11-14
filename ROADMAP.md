@@ -6,7 +6,7 @@
 | F1 | Clasificación local, copia de respaldo, traslado físico, SHA-256, FTS5 + embeddings. | Cada elemento trasladado aparece en `moves.COMPLETE` y `docs`, con digest verificado. |
 | F3 | Instalar tarea repetitiva Windows de 15 minutos y ejecutar primer lote. | `JardinZen_Jardinero` inscrita, sin más de una instancia. |
 | F2 | Recorrer y reestructurar otras raíces y unidades, previa autorización. | BLOQUEADA: sin rutas explícitas ni política de respaldo y dependencias revisada. |
-| F4 | Evaluación de consultas y mejora de ontología/modelo. | PENDIENTE de ground truth, Recall@5 aún no medido. |
+| F4 | Evaluación de consultas y mejora de ontología/modelo. | **EJECUTADA (JZ-024 / JZ-026):** 50 consultas ground truth evaluadas (`Recall@5` = 88.9%, abstención = 100.0%). |
 
 ## Topología
 
@@ -47,8 +47,11 @@ Los siguientes cambios se ejecutan estrictamente **un ticket por conversación**
 - JZ-023 completa la revisión y gobernanza del macetero: cola de 47 decisiones REVIEW explicada con motivos legibles, categorización automática y evidencia; panel interactivo de gobernanza en el visor con acciones trazables (`approve`, `correct`, `keep`, `dismiss`, `retry`); movimientos físicos con SHA-256 verificados y rollback seguro; 18 pruebas unitarias pasando.
 - JZ-024 completa la búsqueda local híbrida y herramienta nativa: motor unificado en `brain.py` con FTS5 BM25, búsqueda de nombres/rutas simbólicas y búsqueda vectorial local L2 (sqlite-vec + Ollama) fusionados mediante Reciprocal Rank Fusion (RRF k=60), boosting ontológico y explicaciones transparentes; CLI extendido con salidas estructuradas JSON y legibles; interfaz de búsqueda en `visor.py` y `visor.html`; servidor local MCP (`mcp_server.py`) y skill de Codex/Antigravity (`local-brain-search`); suite completa de 23 pruebas unitarias y benchmark ground truth de 50 consultas con Recall@5 de 88.9% y 100% de abstención.
 - JZ-025 completa el arranque automático del visor y dominio local: daemon desacoplado en segundo plano con tarea programada de Windows al iniciar sesión (`JardinZen_Visor`), estrictamente segregado de `JardinZen_Jardinero` (organizador de macetas cada 60 min); una sola instancia garantizada por reserva loopback `127.0.0.1:8765`; evaluación de TLDs y configuración de alias amigable reservado `jardin-zen.test` (RFC 2606) con procedimiento exacto de rollback en hosts; endpoints de salud enriquecidos (`/api/health`), logs segregados y visualización de monitoreo dual de tareas en el visor.
+- JZ-026 completa la conciliación y cobertura real del segundo cerebro: matriz verificada sobre 2,918,993 archivos elegibles en C:/D:/E:, 155,151 documentos extraídos, 1,158,386 chunks vectorizados en 1024 dimensiones sin huérfanos, 279 archivos cloud excluidos y endpoint `/api/brain/coverage`.
+- JZ-027 completa el macetero contextual y aprendizaje gobernado: propuestas con evidencia del Second Brain, árboles confirmados y feedback humano (`decision_history`), reteniendo en `REVIEW` cualquier elemento con confianza calibrada < 0.85 y manteniendo `undo` íntegro.
 - JZ-028 completa el harness BRÚJULA para agentes locales: protocolo unificado MCP v2.0.0 (`mcp_server.py`), skill CRAIA de procedencia estricta y anti-traversal desplegada en Codex y Antigravity, separación estricta de capacidades, registro duradero de decisiones en `decision_history` y mutaciones en `agent_mutations` (`brain.sqlite3`).
 - JZ-029 completa la disponibilidad del visor al iniciar sesión con alias local RFC 2606 (`jardin-zen.test`), distinción estricta de estados (tarea registrada vs proceso activo vs health vs resolución DNS), frontend visual enriquecido con dashboard de gobernanza, visor de evidencia/citas BRÚJULA y trazabilidad duradera inmutable de agentes locales sin bloqueos WAL.
+- JZ-030 completa la higiene, clasificación ontológica y gobernanza continua del repositorio bajo BRÚJULA: catálogo completo de las rutas rastreadas (cero archivos sin clasificar, cero enlaces rotos, cero secretos expuestos), sincronización documental, validador determinista por commit (`brujula_hygiene.py`), hook `pre-commit` instalable, workflow CI y actualización incremental de `inventario.sqlite3` y `brain.sqlite3` para el repositorio.
 - `visor.html` ahora visualiza los árboles detectados agrupados por carpeta contenedora. La agrupación indica vecindad en el disco, no relación semántica. Tamaño = archivos del subárbol; ramas principales = carpetas inmediatas. El drag solo persiste coordenadas en el navegador.
 - El inventario y el mapa son una línea base. No detectan todavía altas/cambios/eliminaciones en forma incremental, ni extraen enlaces, imports o dependencias.
 
@@ -58,36 +61,28 @@ Obsidian guarda notas en Markdown local, conserva una caché de metadatos para f
 
 La documentación oficial de [plugins core](https://obsidian.md/help/plugins) describe enlaces, Graph, Bases y Canvas, pero no generación de embeddings/vector search como función central. En el catálogo comunitario hay complementos que construyen embeddings con proveedores concretos, algunos locales como Ollama ([ejemplo de Vector Search](https://community.obsidian.md/plugins/vector-search)); esa es una extensión optativa. Por tanto el análisis semántico debe tratarse como una capa explícita del Jardín, con modelo y almacenamiento local auditables.
 
-### Próximos hitos
+### Hitos completados recientemente (serie JZ-026 a JZ-030)
 
-**Nueva serie propuesta (sin ejecución aún):**
-
-**JZ-030 — Higiene gobernada del repositorio:** auditar la estructura y su historia, clasificar archivos según la ontología, corregir redundancia demostrable y añadir validaciones seguras por commit; mantener GitHub trazable sin force push ni publicación de datos privados. “Cero ruido” se mide como cero archivos sin propósito conocido y cero fallos críticos de higiene, no como eliminación indiscriminada.
-
-1. **JZ-026 — Cerrar la brecha entre inventario y conocimiento:** auditar corpus RAW/RAG y definir cobertura verificable por raíz y tipo de archivo, incluyendo las razones de exclusión y una evaluación real de búsqueda. “Completo” se refiere a un universo explícito, no a todos los archivos del equipo.
-2. **JZ-027 — Hacer que el macetero proponga trasplantes con contexto:** nombre, ubicación y evidencia por elemento; feedback humano medible; movimiento reversible solo bajo autorización.
-3. **JZ-028 — Compartir la fuente local mediante BRÚJULA:** harness CRAIA para agentes con búsqueda citada, web opcional y refinamiento local, prueba por cliente y trazabilidad de cada actualización.
-4. **JZ-029 — Dejar el acceso al jardín realmente disponible:** activar y comprobar arranque y alias desde Windows, preservando loopback y reversión.
-
-Cada hito mantiene un ticket/chat/commit separados. JZ-026 es el próximo ticket; los siguientes son especificaciones, no dependencias para ampliar alcance durante su ejecución.
+- **JZ-030 — Higiene gobernada del repositorio (completado):** auditoría de la estructura e historia Git, clasificación ontológica de cada ruta, corrección de enlaces/desfases documentales y validaciones deterministas por commit (`brujula_hygiene.py`, hook `.githooks/pre-commit`, CI `.github/workflows/hygiene.yml`). “Cero ruido” se mide como cero archivos sin propósito conocido y cero fallos críticos de higiene, no como eliminación indiscriminada.
+- **JZ-026 a JZ-029 (completados):** matriz de cobertura verificable del segundo cerebro (JZ-026), propuestas contextuales y aprendizaje humano en el macetero (JZ-027), protocolo MCP/skill BRÚJULA (JZ-028) y disponibilidad al iniciar sesión con diagnóstico de alias local RFC 2606 y dashboard BRÚJULA (JZ-029).
 
 **JZ-018 completado:** [Visor de propuestas, trazabilidad y World Model](tickets/active/JZ-018-visor-trazabilidad-y-world-model.md). Northstar y ontología durables se describen en `NORTHSTAR.md` y `WORLD_MODEL.md`.
 
-**Estado semántico corregido:** JZ-019 ya extrae e indexa contenido con FTS + embeddings locales. La relación documento→árbol sigue siendo contención de ruta (hecho); no genera todavía clasificación semántica archivo→árbol/arbusto ni trasplantes. Eso sigue pendiente de modelado y evaluación con datos etiquetados.
+**Estado semántico verificado:** JZ-019, JZ-021, JZ-022 y JZ-026 completaron la extracción e indexación de contenido con FTS5 + embeddings locales sobre el universo elegible de C:/D:/E: (`1,158,386` chunks embebidos, `0` pendientes), y JZ-024 evaluó la búsqueda híbrida sobre 50 consultas (`Recall@5` = 88.9%). La relación documento→árbol en el grafo sigue siendo contención de ruta (hecho); en el macetero (JZ-027) las propuestas usan evidencia híbrida y feedback humano manteniendo separación estricta respecto de inferencias.
 
-**Nuevo ticket:** [JZ-017 — Tubería clasificadora contextual basada en el cerebro del Jardín](tickets/JZ-017-tuberia-clasificacion-contextual.md). Prioridad P0 para corregir la arquitectura que produjo clasificación genérica por muestra parcial. Introduce inventario por archivo, consulta del mapa/proyectos existentes, evidencia y relaciones locales, consenso por grupo, propuesta de nombres/rutas y revisión previa. La primera entrega es modo propuesta; no concede permiso para escribir en `I:\My Drive` ni otras raíces externas.
+**Ticket en modo propuesta metadata-only:** [JZ-017 — Tubería clasificadora contextual basada en el cerebro del Jardín](tickets/JZ-017-tuberia-clasificacion-contextual.md). Introduce cola metadata-only en `propuestas.sqlite3` sin permiso para escribir en `I:\My Drive` ni otras raíces externas.
 
-**Estado:** F0 y F1 están ejecutadas; JZ-019 ejecuta RAW/RAG local en segundo plano. La siguiente fase es asignación contextual candidata con datos evaluables, luego F2 — grafo simbólico verificable. La vista es navegable y consultable, pero aún no un clasificador autónomo.
+**Estado por fase:**
 
 | Fase | Resultado | Estado / siguiente criterio |
 |---|---|---|
-| F0 — Inventario confiable | Barrido durable de metadatos, estados y cobertura. | **Ejecutada como línea base.** Quedan 303 rutas inaccesibles, 203 enlaces omitidos y 153 exclusiones registradas; falta reconciliación incremental. |
-| F1 — Parcelas y árboles | Repositorios Git y candidatos por manifiestos, módulos y métricas de subárbol. | **Ejecutada, corregida.** Último mapa: 13 raíces Git, 61 módulos y 36 arbustos candidatos; no se infiere proyecto por nombre genérico. |
+| F0 — Inventario confiable | Barrido durable de metadatos, estados y cobertura. | **Ejecutada como línea base.** Quedan 303 rutas inaccesibles, 203 enlaces omitidos y 153 exclusiones registradas; falta reconciliación incremental global de los discos (el repositorio propio se sincroniza incrementalmente en JZ-030). |
+| F1 — Parcelas y árboles | Repositorios Git y candidatos por manifiestos, módulos y métricas de subárbol. | **Ejecutada, corregida.** Mapa recatalogado de raíces Git, módulos y arbustos candidatos; no se infiere proyecto por nombre genérico. |
 | F2 — Estructura simbólica | Enlaces Markdown, imports/dependencias soportadas, referencias Git y jerarquía de carpetas. | **Siguiente.** Aristas tipadas por procedencia, dirección, fecha y confianza; similitud no se presenta como dependencia. |
-| F3 — Catálogo / Bases | Vistas sobre propiedades sin convertir cada archivo en una nota: nombre, ruta, extensión, fechas, tamaño, hash/estado y descripción cuando exista evidencia. | **Parcial.** Catálogo estructural y notas Markdown de entidades; falta una vista completa de propiedades por archivo. |
-| F4 — Semántica local / RAG | Cola durable por archivo/proyecto; extracción aprobada, FTS, chunks y embeddings locales/Ollama; estados, hashes y versión de modelo. | **Implementada y en ejecución.** Job JZ-019 reanudable en C:/D:/E:. Falta evaluación etiquetada y clasificación semántica archivo→árbol/arbusto. |
+| F3 — Catálogo / Bases | Vistas sobre propiedades sin convertir cada archivo en una nota: nombre, ruta, extensión, fechas, tamaño, hash/estado y descripción cuando exista evidencia. | **Parcial.** Catálogo estructural, matriz de cobertura (`/api/brain/coverage`) y notas Markdown de entidades; falta una vista tabular arbitraria tipo Bases para millones de hojas. |
+| F4 — Semántica local / RAG | Cola durable por archivo/proyecto; extracción aprobada, FTS, chunks y embeddings locales/Ollama; estados, hashes y versión de modelo. | **Implementada, cerrada y evaluada (JZ-019..JZ-026).** Job 1 completo (`2,918,993` escaneados, `1,158,386` chunks embebidos, `0` pendientes); búsqueda híbrida RRF evaluada (`Recall@5` = 88.9%, abstención = 100%). |
 | F5 — Jardín espacial / Canvas | Oasis, árboles, ramas, hojas, raíces tipadas, frutos y casos especiales; zoom/pan/drag y vistas locales. | **Prototipo parcial:** árboles, parcelas contenedoras y drag visual. Falta Canvas persistente/interactivo, navegación de ramas/hojas y relaciones verificables. |
-| F6 — Gobernanza | Bandeja de propuestas de poda/trasplante/renombrado con comparación previa y revisión humana. | Pendiente. Ninguna operación física se ejecuta por el mapa o IA sin previsualización, aprobación concreta, respaldo verificado y registro reversible. |
+| F6 — Gobernanza | Bandeja de propuestas de poda/trasplante/renombrado con comparación previa y revisión humana. | **Implementada para macetero y agentes (JZ-023, JZ-027, JZ-028, JZ-029):** bandeja `REVIEW` gobernable con acciones auditadas (`approve`, `correct`, `keep`, `dismiss`, `retry`), historial `decision_history` y `agent_mutations`. |
 
 ### Persistencia de análisis
 

@@ -1,0 +1,17 @@
+#!/bin/sh
+# BRÚJULA — Pre-commit hook determinista (JZ-030)
+# Verifica higiene, clasificación ontológica, enlaces Markdown, sintaxis Python y secretos
+# sin invocar modelos LLM y sin borrar ni modificar archivos automáticamente.
+# Para omitir en una emergencia justificada: git commit --no-verify
+
+if command -v python >/dev/null 2>&1; then
+    PYTHON_BIN="python"
+elif command -v python3 >/dev/null 2>&1; then
+    PYTHON_BIN="python3"
+else
+    echo "[BRÚJULA pre-commit] Error: no se encontró python ni python3 en PATH." >&2
+    exit 1
+fi
+
+"$PYTHON_BIN" brujula_hygiene.py --staged
+exit $?
