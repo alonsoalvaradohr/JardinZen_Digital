@@ -37,6 +37,10 @@ class TestJZ033HybridSearch(unittest.TestCase):
                     cursor = MagicMock()
                     if "FROM documents WHERE name LIKE" in query:
                         cursor.fetchall.return_value = []
+                    elif "vec_chunks_bit" in query and "SELECT rowid FROM" in query:
+                        cursor.fetchall.return_value = [(1,)]
+                    elif "FROM chunks c JOIN documents d" in query:
+                        cursor.fetchall.return_value = [mock_doc]
                     elif "vec_chunks" in query:
                         # Simulamos retorno del query SQL unificado en search()
                         cursor.fetchall.return_value = [mock_doc]

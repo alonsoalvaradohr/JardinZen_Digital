@@ -16,7 +16,7 @@ Un chat y un commit de implementación por ticket. No ejecutar el siguiente tick
 - [x] **JZ-033** Calidad real en búsqueda híbrida (RRF), calibración de abstención semántica y benchmark honest-to-goal. [Ticket](tickets/active/JZ-033-busqueda-hibrida-y-benchmark-real.md)
 - [x] **JZ-034** Eficiencia y rendimiento: eliminación de full-table scans en RAW/Brain y desacople de I/O en visor y jardinero. [Ticket](tickets/active/JZ-034-eficiencia-raw-busqueda-y-visor.md)
 - [x] **JZ-035** Resolución del cuello de botella en el macetero: extracción estructural no-textual, consenso de carpetas y consolidación JZ-017. [Ticket](tickets/active/JZ-035-macetero-extraccion-estructural-y-consenso.md) · [Auditoría](audits/JZ-035-AUDITORIA.md)
-- [ ] **JZ-036** Aceleración vectorial binaria (`bit[1024]`) y recuperación Coarse-to-Fine sub-400ms en `brain.py`. [Ticket](tickets/queued/JZ-036-aceleracion-vectorial-binaria-sub400ms.md)
+- [x] **JZ-036** Aceleración vectorial binaria (`bit[1024]`) y recuperación Coarse-to-Fine sub-400ms en `brain.py`. [Ticket](tickets/active/JZ-036-aceleracion-vectorial-binaria-sub400ms.md) · [Auditoría](audits/JZ-036-AUDITORIA.md)
 - [ ] **JZ-037** Migración del harness a BRÚJULA: memoria paginada, handoff de 5 líneas y primitivas ACI en MCP (`v3.0`). [Ticket](tickets/queued/JZ-037-memoria-paginada-y-harness-brujula-aci.md)
 - [ ] **JZ-038** Grafo simbólico multi-lenguaje (`AST` / `#include` / `imports` / `links`) y localizador PageRank (`Fase F2`). [Ticket](tickets/queued/JZ-038-grafo-simbolico-multilenguaje-f2.md)
 - [ ] **JZ-039** Cierre definitivo de `JZ-017`: unificación de `propuestas.py` con la cascada multi-señal de 5 niveles y consenso por carpeta. [Ticket](tickets/queued/JZ-039-cierre-real-tuberia-clasificadora-jz017.md)

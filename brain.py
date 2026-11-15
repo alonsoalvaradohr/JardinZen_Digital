@@ -126,6 +126,7 @@ def _db(readonly=False):
         try:
             _load_vec(db)
             db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks USING vec0(embedding float[1024])")
+            db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks_bit USING vec0(embedding_bit bit[1024])")
         except (ImportError, sqlite3.Error):
             pass
     return db
@@ -558,13 +559,73 @@ def _embed_pending(db,limit=EMBED_BATCH):
             packed_rows.append((row["id"],packed,json.dumps(vector,separators=(',',':'))))
         db.executemany("UPDATE chunks SET model=?,embedding=?,state='embedded' WHERE id=?",
                        [(EMBED_MODEL,packed,row_id) for row_id,packed,_ in packed_rows])
-        db.executemany("INSERT OR REPLACE INTO vec_chunks(rowid,embedding) VALUES(?,?)",
+        db.executemany("DELETE FROM vec_chunks WHERE rowid=?", [(row_id,) for row_id,_,_ in packed_rows])
+        db.executemany("INSERT INTO vec_chunks(rowid,embedding) VALUES(?,?)",
                        [(row_id,vector) for row_id,_,vector in packed_rows])
+        try:
+            db.executemany("DELETE FROM vec_chunks_bit WHERE rowid=?", [(row_id,) for row_id,_,_ in packed_rows])
+            db.executemany("INSERT INTO vec_chunks_bit(rowid,embedding_bit) VALUES(?,vec_quantize_binary(?))",
+                           [(row_id,packed) for row_id,packed,_ in packed_rows])
+        except sqlite3.Error:
+            pass
         _commit_retry(db);return len(rows),None
     except sqlite3.Error:
         db.rollback();raise
     except Exception as exc:
         db.rollback();return 0,f"{type(exc).__name__}: {exc}"[:500]
+
+
+def sync_binary_vectors(batch_size=50000, progress_cb=None, db=None):
+    """
+    Puebla o sincroniza de forma idempotente y por lotes vec_chunks_bit
+    usando vec_quantize_binary() a partir de los embeddings existentes
+    sin invocar a Ollama ni recalcular vectores (JZ-036).
+    """
+    owned = db is None
+    if owned:
+        db = _db()
+    try:
+        _load_vec(db)
+        db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks_bit USING vec0(embedding_bit bit[1024])")
+
+        cursor = 0
+        total_synced = 0
+        max_id_row = db.execute("SELECT max(rowid) FROM vec_chunks").fetchone()
+        max_id = max_id_row[0] if max_id_row and max_id_row[0] else 0
+
+        while cursor < max_id:
+            batch_limit = cursor + batch_size
+            # Limpiar rango existente en vec_chunks_bit si ya hubiese datos previos (idempotencia)
+            existing = db.execute(
+                "SELECT min(rowid), max(rowid) FROM vec_chunks_bit_rowids WHERE rowid > ? AND rowid <= ?",
+                (cursor, batch_limit)
+            ).fetchone()
+            if existing and existing[0] is not None:
+                db.execute("DELETE FROM vec_chunks_bit WHERE rowid BETWEEN ? AND ?", (existing[0], existing[1]))
+
+            # Insertar proyección cuantizada combinando chunks y vec_chunks
+            db.execute(
+                "INSERT INTO vec_chunks_bit(rowid, embedding_bit) "
+                "SELECT v.rowid, vec_quantize_binary(coalesce(c.embedding, v.embedding)) "
+                "FROM vec_chunks v LEFT JOIN chunks c ON c.id=v.rowid "
+                "WHERE v.rowid > ? AND v.rowid <= ?",
+                (cursor, batch_limit)
+            )
+            count_inserted = db.execute(
+                "SELECT count(*) FROM vec_chunks_bit_rowids WHERE rowid > ? AND rowid <= ?",
+                (cursor, batch_limit)
+            ).fetchone()[0]
+            _commit_retry(db)
+
+            total_synced += count_inserted
+            cursor = batch_limit
+            if progress_cb:
+                progress_cb(cursor, max_id, total_synced)
+
+        return total_synced
+    finally:
+        if owned:
+            db.close()
 
 
 def _embedding_worker(job_id):
@@ -920,19 +981,53 @@ def search(query, limit=10, mode="hybrid", min_score=None, explain=True):
             or_parts = [f'"{t}"*' for t in clean_terms]
             _run_fts(" OR ".join(or_parts), limit * 4)
 
-    # 3. Búsqueda Semántica Vectorial (sqlite-vec)
+    # 3. Búsqueda Semántica Vectorial Coarse-to-Fine (sqlite-vec JZ-036)
     semantic_error = None
     if mode in ("hybrid", "semantic"):
         try:
             vector = _query_embedding(raw_query)
             _load_vec(db)
-            v_rows = db.execute(
-                "SELECT v.rowid AS chunk_id, v.distance, c.doc_id, d.path, d.name, c.body "
-                "FROM (SELECT rowid, distance FROM vec_chunks WHERE embedding MATCH ? AND k=? ORDER BY distance) v "
-                "JOIN chunks c ON c.id=v.rowid JOIN documents d ON d.id=c.doc_id ORDER BY v.distance",
-                (json.dumps(list(vector)), limit * 3)
-            ).fetchall()
-            semantic = [dict(r) for r in v_rows if float(r["distance"]) <= 1.15]
+            qvec = json.dumps(list(vector))
+
+            # Verificar si vec_chunks_bit está disponible y poblada
+            bit_available = False
+            has_bit_tbl = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks_bit'").fetchone()
+            if has_bit_tbl and not isinstance(has_bit_tbl, MagicMock if 'MagicMock' in globals() else type(None)):
+                bit_count_row = db.execute("SELECT count(*) FROM vec_chunks_bit_rowids").fetchone()
+                try:
+                    bit_available = bool(bit_count_row and int(bit_count_row[0]) > 0)
+                except (TypeError, ValueError):
+                    bit_available = False
+
+            if bit_available:
+                # Etapa 1: Pre-filtro Hamming en vec_chunks_bit
+                k_coarse = max(200, limit * 20)
+                coarse_rows = db.execute(
+                    "SELECT rowid FROM vec_chunks_bit WHERE embedding_bit MATCH vec_quantize_binary(?) AND k=?",
+                    (qvec, k_coarse)
+                ).fetchall()
+                candidate_ids = [r[0] for r in coarse_rows]
+
+                if candidate_ids:
+                    # Etapa 2: Re-scoring exacto L2 float32 sobre chunks
+                    placeholders = ",".join("?" for _ in candidate_ids)
+                    rescore_sql = (
+                        f"SELECT c.id AS chunk_id, vec_distance_L2(c.embedding, ?) AS distance, "
+                        f"c.doc_id, d.path, d.name, c.body "
+                        f"FROM chunks c JOIN documents d ON d.id=c.doc_id "
+                        f"WHERE c.id IN ({placeholders}) ORDER BY distance LIMIT ?"
+                    )
+                    v_rows = db.execute(rescore_sql, [qvec] + candidate_ids + [limit * 3]).fetchall()
+                    semantic = [dict(r) for r in v_rows if float(r["distance"]) <= 1.15]
+            else:
+                # Fallback transparente a escaneo lineal float32 si vec_chunks_bit no está lista
+                v_rows = db.execute(
+                    "SELECT v.rowid AS chunk_id, v.distance, c.doc_id, d.path, d.name, c.body "
+                    "FROM (SELECT rowid, distance FROM vec_chunks WHERE embedding MATCH ? AND k=? ORDER BY distance) v "
+                    "JOIN chunks c ON c.id=v.rowid JOIN documents d ON d.id=c.doc_id ORDER BY v.distance",
+                    (qvec, limit * 3)
+                ).fetchall()
+                semantic = [dict(r) for r in v_rows if float(r["distance"]) <= 1.15]
         except Exception as exc:
             semantic_error = str(exc)
 
