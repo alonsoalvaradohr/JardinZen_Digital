@@ -46,6 +46,132 @@ _RUN_PATH: Path | None = None
 _LOG_LOCK = threading.Lock()
 
 
+def load_runtime(path: str | Path | None = None) -> dict:
+    """Carga la configuración de tiempo de ejecución (runtime.json) desde la ruta indicada
+    o desde la ubicación estándar %LOCALAPPDATA%\\JardinZen\\runtime.json."""
+    if path is None:
+        local_app = os.environ.get('LOCALAPPDATA', '')
+        path = Path(local_app) / 'JardinZen' / 'runtime.json'
+    p = Path(path)
+    if not p.exists():
+        raise FileNotFoundError(f"Archivo de runtime no encontrado: {p}")
+    return json.loads(p.read_text(encoding='utf-8-sig'))
+
+
+def load_config(path: str | Path | None = None) -> dict:
+    """Carga la configuración del sistema (config.json) desde la ruta indicada
+    o desde la raíz del repositorio."""
+    if path is None:
+        path = Path(__file__).resolve().parent / 'config.json'
+    p = Path(path)
+    if not p.exists():
+        raise FileNotFoundError(f"Archivo de configuración no encontrado: {p}")
+    return json.loads(p.read_text(encoding='utf-8-sig'))
+
+
+def approve_decision(src: str, cfg: dict | None = None, rt: dict | None = None, target_dest: str | None = None, notes: str | None = None) -> tuple[bool, str | None]:
+    """Función de interfaz canónica para aprobar un trasplante gobernado.
+    
+    Invoca `update_decision_action(rt, src, action='approve', ...)` respetando el destino canónico,
+    la verificación transaccional previa y la integridad inter-base.
+    Retorna (True, None) si el trasplante fue exitoso, o (False, error_msg) en caso de fallo.
+    """
+    try:
+        if rt is None:
+            rt = load_runtime()
+        if cfg is None:
+            try:
+                cfg = load_config()
+            except Exception:
+                cfg = {'classify_model': 'manual', 'embed_model': 'none', 'max_backup_bytes': 1_500_000_000,
+                       '_garden_root': rt.get('garden_root', '')}
+        
+        domain = None
+        project = None
+        if target_dest:
+            garden_root = Path(rt['garden_root'])
+            t_path = Path(target_dest)
+            if not child_of(t_path, garden_root):
+                return False, f"Destino fuera de garden_root: {target_dest}"
+            try:
+                rel = t_path.relative_to(garden_root)
+                if len(rel.parts) >= 1:
+                    domain = rel.parts[0]
+                if len(rel.parts) >= 2:
+                    project = rel.parts[1]
+            except Exception:
+                pass
+
+        res = update_decision_action(rt, src, action='approve', domain=domain, project=project, destination=target_dest, notes=notes)
+        if res.get('status') == 'ok' and res.get('move_status') == 'COMPLETE':
+            return True, None
+        return False, f"Estado inesperado en trasplante: {res}"
+    except Exception as exc:
+        return False, f"{type(exc).__name__}: {exc}"
+
+
+def sync_post_move(src_str: str, dest_str: str, state_dir: Path | str, sha256_digest: str | None = None):
+    """Sincroniza de forma idempotente la fila del archivo movido o restaurado en inventario.sqlite3 y brain.sqlite3."""
+    try:
+        s_dir = Path(state_dir)
+        inv_path = s_dir / 'inventario.sqlite3'
+        brain_path = s_dir / 'brain.sqlite3'
+
+        now_ts = time.time()
+        now_iso = timestamp()
+        dest_p = Path(dest_str)
+
+        # 1. Sincronizar en inventario.sqlite3 si la base existe
+        if inv_path.exists():
+            con_inv = sqlite3.connect(inv_path, timeout=10.0)
+            try:
+                with con_inv:
+                    # Eliminar la ruta antigua de maceta si existía
+                    con_inv.execute("DELETE FROM items WHERE path = ? COLLATE NOCASE", (src_str,))
+                    # Registrar o actualizar la nueva ruta en garden_root
+                    if dest_p.exists():
+                        st = dest_p.stat()
+                        root_drive = dest_p.drive.rstrip('\\') + '\\' if dest_p.drive else ''
+                        parent_str = str(dest_p.parent)
+                        name_str = dest_p.name
+                        kind_str = 'directory' if dest_p.is_dir() else 'file'
+                        ext_str = '' if dest_p.is_dir() else dest_p.suffix.lower()
+                        size_val = None if dest_p.is_dir() else st.st_size
+                        con_inv.execute("""
+                            INSERT OR REPLACE INTO items(path, root, parent, name, kind, extension, size, created, modified, attributes, first_seen, last_seen)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """, (str(dest_p), root_drive, parent_str, name_str, kind_str, ext_str, size_val, st.st_ctime, st.st_mtime, 0, now_iso, now_iso))
+            except Exception as e_inv:
+                log('SYNC_INVENTARIO_POST_MOVE_NOTICE', error=str(e_inv), src=src_str, dest=dest_str)
+            finally:
+                con_inv.close()
+
+        # 2. Sincronizar en brain.sqlite3 si la base existe
+        if brain_path.exists() and dest_p.is_file():
+            con_brain = sqlite3.connect(brain_path, timeout=10.0)
+            try:
+                with con_brain:
+                    # Si existía en documents con src_str, actualizar la ruta
+                    old_doc = con_brain.execute("SELECT id FROM documents WHERE path = ? COLLATE NOCASE", (src_str,)).fetchone()
+                    if old_doc:
+                        con_brain.execute("UPDATE documents SET path = ?, name = ? WHERE id = ?", (str(dest_p), dest_p.name, old_doc[0]))
+                    else:
+                        # Si no existía, intentar invocar brain._process_file_once si brain está importable
+                        try:
+                            import brain
+                            st = dest_p.stat()
+                            row = (str(dest_p), dest_p.name, dest_p.suffix.lower(), st.st_size, st.st_mtime)
+                            brain._process_file_once(con_brain, row, project_path=None)
+                        except Exception:
+                            pass
+            except Exception as e_brain:
+                log('SYNC_BRAIN_POST_MOVE_NOTICE', error=str(e_brain), src=src_str, dest=dest_str)
+            finally:
+                con_brain.close()
+    except Exception as exc:
+        log('SYNC_POST_MOVE_GLOBAL_NOTICE', error=str(exc), src=src_str, dest=dest_str)
+
+
 def timestamp():
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
 
@@ -324,10 +450,32 @@ def get_contextual_proposal(src, sample, rt, cfg, db=None):
     }
 
     try:
-        # 1. Recuperar árboles confirmados en el jardín
+        # 1. Recuperar árboles confirmados en el jardín (index.sqlite3 + catálogo ontológico de inventario.sqlite3)
         confirmed_trees = db.execute('SELECT DISTINCT domain, project FROM docs ORDER BY domain, project').fetchall()
-        trees_list = [{'domain': r[0], 'project': r[1]} for r in confirmed_trees]
-        context_evidence['confirmed_trees'] = trees_list[:15]
+        trees_list = [{'domain': r[0], 'project': r[1], 'source': 'garden_docs'} for r in confirmed_trees]
+
+        # Consultar catálogo de proyectos de inventario.sqlite3 en modo solo lectura (mode=ro)
+        inv_db_path = state_dir / 'inventario.sqlite3'
+        if inv_db_path.exists():
+            try:
+                con_inv = sqlite3.connect(f"file:{inv_db_path.as_posix()}?mode=ro", uri=True, timeout=5)
+                try:
+                    tables_inv = {row[0] for row in con_inv.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+                    if 'projects' in tables_inv:
+                        for p_row in con_inv.execute("SELECT path, name, kind FROM projects").fetchall():
+                            trees_list.append({'domain': 'Ingenieria', 'project': p_row[1], 'source': 'git_tree', 'path': p_row[0]})
+                    if 'project_modules' in tables_inv:
+                        for m_row in con_inv.execute("SELECT path, project_path, name FROM project_modules").fetchall():
+                            trees_list.append({'domain': 'Ingenieria', 'project': m_row[2], 'source': 'module', 'path': m_row[0]})
+                    if 'project_candidates' in tables_inv:
+                        for c_row in con_inv.execute("SELECT path, name FROM project_candidates").fetchall():
+                            trees_list.append({'domain': 'Referencias', 'project': c_row[1], 'source': 'shrub_candidate', 'path': c_row[0]})
+                finally:
+                    con_inv.close()
+            except Exception as e_inv:
+                log('INVENTARIO_READ_NOTICE', error=str(e_inv))
+
+        context_evidence['confirmed_trees'] = trees_list[:30]
 
         # 2. Consultar historial de feedback humano previo para este stem o tokens
         tokens = [t.lower() for t in re.findall(r'[a-zA-Z0-9]{3,}', stem)][:5]
@@ -622,16 +770,19 @@ def backup_item(src, backup):
         raise RuntimeError('Respaldo invalido por SHA256')
 
 
-def migrate(db, rt, src, verdict, cfg, digest, sample, embed_ready):
+def migrate(db, rt, src, verdict, cfg, digest, sample, embed_ready, target_dest=None):
     state = Path(rt['state_dir'])
     root = Path(rt['garden_root'])
     original = clean_component(src.stem if src.is_file() else src.name, 55)
     date_key = date_for(src)
     destination_dir = root / verdict['domain'] / verdict['project'] / date_key / original
-    if src.is_dir():
-        dest = destination_dir / verdict['description']
+    if target_dest:
+        dest = Path(target_dest)
     else:
-        dest = destination_dir / (verdict['description'] + src.suffix.lower())
+        if src.is_dir():
+            dest = destination_dir / verdict['description']
+        else:
+            dest = destination_dir / (verdict['description'] + src.suffix.lower())
     # Nunca seguir un enlace o escribir fuera del jardin.
     if not child_of(dest, root) or not any(child_of(src, p) for p in rt['pots']):
         raise RuntimeError('Destino/origen fuera de las raices autorizadas')
@@ -694,6 +845,8 @@ def migrate(db, rt, src, verdict, cfg, digest, sample, embed_ready):
             index_file(db, cur.lastrowid, dest, verdict['description'], cfg['embed_model'], embed_ready)
             db.execute('UPDATE moves SET status=?,updated_at=? WHERE id=?', ('COMPLETE', timestamp(), op))
         log('MOVED', origin=str(src), dest=str(dest), sha256=digest)
+        # Sincronización post-movimiento idempotente en inventario.sqlite3 y brain.sqlite3
+        sync_post_move(str(src), str(dest), state, sha256_digest=digest)
         return 'COMPLETE'
     except Exception as exc:
         db.execute('UPDATE moves SET status=?,error=?,updated_at=? WHERE id=?',
@@ -1281,13 +1434,28 @@ def update_decision_action(rt, src, action, domain=None, project=None, destinati
         proj = project or (row['proposed_project'] if row else None) or clean_component(path.stem if path.is_file() else path.name, 45)
         desc = clean_component(path.stem if path.is_file() else path.name, 65)
 
+        # Si se especifica destination personalizada, validar que pertenezca a garden_root
+        target_dest_clean = None
+        if destination:
+            t_dest = Path(destination)
+            if not child_of(t_dest, Path(rt['garden_root'])):
+                db.close()
+                raise RuntimeError(f'Destino fuera de garden_root: {destination}')
+            target_dest_clean = str(t_dest)
+
         verdict = {'domain': dom, 'project': proj, 'description': desc, 'confidence': 1.0, 'reason': notes or 'Aprobado manualmente por el usuario'}
         digest = sha256(path)
         sample = sample_item(path)
-        cfg_runtime = {'classify_model': 'manual', 'embed_model': 'none', 'max_backup_bytes': 1_500_000_000,
+        
+        # Verificar si Ollama está disponible y tiene el modelo de embeddings cargado
+        models = installed_models()
+        embed_model_name = 'qwen3-embedding:0.6b'
+        embed_ready = embed_model_name in models
+        
+        cfg_runtime = {'classify_model': 'manual', 'embed_model': embed_model_name if embed_ready else 'none', 'max_backup_bytes': 1_500_000_000,
                        '_garden_root': rt['garden_root']}
 
-        status = migrate(db, rt, path, verdict, cfg_runtime, digest, sample, embed_ready=False)
+        status = migrate(db, rt, path, verdict, cfg_runtime, digest, sample, embed_ready=embed_ready, target_dest=target_dest_clean)
         if status == 'COMPLETE':
             with db:
                 dest_row = db.execute('SELECT dest FROM moves WHERE src=? ORDER BY created_at DESC LIMIT 1', (src,)).fetchone()
@@ -1337,6 +1505,8 @@ def undo(rt, op):
             db.execute('DELETE FROM chunks WHERE doc_id=?', (doc_id,))
             db.execute('DELETE FROM docs WHERE id=?', (doc_id,))
         db.execute('UPDATE moves SET status=?,updated_at=? WHERE id=?', ('RESTORED', timestamp(), op))
+    # Sincronización post-undo en inventario.sqlite3 y brain.sqlite3
+    sync_post_move(str(destination), str(source), Path(rt['state_dir']), sha256_digest=digest)
     # El destino no se borra automaticamente: requiere revision de cambios posteriores.
     log('UNDO_RESTORED', original=str(source), original_hash=digest,
         note='Destino conservado deliberadamente para evitar eliminacion automatica')

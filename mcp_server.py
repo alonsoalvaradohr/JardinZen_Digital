@@ -19,6 +19,7 @@ import os
 import re
 import sqlite3
 import sys
+from contextlib import closing
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -26,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import brain
+import inventario
 import jardinero
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -307,16 +309,47 @@ def handle_get_entity(args: Dict[str, Any]) -> Dict[str, Any]:
     cur = con.cursor()
 
     try:
+        # Si no se provee entity_id pero sí path, resolver la entidad correspondiente
         if not entity_id and path_param:
-            cur.execute("SELECT id, path, name, sha256, project_path FROM documents WHERE path = ? LIMIT 1", (path_param,))
+            norm_param = os.path.normcase(os.path.abspath(path_param))
+            # 1. Probar en documents
+            cur.execute("SELECT id, path, name, sha256, project_path FROM documents WHERE path = ? COLLATE NOCASE LIMIT 1", (path_param,))
             row = cur.fetchone()
             if row:
                 entity_id = f"doc:{row['id']}"
+            else:
+                # 2. Probar en project_entities
+                cur.execute("SELECT id FROM project_entities WHERE canonical_path = ? COLLATE NOCASE LIMIT 1", (path_param,))
+                pe_row = cur.fetchone()
+                if pe_row:
+                    entity_id = pe_row["id"]
+                else:
+                    # 3. Derivar tree_id / module_id / shrub_id por hash SHA-256 de 16 caracteres
+                    cand_tree = f"tree:{hashlib.sha256(norm_param.encode()).hexdigest()[:16]}"
+                    cur.execute("SELECT id FROM project_entities WHERE id = ? LIMIT 1", (cand_tree,))
+                    if cur.fetchone():
+                        entity_id = cand_tree
+                    else:
+                        cand_mod = f"module:{hashlib.sha256(norm_param.encode()).hexdigest()[:16]}"
+                        cur.execute("SELECT id FROM project_entities WHERE id = ? LIMIT 1", (cand_mod,))
+                        if cur.fetchone():
+                            entity_id = cand_mod
+                        else:
+                            cand_shrub = f"shrub:{hashlib.sha256(norm_param.encode()).hexdigest()[:16]}"
+                            cur.execute("SELECT id FROM project_entities WHERE id = ? LIMIT 1", (cand_shrub,))
+                            if cur.fetchone():
+                                entity_id = cand_shrub
 
         if not entity_id:
             return {"status": "error", "error": "Debe proporcionar entity_id o una ruta válida."}
 
         entity_data: Dict[str, Any] = {"entity_id": entity_id, "connections": []}
+
+        # Cargar metadatos desde project_entities si existe
+        cur.execute("SELECT id, name, kind, canonical_path, identity_key, status, evidence FROM project_entities WHERE id = ?", (entity_id,))
+        pe_match = cur.fetchone()
+        if pe_match:
+            entity_data["project_entity"] = dict(pe_match)
 
         if entity_id.startswith("doc:"):
             doc_id = int(entity_id.split(":", 1)[1])
@@ -340,6 +373,53 @@ def handle_get_entity(args: Dict[str, Any]) -> Dict[str, Any]:
             cur.execute("SELECT count(*) as total_docs FROM edges WHERE target = ?", (entity_id,))
             c_row = cur.fetchone()
             entity_data["total_contained_docs"] = c_row["total_docs"] if c_row else 0
+
+            # Consultar metadatos adicionales desde inventario.sqlite3 si están disponibles
+            inv_db = inventario.DB_FILE
+            if inv_db.exists():
+                try:
+                    with closing(sqlite3.connect(f"file:{inv_db.as_posix()}?mode=ro", uri=True)) as con_inv:
+                        con_inv.row_factory = sqlite3.Row
+                        tree_path = pe_match["canonical_path"] if pe_match else None
+                        if tree_path:
+                            p_row = con_inv.execute("SELECT * FROM projects WHERE path = ? COLLATE NOCASE", (tree_path,)).fetchone()
+                            if p_row:
+                                entity_data["inventory_project"] = dict(p_row)
+                            # Cargar ramas/módulos vinculados al árbol
+                            mods = con_inv.execute("SELECT path, name, evidence FROM project_modules WHERE project_path = ? COLLATE NOCASE", (tree_path,)).fetchall()
+                            entity_data["modules"] = [dict(m) for m in mods]
+                except Exception:
+                    pass
+
+        elif entity_id.startswith("module:"):
+            entity_data["type"] = "module"
+            inv_db = inventario.DB_FILE
+            if inv_db.exists():
+                try:
+                    with closing(sqlite3.connect(f"file:{inv_db.as_posix()}?mode=ro", uri=True)) as con_inv:
+                        con_inv.row_factory = sqlite3.Row
+                        mod_path = pe_match["canonical_path"] if pe_match else None
+                        if mod_path:
+                            m_row = con_inv.execute("SELECT * FROM project_modules WHERE path = ? COLLATE NOCASE", (mod_path,)).fetchone()
+                            if m_row:
+                                entity_data["inventory_module"] = dict(m_row)
+                except Exception:
+                    pass
+
+        elif entity_id.startswith("shrub:"):
+            entity_data["type"] = "shrub"
+            inv_db = inventario.DB_FILE
+            if inv_db.exists():
+                try:
+                    with closing(sqlite3.connect(f"file:{inv_db.as_posix()}?mode=ro", uri=True)) as con_inv:
+                        con_inv.row_factory = sqlite3.Row
+                        shrub_path = pe_match["canonical_path"] if pe_match else None
+                        if shrub_path:
+                            c_row = con_inv.execute("SELECT * FROM project_candidates WHERE path = ? COLLATE NOCASE", (shrub_path,)).fetchone()
+                            if c_row:
+                                entity_data["inventory_candidate"] = dict(c_row)
+                except Exception:
+                    pass
         else:
             return {"status": "error", "error": f"Tipo de entidad desconocido: {entity_id}"}
 

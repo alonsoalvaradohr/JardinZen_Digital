@@ -336,6 +336,68 @@ def _slug(value):
     return slug or "project"
 
 
+def sync_project_entities():
+    """Sincroniza y puebla la tabla `project_entities` en brain.sqlite3 a partir
+    de `projects`, `project_modules` y `project_candidates` de inventario.sqlite3."""
+    if not inventario.DB_FILE.exists() or not DB_FILE.exists():
+        return {"status": "skipped", "reason": "Bases de datos no encontradas"}
+    try:
+        with closing(sqlite3.connect(f"file:{inventario.DB_FILE.as_posix()}?mode=ro", uri=True, timeout=10)) as inv, \
+             closing(_db()) as db:
+            inv.row_factory = sqlite3.Row
+            tables_inv = {row[0] for row in inv.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            
+            entities = []
+            if "projects" in tables_inv:
+                for p in inv.execute("SELECT path, name, kind, volume, plot_path, evidence, file_count, module_count FROM projects"):
+                    tree_id = f"tree:{hashlib.sha256(os.path.normcase(p['path']).encode()).hexdigest()[:16]}"
+                    entities.append((
+                        tree_id,
+                        p["name"],
+                        "tree_project",
+                        p["path"],
+                        tree_id,
+                        "confirmed",
+                        json.dumps({"evidence": p["evidence"], "volume": p["volume"], "files": p["file_count"], "modules": p["module_count"]}, ensure_ascii=False)
+                    ))
+            
+            if "project_modules" in tables_inv:
+                for m in inv.execute("SELECT path, project_path, name, evidence FROM project_modules"):
+                    mod_id = f"module:{hashlib.sha256(os.path.normcase(m['path']).encode()).hexdigest()[:16]}"
+                    entities.append((
+                        mod_id,
+                        m["name"],
+                        "module",
+                        m["path"],
+                        mod_id,
+                        "confirmed",
+                        json.dumps({"project_path": m["project_path"], "evidence": m["evidence"]}, ensure_ascii=False)
+                    ))
+            
+            if "project_candidates" in tables_inv:
+                for c in inv.execute("SELECT path, name, kind, markers, status FROM project_candidates"):
+                    shrub_id = f"shrub:{hashlib.sha256(os.path.normcase(c['path']).encode()).hexdigest()[:16]}"
+                    entities.append((
+                        shrub_id,
+                        c["name"],
+                        "shrub",
+                        c["path"],
+                        shrub_id,
+                        c["status"] or "REVIEW",
+                        json.dumps({"markers": c["markers"]}, ensure_ascii=False)
+                    ))
+
+            with db:
+                db.execute("DELETE FROM project_entities")
+                db.executemany("""
+                    INSERT OR REPLACE INTO project_entities(id, name, kind, canonical_path, identity_key, status, evidence)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, entities)
+            return {"status": "ok", "total_entities": len(entities)}
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
 def sync_markdown():
     """Materialize compact Obsidian pages for ontology entities, not every file."""
     RAW_DIR.mkdir(parents=True,exist_ok=True)
@@ -372,6 +434,10 @@ def sync_markdown():
         (RAW_DIR/note).write_text(body,encoding="utf-8")
     shrub_lines=[f"- **{r['name']}** · `{r['path']}` · señales `{r['markers']}` · `REVIEW`" for r in shrubs[:2000]]
     (RAW_DIR/"Arbustos en observación.md").write_text("---\ntype: candidate-collection\nstatus: review\ncount: "+str(len(shrubs))+"\n---\n# Arbustos en observación\n\nManifiestos fuera de un árbol Git. No son proyectos confirmados y no se convierten en árbol por sí solos.\n\n"+"\n".join(shrub_lines)+"\n",encoding="utf-8")
+    try:
+        sync_project_entities()
+    except Exception:
+        pass
     return {"projects":len(projects),"shrubs":len(shrubs),"vault":str(RAW_DIR)}
 
 

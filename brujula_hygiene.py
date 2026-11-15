@@ -316,6 +316,90 @@ def check_secrets(repo_root: Path, files: List[str]) -> List[Dict[str, Any]]:
     return findings
 
 
+def check_python_contracts(repo_root: Path, files: List[str]) -> List[Dict[str, Any]]:
+    """Verifica con AST determinista que las llamadas cruzadas e imports entre módulos del repositorio
+    respeten los contratos públicos (detectando cualquier atributo o función inexistente)."""
+    import ast
+    import importlib
+    errors: List[Dict[str, Any]] = []
+
+    # Descubrir todos los módulos raíz de código de producto/herramientas
+    repo_mods = {f.name[:-3] for f in repo_root.glob("*.py")}
+    if not repo_mods:
+        return errors
+
+    # Asegurar que repo_root esté en sys.path para introspección estática de atributos
+    root_str = str(repo_root.resolve())
+    added_to_path = False
+    if root_str not in sys.path:
+        sys.path.insert(0, root_str)
+        added_to_path = True
+
+    try:
+        loaded_modules: Dict[str, Any] = {}
+        for mod_name in repo_mods:
+            try:
+                loaded_modules[mod_name] = importlib.import_module(mod_name)
+            except Exception:
+                pass
+
+        for rel in files:
+            if not rel.endswith(".py"):
+                continue
+            full = repo_root / rel
+            if not full.is_file():
+                continue
+            try:
+                source_text = full.read_text(encoding="utf-8")
+                tree = ast.parse(source_text, filename=str(full))
+            except Exception:
+                continue
+
+            imports: Dict[str, str] = {}
+            from_imports: Dict[str, Tuple[str, str]] = {}
+
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name in repo_mods:
+                            imports[alias.asname or alias.name] = alias.name
+                elif isinstance(node, ast.ImportFrom):
+                    if node.module in repo_mods:
+                        for alias in node.names:
+                            from_imports[alias.asname or alias.name] = (node.module, alias.name)
+
+            # Verificar llamadas 'modulo.atributo'
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                    if node.value.id in imports:
+                        target_mod = imports[node.value.id]
+                        attr = node.attr
+                        mod_obj = loaded_modules.get(target_mod)
+                        if mod_obj and not hasattr(mod_obj, attr):
+                            errors.append({
+                                "file": rel,
+                                "line": node.lineno,
+                                "rule": "broken_inter_module_contract",
+                                "message": f"Contrato roto en {rel}:{node.lineno}: '{target_mod}.{attr}' no existe en el módulo destino.",
+                            })
+
+            # Verificar 'from modulo import atributo'
+            for alias_name, (target_mod, original_attr) in from_imports.items():
+                mod_obj = loaded_modules.get(target_mod)
+                if mod_obj and not hasattr(mod_obj, original_attr):
+                    errors.append({
+                        "file": rel,
+                        "line": 1,
+                        "rule": "broken_inter_module_contract",
+                        "message": f"Contrato roto en {rel}: importación 'from {target_mod} import {original_attr}' inexistente.",
+                    })
+    finally:
+        if added_to_path and root_str in sys.path:
+            sys.path.remove(root_str)
+
+    return errors
+
+
 def check_python_syntax(repo_root: Path, files: List[str]) -> List[Dict[str, Any]]:
     """Verifica que todos los archivos .py rastreados compilen en memoria sin errores de sintaxis ni mutar __pycache__."""
     errors: List[Dict[str, Any]] = []
@@ -496,9 +580,10 @@ def run_hygiene_audit(repo_root: Path, staged_only: bool = False) -> Dict[str, A
     markdown_governance = check_markdown_governance(repo_root, target_files)
     secrets = check_secrets(repo_root, target_files)
     syntax_errors = check_python_syntax(repo_root, target_files)
+    contract_errors = check_python_contracts(repo_root, target_files)
     suggestions = suggest_derived_updates(target_files)
 
-    all_errors = unclassified + forbidden + duplicates + broken_links + markdown_governance + secrets + syntax_errors
+    all_errors = unclassified + forbidden + duplicates + broken_links + markdown_governance + secrets + syntax_errors + contract_errors
     status = "ok" if len(all_errors) == 0 else "error"
 
     return {
@@ -516,6 +601,7 @@ def run_hygiene_audit(repo_root: Path, staged_only: bool = False) -> Dict[str, A
             "markdown_governance_count": len(markdown_governance),
             "secrets_count": len(secrets),
             "syntax_errors_count": len(syntax_errors),
+            "contract_errors_count": len(contract_errors),
             "total_errors": len(all_errors),
         },
         "category_counts": category_counts,
@@ -713,7 +799,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             f"duplicados={m['duplicate_groups_count']} | links_rotos={m['broken_links_count']} | "
             f"md_gobierno={m['markdown_governance_count']} | "
             f"prohibidos={m['forbidden_count']} | secretos={m['secrets_count']} | "
-            f"errores_sintaxis={m['syntax_errors_count']}"
+            f"errores_sintaxis={m['syntax_errors_count']} | "
+            f"contratos_rotos={m.get('contract_errors_count', 0)}"
         )
         if report["errors"]:
             print("\nErrores detectados (ningún archivo fue modificado ni borrado automáticamente):")
