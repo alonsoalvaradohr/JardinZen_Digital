@@ -113,6 +113,9 @@ def _db(readonly=False):
         CREATE UNIQUE INDEX IF NOT EXISTS edges_unique_fact ON edges(source,target,relation);
         CREATE INDEX IF NOT EXISTS documents_state_id ON documents(state,id);
         CREATE INDEX IF NOT EXISTS chunks_state_id ON chunks(state,id);
+        CREATE INDEX IF NOT EXISTS idx_documents_sym ON documents(name COLLATE NOCASE, path COLLATE NOCASE, id);
+        CREATE INDEX IF NOT EXISTS idx_documents_cov ON documents(state, extension, path);
+        CREATE INDEX IF NOT EXISTS idx_documents_path_state ON documents(path COLLATE NOCASE, state);
         """)
         columns={row[1] for row in db.execute("PRAGMA table_info(jobs)")}
         for name,definition in (("phase","TEXT NOT NULL DEFAULT 'scan'"),
@@ -871,14 +874,28 @@ def search(query, limit=10, mode="hybrid", min_score=None, explain=True):
         def _run_fts(match_expr, cap):
             try:
                 rows = db.execute(
-                    "SELECT rowid AS id, path, name, snippet(raw_fts, 2, '⟦', '⟧', ' … ', 18) AS snippet, bm25(raw_fts) AS bm25_score "
+                    "SELECT rowid AS id, path, name, bm25(raw_fts) AS bm25_score "
                     "FROM raw_fts WHERE raw_fts MATCH ? ORDER BY bm25_score LIMIT ?",
                     (match_expr, cap)
                 ).fetchall()
                 for r in rows:
-                    if r["id"] not in seen_ids:
-                        seen_ids.add(r["id"])
-                        lexical.append(dict(r))
+                    rid = r["id"]
+                    if rid not in seen_ids:
+                        seen_ids.add(rid)
+                        doc_meta = db.execute("SELECT char_count FROM documents WHERE id=?", (rid,)).fetchone()
+                        char_count = doc_meta["char_count"] if doc_meta else 0
+                        if char_count > 100000:
+                            chunk = db.execute("SELECT body FROM chunks WHERE doc_id=? LIMIT 1", (rid,)).fetchone()
+                            snip = chunk["body"][:200].replace("\r", " ").replace("\n", " ") if chunk else ""
+                        else:
+                            snip_row = db.execute(
+                                "SELECT snippet(raw_fts, 2, '⟦', '⟧', ' … ', 18) FROM raw_fts WHERE raw_fts MATCH ? AND rowid=?",
+                                (match_expr, rid)
+                            ).fetchone()
+                            snip = snip_row[0] if snip_row else ""
+                        item = dict(r)
+                        item["snippet"] = snip
+                        lexical.append(item)
             except sqlite3.Error:
                 pass
 
@@ -1136,8 +1153,14 @@ def reconcile(job_id=None):
         return {"status": "noop", "action": "conditions_not_met", "job_id": jid, "scanned": scanned, "total_items": total_items, "embedded": embedded_chunks, "pending": pending_chunks}
 
 
+_coverage_cache = None
+_coverage_cache_key = None
+_coverage_lock = threading.Lock()
+
+
 def coverage_summary():
     """Genera la matriz de cobertura reconciliada entre inventario y brain para JZ-026."""
+    global _coverage_cache, _coverage_cache_key
     inv_file = inventario.DB_FILE
     if not inv_file.exists() or not DB_FILE.exists():
         return {"status": "error", "error": "Bases de datos no disponibles"}
@@ -1146,23 +1169,44 @@ def coverage_summary():
         with closing(sqlite3.connect(f"file:{inv_file.as_posix()}?mode=ro", uri=True)) as inv, \
              closing(_db(readonly=True)) as db:
 
-            # 1. Total por root en inventario
+            # Comprobar firma de invalidación de caché por updated_at de inventario y jobs
+            try:
+                run_row = inv.execute("SELECT updated_at FROM runs ORDER BY id DESC LIMIT 1").fetchone()
+                inv_updated = run_row[0] if run_row else None
+            except sqlite3.OperationalError:
+                inv_updated = None
+            try:
+                job_row = db.execute("SELECT updated_at FROM jobs ORDER BY id DESC LIMIT 1").fetchone()
+                job_updated = job_row[0] if job_row else None
+            except sqlite3.OperationalError:
+                job_updated = None
+            current_sig = (inv_updated, job_updated)
+
+            with _coverage_lock:
+                if _coverage_cache is not None and _coverage_cache_key == current_sig:
+                    return dict(_coverage_cache)
+
+            # 1. Total por root en inventario usando índice cubriente items_root_kind
             roots_data = {}
             for r in ["C:\\", "D:\\", "E:\\"]:
                 f_cnt = inv.execute("SELECT count(1) FROM items WHERE root=? AND kind='file'", (r,)).fetchone()[0]
                 d_cnt = inv.execute("SELECT count(1) FROM items WHERE root=? AND kind='directory'", (r,)).fetchone()[0]
                 roots_data[r] = {"files": f_cnt, "dirs": d_cnt}
 
-            # Total fuera de alcance
-            cloud_files = inv.execute("SELECT count(1) FROM items WHERE root NOT IN ('C:\\', 'D:\\', 'E:\\') AND kind='file'").fetchone()[0]
+            # Total fuera de alcance (nubes/unidades externas: G:\, I:\)
+            known_cloud_roots = ["G:\\", "I:\\"]
+            cloud_files = sum(
+                inv.execute("SELECT count(1) FROM items WHERE root=? AND kind='file'", (cr,)).fetchone()[0]
+                for cr in known_cloud_roots
+            )
 
-            # 2. Documentos en brain por root
+            # 2. Documentos en brain por root usando índice cubriente
             brain_roots = {}
             for r in ["C:", "D:", "E:"]:
                 docs = db.execute("SELECT state, count(1) FROM documents WHERE path LIKE ? GROUP BY state", (f"{r}%",)).fetchall()
                 brain_roots[r + "\\"] = dict(docs)
 
-            # 3. Formatos top en brain
+            # 3. Formatos top en brain usando índice cubriente idx_documents_cov
             formats = db.execute("""
                 SELECT extension, count(1) as total,
                        sum(case when state='EXTRACTED' then 1 else 0 end) as ext,
@@ -1180,7 +1224,7 @@ def coverage_summary():
             job = db.execute("SELECT * FROM jobs WHERE id=1").fetchone()
             job_info = dict(job) if job else {}
 
-            return {
+            payload = {
                 "status": "ok",
                 "build": BUILD_ID,
                 "eligible_roots": ["C:\\", "D:\\", "E:\\"],
@@ -1212,6 +1256,10 @@ def coverage_summary():
                     for f in formats
                 ]
             }
+            with _coverage_lock:
+                _coverage_cache = payload
+                _coverage_cache_key = current_sig
+            return payload
     except Exception as exc:
         return {"status": "error", "error": str(exc)}
 

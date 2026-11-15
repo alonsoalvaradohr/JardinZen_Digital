@@ -497,11 +497,48 @@ def get_contextual_proposal(src, sample, rt, cfg, db=None):
                 })
         context_evidence['human_feedback_matched'] = feedback_matches
 
-        # 3. Consultar Second Brain con brain.search (JZ-024 / JZ-026)
+        # 3. Consultar Second Brain con brain.search (JZ-024 / JZ-026 / JZ-034)
         brain_hits = []
         try:
             import brain
-            query_str = f"{stem.replace('_', ' ')} {sample[:150]}"
+            # Extracción informada de términos clave y encabezados del sample
+            clean_stem = re.sub(r'[\-_.]+', ' ', stem)
+            headers = []
+            for line in sample.splitlines()[:20]:
+                sl = line.strip()
+                if not sl:
+                    continue
+                if sl.startswith('#') or (sl.isupper() and len(sl) > 3) or (sl.endswith(':') and len(sl) < 60):
+                    ht = sl.lstrip('#').strip().rstrip(':')
+                    if len(ht) >= 3:
+                        headers.append(ht)
+                if len(headers) >= 2:
+                    break
+
+            stop_words = {
+                'de', 'la', 'el', 'en', 'y', 'a', 'los', 'del', 'las', 'un', 'por', 'con', 'para', 'una',
+                'es', 'al', 'lo', 'como', 'mas', 'pero', 'sus', 'le', 'ya', 'o', 'fue', 'este', 'ha', 'si',
+                'porque', 'esta', 'son', 'entre', 'sobre', 'ser', 'cuando', 'muy', 'sin',
+                'the', 'and', 'to', 'of', 'a', 'in', 'is', 'that', 'for', 'it', 'as', 'was', 'with', 'on', 'at'
+            }
+            sample_tokens = re.findall(r'[A-Za-z0-9_\u00C0-\u017F]{3,}', sample[:2000])
+            informative_words = []
+            seen_words = set(clean_stem.casefold().split())
+            for tok in sample_tokens:
+                tl = tok.casefold()
+                if tl not in stop_words and tl not in seen_words:
+                    seen_words.add(tl)
+                    informative_words.append(tok)
+                if len(informative_words) >= 6:
+                    break
+
+            query_parts = [clean_stem]
+            if headers:
+                query_parts.append(' '.join(headers[:2]))
+            if informative_words:
+                query_parts.append(' '.join(informative_words[:6]))
+            query_str = ' '.join(query_parts)[:200].strip()
+
             b_res = brain.search(query_str, limit=4, mode='hybrid')
             if b_res.get('status') == 'ok' and b_res.get('results'):
                 for hit in b_res['results']:
@@ -1210,36 +1247,45 @@ def ask(rt, cfg, query):
     print(res.get('message', {}).get('content', '').strip())
 
 
+_skipped_pots_cache = {}
+_skipped_pots_lock = threading.Lock()
+
+
 def get_review_queue(rt, cfg=None):
     """Retorna la cola reconciliada de elementos en REVIEW y estado de macetas."""
     state_dir = Path(rt['state_dir'])
     db = db_connect(state_dir / 'index.sqlite3')
     db.row_factory = sqlite3.Row
 
-    # Leer historial de logs para contexto de decisiones previas
-    logs = state_dir / 'logs'
-    classified_logs = {}
-    review_logs = {}
-    if logs.is_dir():
-        for f in sorted(logs.glob('jardinero-*.jsonl')):
-            try:
-                for line in f.read_text(encoding='utf-8', errors='replace').splitlines():
-                    if not line.strip():
-                        continue
-                    item = json.loads(line)
-                    ev = item.get('event')
-                    src = item.get('source')
-                    if ev == 'ITEM_CLASSIFIED' and src:
-                        classified_logs[src] = item
-                    elif ev == 'ITEM_REVIEW' and src:
-                        review_logs[src] = item
-            except OSError:
-                pass
-
     rows = db.execute('''SELECT src, status, reason, seen_at, human_reason, category,
                                 evidence, proposed_domain, proposed_project, proposed_destination,
                                 confidence, sample_preview, user_action, action_notes, action_at
                          FROM decisions ORDER BY seen_at DESC''').fetchall()
+
+    # Solo leer logs históricos .jsonl si existen filas pendientes sin category o sin human_reason
+    needs_log_context = any(
+        (not dict(r).get('category') or dict(r).get('category') == 'REVIEW' or not dict(r).get('human_reason'))
+        for r in rows
+    )
+    classified_logs = {}
+    review_logs = {}
+    if needs_log_context:
+        logs = state_dir / 'logs'
+        if logs.is_dir():
+            for f in sorted(logs.glob('jardinero-*.jsonl')):
+                try:
+                    for line in f.read_text(encoding='utf-8', errors='replace').splitlines():
+                        if not line.strip():
+                            continue
+                        item = json.loads(line)
+                        ev = item.get('event')
+                        src = item.get('source')
+                        if ev == 'ITEM_CLASSIFIED' and src:
+                            classified_logs[src] = item
+                        elif ev == 'ITEM_REVIEW' and src:
+                            review_logs[src] = item
+                except OSError:
+                    pass
 
     items = []
     counts_by_category = {}
@@ -1290,47 +1336,68 @@ def get_review_queue(rt, cfg=None):
         items.append(d)
 
     # Identificar elementos en las macetas que son omitidos por política (secretos, enlaces, etc.)
+    # con caché en memoria invalidado por (path, mtime_ns, size)
     skipped_in_pots = []
     pots = [Path(p) for p in rt.get('pots', [])]
     known_srcs = set(i['src'] for i in items)
-    for pot in pots:
-        if not pot.is_dir():
-            continue
-        try:
-            for entry in sorted(pot.iterdir()):
-                if str(entry) in known_srcs:
-                    continue
-                reason = ('hidden' if entry.name.startswith('.') else
-                          'protected_or_secret' if denied(entry, pots=rt.get('pots')) else
-                          'temporary_extension' if entry.suffix.lower() in SKIP_EXT else
-                          'unsafe_tree' if not safe_tree(entry, pots=rt.get('pots')) else None)
-                if not reason:
+
+    with _skipped_pots_lock:
+        for pot in pots:
+            if not pot.is_dir():
+                continue
+            try:
+                for entry in sorted(pot.iterdir()):
+                    src_str = str(entry)
+                    if src_str in known_srcs:
+                        continue
                     try:
-                        sample = sample_item(entry)
-                        if PRIVATE_PATTERN.search(sample):
-                            reason = 'sensitive_pattern'
-                    except Exception:
-                        pass
-                if reason:
-                    cat_name = ('sensitive' if reason == 'sensitive_pattern' else
-                                'unsafe_tree' if reason == 'unsafe_tree' else
-                                'protected_or_secret' if reason == 'protected_or_secret' else 'skipped_policy')
-                    skipped_in_pots.append({
-                        'src': str(entry),
-                        'name': entry.name,
-                        'exists': True,
-                        'is_dir': entry.is_dir(),
-                        'category': cat_name,
-                        'reason': reason,
-                        'human_reason': ('Patrón de identificación personal sensible detectado' if reason == 'sensitive_pattern' else
-                                        'Árbol no seguro (enlaces simbólicos, reparse points o demasiados archivos)' if reason == 'unsafe_tree' else
-                                        'Ruta protegida o patrón de secreto detectado' if reason == 'protected_or_secret' else
-                                        'Omitido por política de exclusión conservadora'),
-                        'bytes': entry.stat().st_size if entry.is_file() else 0
-                    })
-                    counts_by_category[cat_name] = counts_by_category.get(cat_name, 0) + 1
-        except OSError:
-            pass
+                        st = entry.stat()
+                        sig = (src_str, st.st_mtime_ns, st.st_size if entry.is_file() else 0)
+                    except OSError:
+                        continue
+
+                    cached_res = _skipped_pots_cache.get(src_str)
+                    if cached_res and cached_res[0] == sig:
+                        item_val = cached_res[1]
+                    else:
+                        reason = ('hidden' if entry.name.startswith('.') else
+                                  'protected_or_secret' if denied(entry, pots=rt.get('pots')) else
+                                  'temporary_extension' if entry.suffix.lower() in SKIP_EXT else
+                                  'unsafe_tree' if not safe_tree(entry, pots=rt.get('pots')) else None)
+                        if not reason:
+                            try:
+                                sample = sample_item(entry)
+                                if PRIVATE_PATTERN.search(sample):
+                                    reason = 'sensitive_pattern'
+                            except Exception:
+                                pass
+                        if reason:
+                            cat_name = ('sensitive' if reason == 'sensitive_pattern' else
+                                        'unsafe_tree' if reason == 'unsafe_tree' else
+                                        'protected_or_secret' if reason == 'protected_or_secret' else 'skipped_policy')
+                            item_val = {
+                                'src': src_str,
+                                'name': entry.name,
+                                'exists': True,
+                                'is_dir': entry.is_dir(),
+                                'category': cat_name,
+                                'reason': reason,
+                                'human_reason': ('Patrón de identificación personal sensible detectado' if reason == 'sensitive_pattern' else
+                                                'Árbol no seguro (enlaces simbólicos, reparse points o demasiados archivos)' if reason == 'unsafe_tree' else
+                                                'Ruta protegida o patrón de secreto detectado' if reason == 'protected_or_secret' else
+                                                'Omitido por política de exclusión conservadora'),
+                                'bytes': st.st_size if entry.is_file() else 0
+                            }
+                        else:
+                            item_val = None
+                        _skipped_pots_cache[src_str] = (sig, item_val)
+
+                    if item_val:
+                        skipped_in_pots.append(dict(item_val))
+                        cat_name = item_val['category']
+                        counts_by_category[cat_name] = counts_by_category.get(cat_name, 0) + 1
+            except OSError:
+                pass
 
     history = [dict(h) for h in db.execute('''SELECT id, src, previous_status, new_status, action,
                                                      reason, destination, notes, recorded_at

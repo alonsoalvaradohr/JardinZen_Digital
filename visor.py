@@ -276,9 +276,7 @@ def overview():
                 human_reason, category, evidence, proposed_domain, proposed_project, proposed_destination,
                 confidence, user_action, action_notes, action_at FROM decisions
                 WHERE status='REVIEW' ORDER BY seen_at DESC""")]
-            review_data = jardinero.get_review_queue(runtime)
-            payload["review_queue"] = review_data
-            payload["totals"]["reviews"] = review_data["total_in_review"]
+            payload["review_queue"] = {"items": payload["reviews"], "total_in_review": payload["totals"]["reviews"]}
     except (sqlite3.Error, OSError) as exc:
         payload["error"] = f"No se pudo leer SQLite en modo seguro: {exc}"
     return payload

@@ -14,7 +14,7 @@ Un chat y un commit de implementación por ticket. No ejecutar el siguiente tick
 - [x] **JZ-031** Visor: reparar carga de datos, trazabilidad y estados visibles. [Ticket](tickets/active/JZ-031-visor-datos-y-cargadores.md)
 - [x] **JZ-032** Cimentación P0: unificación ontológica de árboles reales, contratos MCP BRÚJULA e invariantes inter-base. [Ticket](tickets/active/JZ-032-cimentacion-ontologia-y-contratos.md)
 - [x] **JZ-033** Calidad real en búsqueda híbrida (RRF), calibración de abstención semántica y benchmark honest-to-goal. [Ticket](tickets/active/JZ-033-busqueda-hibrida-y-benchmark-real.md)
-- [ ] **JZ-034** Eficiencia y rendimiento: eliminación de full-table scans en RAW/Brain y desacople de I/O en visor y jardinero. [Ticket](tickets/JZ-034-eficiencia-raw-busqueda-y-visor.md)
+- [x] **JZ-034** Eficiencia y rendimiento: eliminación de full-table scans en RAW/Brain y desacople de I/O en visor y jardinero. [Ticket](tickets/active/JZ-034-eficiencia-raw-busqueda-y-visor.md)
 - [ ] **JZ-035** Resolución del cuello de botella en el macetero: extracción estructural no-textual, consenso de carpetas y consolidación JZ-017. [Ticket](tickets/JZ-035-macetero-extraccion-estructural-y-consenso.md)
 
 Las tareas F0–F6 de abajo son hitos de producto, no instrucciones para saltarse la secuencia JZ anterior.

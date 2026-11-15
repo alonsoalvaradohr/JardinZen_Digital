@@ -59,6 +59,7 @@ def connect() -> sqlite3.Connection:
         first_seen TEXT NOT NULL, last_seen TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS items_parent ON items(parent);
       CREATE INDEX IF NOT EXISTS items_root ON items(root);
+      CREATE INDEX IF NOT EXISTS items_root_kind ON items(root, kind);
       CREATE TABLE IF NOT EXISTS directories(
         path TEXT PRIMARY KEY COLLATE NOCASE, root TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0,
