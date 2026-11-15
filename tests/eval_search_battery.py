@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """
-Batería de evaluación reproducible del motor de búsqueda nativo JZ-024.
+Batería de evaluación reproducible del motor de búsqueda nativo JZ-024 / JZ-033.
 Evalúa 50 consultas ground truth: exactas, técnicas, referencias cruzadas, extensiones y abstención.
-Mide Recall@5, latencia, explicabilidad y abstención correcta.
+Compara sistemáticamente el modo 'lexical' frente al modo 'hybrid'.
+Calcula métricas clave:
+- Recall@5
+- MRR@5 (Mean Reciprocal Rank @ 5)
+- Abstention Rate (precisión en consultas negativas)
+- Latencias (p50, p95, avg, max)
+Genera el informe JSON canónico en tests/search_eval_results.json.
 """
 from __future__ import annotations
 
@@ -72,7 +78,7 @@ BENCHMARK_QUERIES = [
     {"query": "C:\\Users\\alons\\JardinZen\\.jardinzen_root.json", "expected_contains": "jardinzen_root", "category": "symbolic_path", "should_find": True},
     {"query": "SKILL.md", "expected_contains": "SKILL", "category": "symbolic_path", "should_find": True},
 
-    # 46-50: Consultas de abstención (términos inexistentes o sin sentido que no deben devolver falsos positivos con alta confianza)
+    # 46-50: Consultas de abstención (términos inexistentes o sin sentido que no deben devolver falsos positivos)
     {"query": "xyz_palabra_inexistente_999", "expected_contains": None, "category": "abstention", "should_find": False},
     {"query": "qwerty123456789_nonexistent_token", "expected_contains": None, "category": "abstention", "should_find": False},
     {"query": "zzzzzz_fake_project_hash_00000", "expected_contains": None, "category": "abstention", "should_find": False},
@@ -81,10 +87,11 @@ BENCHMARK_QUERIES = [
 ]
 
 
-def run_benchmark():
-    print(f"--- Iniciando Benchmark de Búsqueda Local JZ-024 ({len(BENCHMARK_QUERIES)} consultas) ---\n")
+def evaluate_mode(mode: str) -> dict:
+    print(f"\n=== Evaluando Modo '{mode.upper()}' ({len(BENCHMARK_QUERIES)} consultas) ===", flush=True)
     results_log = []
     hits_at_5 = 0
+    rr_sum = 0.0
     correct_abstentions = 0
     total_eval_queries = 0
     total_abstention_queries = 0
@@ -97,37 +104,38 @@ def run_benchmark():
         cat = item["category"]
 
         t0 = time.monotonic()
-        mode = "lexical"
         res = brain.search(q, limit=5, mode=mode)
         latency = time.monotonic() - t0
         latencies.append(latency)
 
         hits = res.get("results", [])
         found_expected = False
+        match_rank = None
         top_name = hits[0]["name"] if hits else "NINGUNO"
         top_score = hits[0]["score"] if hits else 0.0
 
         if should_find:
             total_eval_queries += 1
-            for h in hits[:5]:
+            for rank_idx, h in enumerate(hits[:5], 1):
                 full_text = (h.get("name", "") + " " + h.get("path", "") + " " + h.get("snippet", "")).casefold()
                 if expected and expected.casefold() in full_text:
                     found_expected = True
+                    match_rank = rank_idx
                     break
-            if found_expected:
+            if found_expected and match_rank:
                 hits_at_5 += 1
+                rr_sum += 1.0 / match_rank
             status_mark = "PASS" if found_expected else "FAIL"
-            print(f"[{status_mark}] ({latency:.2f}s, {mode}) '{q}' -> Top: {top_name} (Score: {top_score})", flush=True)
+            print(f"[{status_mark}] ({latency:.2f}s, {mode}) '{q}' -> Top: {top_name} (Score: {top_score:.4f})", flush=True)
         else:
             total_abstention_queries += 1
-            lex_hits = res.get("lexical_count", 0)
-            sym_hits = res.get("symbolic_count", 0)
-            if lex_hits == 0 and sym_hits == 0:
+            is_abstention = res.get("abstention", False) or len(hits) == 0
+            if is_abstention:
                 correct_abstentions += 1
                 status_mark = "PASS"
             else:
                 status_mark = "WARN"
-            print(f"[{status_mark}] ({latency:.2f}s) Abstención '{q}' -> Lex: {lex_hits}, Sym: {sym_hits}, SemVec: {len(hits)}", flush=True)
+            print(f"[{status_mark}] ({latency:.2f}s) Abstención '{q}' -> Abstention: {is_abstention}, Hits: {len(hits)}", flush=True)
 
         results_log.append({
             "query": q,
@@ -136,33 +144,67 @@ def run_benchmark():
             "mode": mode,
             "top_hit": top_name,
             "top_score": top_score,
-            "status": status_mark
+            "status": status_mark,
+            "match_rank": match_rank
         })
 
-    recall_at_5 = (hits_at_5 / total_eval_queries) if total_eval_queries else 0.0
-    abstention_rate = (correct_abstentions / total_abstention_queries) if total_abstention_queries else 0.0
+    latencies_sorted = sorted(latencies)
+    p50 = latencies_sorted[int(len(latencies_sorted) * 0.50)]
+    p95 = latencies_sorted[int(len(latencies_sorted) * 0.95)]
     avg_latency = sum(latencies) / len(latencies) if latencies else 0.0
+    max_latency = max(latencies) if latencies else 0.0
 
-    print("\n--- RESUMEN DE LA EVALUACIÓN JZ-024 ---", flush=True)
-    print(f"Total consultas evaluadas: {len(BENCHMARK_QUERIES)}", flush=True)
-    print(f"Consultas con evidencia esperada: {total_eval_queries}", flush=True)
+    recall_at_5 = (hits_at_5 / total_eval_queries) if total_eval_queries else 0.0
+    mrr_at_5 = (rr_sum / total_eval_queries) if total_eval_queries else 0.0
+    abstention_rate = (correct_abstentions / total_abstention_queries) if total_abstention_queries else 0.0
+
+    print(f"\n--- Resumen Modo {mode.upper()} ---", flush=True)
     print(f"Recall@5: {hits_at_5}/{total_eval_queries} ({recall_at_5:.1%})", flush=True)
-    print(f"Abstención correcta (sin alucinación de coincidencia exacta): {correct_abstentions}/{total_abstention_queries} ({abstention_rate:.1%})", flush=True)
-    print(f"Latencia promedio: {avg_latency:.2f}s", flush=True)
+    print(f"MRR@5: {mrr_at_5:.4f}", flush=True)
+    print(f"Abstención correcta: {correct_abstentions}/{total_abstention_queries} ({abstention_rate:.1%})", flush=True)
+    print(f"Latencia avg: {avg_latency:.2f}s, p50: {p50:.2f}s, p95: {p95:.2f}s, max: {max_latency:.2f}s", flush=True)
 
-    summary = {
+    return {
+        "mode": mode,
         "total_queries": len(BENCHMARK_QUERIES),
         "ground_truth_queries": total_eval_queries,
         "hits_at_5": hits_at_5,
         "recall_at_5": recall_at_5,
+        "mrr_at_5": mrr_at_5,
         "abstention_queries": total_abstention_queries,
         "correct_abstentions": correct_abstentions,
         "abstention_rate": abstention_rate,
-        "avg_latency_seconds": avg_latency,
+        "latency_avg_s": avg_latency,
+        "latency_p50_s": p50,
+        "latency_p95_s": p95,
+        "latency_max_s": max_latency,
         "details": results_log
     }
-    Path("tests/search_eval_results.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
-    return summary
+
+
+def run_benchmark():
+    print(f"--- Iniciando Batería de Evaluación Comparativa JZ-033 ({len(BENCHMARK_QUERIES)} consultas) ---\n")
+    lexical_eval = evaluate_mode("lexical")
+    hybrid_eval = evaluate_mode("hybrid")
+
+    full_report = {
+        "benchmark_version": "JZ-033",
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "total_queries": len(BENCHMARK_QUERIES),
+        "lexical": lexical_eval,
+        "hybrid": hybrid_eval,
+        "comparison": {
+            "recall_delta": hybrid_eval["recall_at_5"] - lexical_eval["recall_at_5"],
+            "mrr_delta": hybrid_eval["mrr_at_5"] - lexical_eval["mrr_at_5"],
+            "abstention_rate_match": hybrid_eval["abstention_rate"] == 1.0 and lexical_eval["abstention_rate"] == 1.0,
+            "hybrid_wins_or_ties": hybrid_eval["recall_at_5"] >= lexical_eval["recall_at_5"]
+        }
+    }
+
+    out_file = Path("tests/search_eval_results.json")
+    out_file.write_text(json.dumps(full_report, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"\n[OK] Resultados guardados en {out_file}", flush=True)
+    return full_report
 
 
 if __name__ == "__main__":

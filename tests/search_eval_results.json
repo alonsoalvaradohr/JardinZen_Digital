@@ -6,12 +6,12 @@
   "abstention_queries": 5,
   "correct_abstentions": 5,
   "abstention_rate": 1.0,
-  "avg_latency_seconds": 2.028588829999935,
+  "avg_latency_seconds": 1.8257436520000192,
   "details": [
     {
       "query": "DM556",
       "category": "exact_hardware",
-      "latency": 0.5032446999994136,
+      "latency": 1.8124559000025329,
       "mode": "lexical",
       "top_hit": "Ardbox_DM556_Controller.ino",
       "top_score": 0.04427,
@@ -20,7 +20,7 @@
     {
       "query": "DM556 micropasos",
       "category": "exact_hardware",
-      "latency": 0.3444557000002533,
+      "latency": 0.4769501000009768,
       "mode": "lexical",
       "top_hit": "Manual_técnico_de_motor.txt",
       "top_score": 0.03111,
@@ -29,7 +29,7 @@
     {
       "query": "MAX31865",
       "category": "exact_hardware",
-      "latency": 0.35291979999965406,
+      "latency": 0.32820150000043213,
       "mode": "lexical",
       "top_hit": "max31865.ino",
       "top_score": 0.04538,
@@ -38,7 +38,7 @@
     {
       "query": "MAX31865 PT1000",
       "category": "exact_hardware",
-      "latency": 0.3693740999988222,
+      "latency": 0.4617353999965417,
       "mode": "lexical",
       "top_hit": "max31865.ino",
       "top_score": 0.02095,
@@ -47,7 +47,7 @@
     {
       "query": "NEMA14",
       "category": "exact_hardware",
-      "latency": 0.3394159999988915,
+      "latency": 0.5857847000006586,
       "mode": "lexical",
       "top_hit": "Wiring.md",
       "top_score": 0.02164,
@@ -56,7 +56,7 @@
     {
       "query": "Leadshine",
       "category": "exact_hardware",
-      "latency": 0.4002262000012706,
+      "latency": 0.6038545000010345,
       "mode": "lexical",
       "top_hit": "2025-06-01_investigacion-tecnica_seleccion-motores-cartesianos.docx",
       "top_score": 0.02448,
@@ -65,7 +65,7 @@
     {
       "query": "VL53L1X",
       "category": "exact_hardware",
-      "latency": 0.1404779000004055,
+      "latency": 0.19389180000143824,
       "mode": "lexical",
       "top_hit": "vl53l1x_class.cpp",
       "top_score": 0.04208,
@@ -74,7 +74,7 @@
     {
       "query": "Ardbox Relay",
       "category": "exact_hardware",
-      "latency": 0.3906328000011854,
+      "latency": 0.6671810000007099,
       "mode": "lexical",
       "top_hit": "Wiring.md",
       "top_score": 0.02164,
@@ -83,7 +83,7 @@
     {
       "query": "CryoDockLogger",
       "category": "exact_hardware",
-      "latency": 0.47764339999957883,
+      "latency": 0.7593674000017927,
       "mode": "lexical",
       "top_hit": "CryoDockLogger.ino",
       "top_score": 0.02705,
@@ -92,7 +92,7 @@
     {
       "query": "DannyBoot",
       "category": "exact_hardware",
-      "latency": 0.45197729999927105,
+      "latency": 0.7545917000024929,
       "mode": "lexical",
       "top_hit": "DannyBoot_Temperatura.ino",
       "top_score": 0.02661,
@@ -101,7 +101,7 @@
     {
       "query": "calibracion de motor",
       "category": "technical_concept",
-      "latency": 0.46198240000012447,
+      "latency": 1.050581699997565,
       "mode": "lexical",
       "top_hit": "Manual_técnico_de_motor.txt",
       "top_score": 0.02711,
@@ -110,7 +110,7 @@
     {
       "query": "calibracion sensor laser ToF",
       "category": "technical_concept",
-      "latency": 0.5265250000011292,
+      "latency": 1.015522300000157,
       "mode": "lexical",
       "top_hit": "index.html",
       "top_score": 0.01967,
@@ -119,7 +119,7 @@
     {
       "query": "control de movimiento industrial",
       "category": "technical_concept",
-      "latency": 0.6122577999994974,
+      "latency": 0.929961199999525,
       "mode": "lexical",
       "top_hit": "Manual_técnico_de_motor.txt",
       "top_score": 0.02433,
@@ -128,7 +128,7 @@
     {
       "query": "actuador lineal",
       "category": "technical_concept",
-      "latency": 0.7404700000006414,
+      "latency": 0.9190173000024515,
       "mode": "lexical",
       "top_hit": "README.md",
       "top_score": 0.02164,
@@ -137,7 +137,7 @@
     {
       "query": "cinematica inversa robot",
       "category": "technical_concept",
-      "latency": 0.495681100001093,
+      "latency": 0.6668515000019397,
       "mode": "lexical",
       "top_hit": "2026-06-10_informe-mensual_sprint-v04-calificacion.docx",
       "top_score": 0.02164,
@@ -146,7 +146,7 @@
     {
       "query": "firmware platformio",
       "category": "technical_concept",
-      "latency": 0.5296379999999772,
+      "latency": 1.0654261999989103,
       "mode": "lexical",
       "top_hit": "platformio_upload.py",
       "top_score": 0.01913,
@@ -155,7 +155,7 @@
     {
       "query": "guia de comandos DaniBot",
       "category": "technical_concept",
-      "latency": 0.43156009999984235,
+      "latency": 1.416222600000765,
       "mode": "lexical",
       "top_hit": "implementation_plan.md",
       "top_score": 0.02164,
@@ -164,7 +164,7 @@
     {
       "query": "lectura sensor criogenico",
       "category": "technical_concept",
-      "latency": 0.43394680000164954,
+      "latency": 0.6174441000002844,
       "mode": "lexical",
       "top_hit": "ontology.md",
       "top_score": 0.02164,
@@ -173,7 +173,7 @@
     {
       "query": "microstepping driver",
       "category": "technical_concept",
-      "latency": 0.5198452999993606,
+      "latency": 0.5521243000002869,
       "mode": "lexical",
       "top_hit": "VERSION_HARDWARE_README.md",
       "top_score": 0.02063,
@@ -182,7 +182,7 @@
     {
       "query": "interrupcion hardware PCBA",
       "category": "technical_concept",
-      "latency": 0.5541935000001104,
+      "latency": 0.8705425000007381,
       "mode": "lexical",
       "top_hit": "Propuesta_de_Acuerdo.pptx",
       "top_score": 0.02828,
@@ -191,7 +191,7 @@
     {
       "query": "JardinZen",
       "category": "agent_software",
-      "latency": 0.11758179999924323,
+      "latency": 0.14957660000072792,
       "mode": "lexical",
       "top_hit": ".jardinzen_root.json",
       "top_score": 0.0592,
@@ -200,7 +200,7 @@
     {
       "query": "¿Qué es JardinZen?",
       "category": "agent_software",
-      "latency": 0.40751749999981257,
+      "latency": 0.531702199998108,
       "mode": "lexical",
       "top_hit": ".jardinzen_root.json",
       "top_score": 0.02538,
@@ -209,7 +209,7 @@
     {
       "query": "Antigravity CLI",
       "category": "agent_software",
-      "latency": 0.7249111999990419,
+      "latency": 1.2489418000004662,
       "mode": "lexical",
       "top_hit": "cli-20260930_130933.log",
       "top_score": 0.01905,
@@ -218,7 +218,7 @@
     {
       "query": "Codex sandbox",
       "category": "agent_software",
-      "latency": 52.386951399999816,
+      "latency": 43.12038029999894,
       "mode": "lexical",
       "top_hit": "sandbox.2026-10-22.log",
       "top_score": 0.01905,
@@ -227,16 +227,16 @@
     {
       "query": "tarea programada Jardinero",
       "category": "agent_software",
-      "latency": 1.0317988000006153,
+      "latency": 1.8470048999988649,
       "mode": "lexical",
-      "top_hit": "test_real_files.py",
-      "top_score": 0.02578,
+      "top_hit": "Referencias_y_Desarrollo_de_IA.txt",
+      "top_score": 0.0306,
       "status": "PASS"
     },
     {
       "query": "DETENER.cmd",
       "category": "agent_software",
-      "latency": 0.5840107000003627,
+      "latency": 0.36136480000277516,
       "mode": "lexical",
       "top_hit": "DETENER.cmd",
       "top_score": 0.03074,
@@ -245,7 +245,7 @@
     {
       "query": "INICIAR.ps1",
       "category": "agent_software",
-      "latency": 0.5413872000008269,
+      "latency": 0.3479122999997344,
       "mode": "lexical",
       "top_hit": "INICIAR.ps1",
       "top_score": 0.03074,
@@ -254,7 +254,7 @@
     {
       "query": "runtime.json",
       "category": "agent_software",
-      "latency": 0.650286000000051,
+      "latency": 0.4339259000007587,
       "mode": "lexical",
       "top_hit": "runtime.json",
       "top_score": 0.02705,
@@ -263,7 +263,7 @@
     {
       "query": "mcp_server",
       "category": "agent_software",
-      "latency": 0.5920220000007248,
+      "latency": 0.4047933000001649,
       "mode": "lexical",
       "top_hit": "examples.md",
       "top_score": 0.0479,
@@ -272,7 +272,7 @@
     {
       "query": "harness CRAIA",
       "category": "agent_software",
-      "latency": 0.8119543000011618,
+      "latency": 0.5357810999994399,
       "mode": "lexical",
       "top_hit": "HERDR_CRAIA_WORKFLOW.md",
       "top_score": 0.02031,
@@ -281,7 +281,7 @@
     {
       "query": "Fundación UCR LABOT",
       "category": "cross_project",
-      "latency": 5.007901499999207,
+      "latency": 0.7473823999971501,
       "mode": "lexical",
       "top_hit": "Contrato_de_fondos.pdf",
       "top_score": 0.03012,
@@ -290,7 +290,7 @@
     {
       "query": "contrato de otorgamiento de fondos",
       "category": "cross_project",
-      "latency": 0.9227488999986235,
+      "latency": 0.8317157999990741,
       "mode": "lexical",
       "top_hit": "Contrato_de_fondos.pdf",
       "top_score": 0.03012,
@@ -299,7 +299,7 @@
     {
       "query": "KinetiX transicion tecnologica Capris",
       "category": "cross_project",
-      "latency": 0.685158300000694,
+      "latency": 0.5930179000024509,
       "mode": "lexical",
       "top_hit": "Propuesta_de_Acuerdo.pptx",
       "top_score": 0.02828,
@@ -308,7 +308,7 @@
     {
       "query": "BIMS LIMS biobanco",
       "category": "cross_project",
-      "latency": 1.0106326999994053,
+      "latency": 0.9506451000015659,
       "mode": "lexical",
       "top_hit": "Documentos_técnicos.docx",
       "top_score": 0.03111,
@@ -317,7 +317,7 @@
     {
       "query": "Data Matrix reader",
       "category": "cross_project",
-      "latency": 0.9258716999993339,
+      "latency": 0.47054889999708394,
       "mode": "lexical",
       "top_hit": "README.md",
       "top_score": 0.02164,
@@ -326,7 +326,7 @@
     {
       "query": "planificacion proyecto LABOT",
       "category": "cross_project",
-      "latency": 4.0864989000001515,
+      "latency": 0.7510564999975031,
       "mode": "lexical",
       "top_hit": "create_state_docs.py",
       "top_score": 0.02095,
@@ -335,7 +335,7 @@
     {
       "query": "scan bridge technical specification",
       "category": "cross_project",
-      "latency": 0.7973643000004813,
+      "latency": 0.7152719000005163,
       "mode": "lexical",
       "top_hit": "analysis.md",
       "top_score": 0.01833,
@@ -344,7 +344,7 @@
     {
       "query": "Carcasa sistema escaneo",
       "category": "cross_project",
-      "latency": 0.6560167000006913,
+      "latency": 0.6747586999990745,
       "mode": "lexical",
       "top_hit": "Planificación_y_gestión_de_proyectos.xlsx",
       "top_score": 0.02738,
@@ -353,7 +353,7 @@
     {
       "query": "informe mensual ingenieria",
       "category": "cross_project",
-      "latency": 1.069367299998703,
+      "latency": 0.5954204999979993,
       "mode": "lexical",
       "top_hit": "Ingeniería_y_Desarrollo.pdf",
       "top_score": 0.02372,
@@ -362,7 +362,7 @@
     {
       "query": "CryoDockLogger.ino",
       "category": "cross_project",
-      "latency": 0.680812499998865,
+      "latency": 0.4756554000014148,
       "mode": "lexical",
       "top_hit": "CryoDockLogger.ino",
       "top_score": 0.02705,
@@ -371,7 +371,7 @@
     {
       "query": ".jardinzen_root.json",
       "category": "symbolic_path",
-      "latency": 0.5766884999993636,
+      "latency": 0.3595407999964664,
       "mode": "lexical",
       "top_hit": ".jardinzen_root.json",
       "top_score": 0.03381,
@@ -380,7 +380,7 @@
     {
       "query": "BUSCAR.cmd",
       "category": "symbolic_path",
-      "latency": 0.5313452999998844,
+      "latency": 0.36677620000045863,
       "mode": "lexical",
       "top_hit": "BUSCAR.cmd",
       "top_score": 0.05533,
@@ -389,7 +389,7 @@
     {
       "query": "Manual_técnico_de_motor.txt",
       "category": "symbolic_path",
-      "latency": 0.5868675999990955,
+      "latency": 0.33898709999994026,
       "mode": "lexical",
       "top_hit": "Manual_técnico_de_motor.txt",
       "top_score": 0.03888,
@@ -398,7 +398,7 @@
     {
       "query": "C:\\Users\\alons\\JardinZen\\.jardinzen_root.json",
       "category": "symbolic_path",
-      "latency": 14.065977599999314,
+      "latency": 14.735397799999191,
       "mode": "lexical",
       "top_hit": ".jardinzen_root.json",
       "top_score": 0.05881,
@@ -407,7 +407,7 @@
     {
       "query": "SKILL.md",
       "category": "symbolic_path",
-      "latency": 0.08511639999960607,
+      "latency": 0.1003156000006129,
       "mode": "lexical",
       "top_hit": "SKILL.md",
       "top_score": 0.02705,
@@ -416,7 +416,7 @@
     {
       "query": "xyz_palabra_inexistente_999",
       "category": "abstention",
-      "latency": 0.5618030000005092,
+      "latency": 1.838225199997396,
       "mode": "lexical",
       "top_hit": "NINGUNO",
       "top_score": 0.0,
@@ -425,7 +425,7 @@
     {
       "query": "qwerty123456789_nonexistent_token",
       "category": "abstention",
-      "latency": 0.5649168999989342,
+      "latency": 0.45563490000131424,
       "mode": "lexical",
       "top_hit": "NINGUNO",
       "top_score": 0.0,
@@ -434,7 +434,7 @@
     {
       "query": "zzzzzz_fake_project_hash_00000",
       "category": "abstention",
-      "latency": 0.5314331000008679,
+      "latency": 0.48000739999770303,
       "mode": "lexical",
       "top_hit": "NINGUNO",
       "top_score": 0.0,
@@ -443,7 +443,7 @@
     {
       "query": "supercalifragilisticoespialidoso_fake",
       "category": "abstention",
-      "latency": 0.5725022999995417,
+      "latency": 0.5069648999997298,
       "mode": "lexical",
       "top_hit": "NINGUNO",
       "top_score": 0.0,
@@ -452,7 +452,7 @@
     {
       "query": "alons_crypto_wallet_private_key_xyz",
       "category": "abstention",
-      "latency": 0.5855291999996552,
+      "latency": 0.5707687000031001,
       "mode": "lexical",
       "top_hit": "NINGUNO",
       "top_score": 0.0,
