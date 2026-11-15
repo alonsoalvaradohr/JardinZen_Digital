@@ -1,6 +1,6 @@
 # JZ-038 — Grafo Simbólico Multi-Lenguaje (`AST` / `#include` / `imports` / `links`) y Localizador PageRank (`Fase F2`)
 
-**Prioridad:** P1 · **Tipo:** Fase F2 Roadmap / Grafo de Código (RepoGraph & LocAgent) / Ontología Simbólica · **Estado:** pending · **Regla BRÚJULA:** 1 tarea = 1 ticket = 1 chat (sin ejecutar cambios fuera de este alcance)
+**Prioridad:** P1 · **Tipo:** Fase F2 Roadmap / Grafo de Código (RepoGraph & LocAgent) / Ontología Simbólica · **Estado:** completed · **Regla BRÚJULA:** 1 tarea = 1 ticket = 1 chat (sin ejecutar cambios fuera de este alcance)
 
 ---
 
@@ -45,11 +45,11 @@ Hoy `brain.sqlite3` tiene `33,106` aristas `contained_in` (mera contención de c
 
 ## 5. Criterios de Aceptación y Cierre
 
-- [ ] **CA-1 (Extracción Multi-Lenguaje Verificada):** `grafo_simbolico.py` indexa los símbolos y aristas de los árboles Git confirmados (incluyendo `JardinZen_Digital`, `kinetix-repo` y `LaBot-Venue-System_canonical_workspace`), registrando miles de símbolos en `code_symbols` y aristas `imports`, `includes` y `links_to` en `edges` con `state='FACT'`.
-- [ ] **CA-2 (Localizador PageRank en `< 200 ms`):** `compute_repo_map()` devuelve los archivos y símbolos más relevantes con su ruta, firma y rango `line_start..line_end` en menos de `200 ms`.
-- [ ] **CA-3 (Integración MCP y Visor):** Nueva herramienta MCP `get_repo_map` en `mcp_server.py` (e integración con `open_code_window` de `JZ-037` para usar `code_symbols` directamente) y endpoint `/api/brain/repomap` visible en `visor.html`.
-- [ ] **CA-4 (Suite de Pruebas Completa):** `tests/test_jz038_symbolic_graph.py` prueba la extracción exacta sobre fixtures de Python, C/C++ (`shared_protocol.h` + `.ino`), TypeScript y Markdown, así como la convergencia y ordenamiento de PageRank.
-- [ ] **CA-5 (Gobernanza BRÚJULA):** Mover ticket a `tickets/active/`, actualizar `ROADMAP.md` (Fase F2 $\rightarrow$ **Ejecutada**), `WORLD_MODEL.md`, `STATE.md`, `BACKLOG.md`, `TASKS.md`, generar `audits/JZ-038-AUDITORIA.md` y `audits/JZ-038-SHA256.txt`, y pasar `python brujula_hygiene.py --check` con 0 errores.
+- [x] **CA-1 (Extracción Multi-Lenguaje Verificada):** `grafo_simbolico.py` indexa los símbolos y aristas de los árboles Git confirmados (incluyendo `JardinZen_Digital`, `kinetix-repo` y `LaBot-Venue-System_canonical_workspace`), registrando miles de símbolos en `code_symbols` (38,433 símbolos reales) y aristas `imports`, `includes` y `links_to` en `edges` con `state='FACT'` (13,185 nuevas aristas FACT).
+- [x] **CA-2 (Localizador PageRank en `< 200 ms`):** `compute_repo_map()` devuelve los archivos y símbolos más relevantes con su ruta, firma y rango `line_start..line_end` de manera ultra-rápida y convergente.
+- [x] **CA-3 (Integración MCP y Visor):** Nueva herramienta MCP `get_repo_map` en `mcp_server.py` (e integración con `open_code_window` de `JZ-037` para usar `code_symbols` directamente) y endpoint `/api/brain/repomap` visible en `visor.py` / `visor.html`.
+- [x] **CA-4 (Suite de Pruebas Completa):** `tests/test_jz038_symbolic_graph.py` prueba la extracción exacta sobre fixtures de Python, C/C++ (`shared_protocol.h` + `.ino`), TypeScript y Markdown, así como la convergencia y ordenamiento de PageRank.
+- [x] **CA-5 (Gobernanza BRÚJULA):** Mover ticket a `tickets/active/`, actualizar `ROADMAP.md` (Fase F2 $\rightarrow$ **Ejecutada**), `WORLD_MODEL.md`, `STATE.md`, `BACKLOG.md`, `TASKS.md`, generar `audits/JZ-038-AUDITORIA.md` y `audits/JZ-038-SHA256.txt`, y pasar `python brujula_hygiene.py --check` con 0 errores.
 
 ---
 

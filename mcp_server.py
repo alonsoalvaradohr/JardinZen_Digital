@@ -29,6 +29,7 @@ sys.path.insert(0, str(HERE))
 import brain
 import inventario
 import jardinero
+import grafo_simbolico
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "jardinzen-brujula-mcp"
@@ -376,6 +377,34 @@ TOOLS = [
                 }
             },
             "required": ["log_path"]
+        }
+    },
+    {
+        "name": "get_repo_map",
+        "description": (
+            "Grafo Simbólico Multi-lenguaje (JZ-038 · F2): Calcula el mapa de relevancia topológica "
+            "y simbólica de un repositorio mediante Personalized PageRank (alpha=0.85) sobre aristas "
+            "FACT (imports, includes, links_to) y definiciones de símbolos multi-lenguaje (Python, C/C++, TS/JS, Markdown)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_path": {
+                    "type": "string",
+                    "description": "Ruta canónica o relativa del proyecto/repositorio Git registrado."
+                },
+                "query_terms": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Términos conceptuales o nombres de símbolos para sesgar el vector de personalización (PPR)."
+                },
+                "top_k": {
+                    "type": "integer",
+                    "description": "Cantidad máxima de archivos ordenados a retornar (por defecto 10, máx 50).",
+                    "default": 10
+                }
+            },
+            "required": ["project_path"]
         }
     }
 ]
@@ -953,21 +982,45 @@ def handle_open_code_window(args: Dict[str, Any]) -> Dict[str, Any]:
     matched_symbol = None
     if not is_line_number:
         query = str(symbol_or_line).strip()
-        # Búsqueda de definición de función, clase o símbolo
-        patterns = [
-            re.compile(rf"^\s*(?:def|class|async\s+def)\s+{re.escape(query)}\b"),
-            re.compile(rf"\b{re.escape(query)}\b")
-        ]
-        found = False
-        for p in patterns:
-            for idx, line in enumerate(lines, 1):
-                if p.search(line):
-                    target_line = idx
-                    matched_symbol = query
-                    found = True
+        # 1. Intentar resolver vía tabla code_symbols de brain.sqlite3 (JZ-038)
+        try:
+            con_sym = sqlite3.connect(brain.DB_FILE)
+            cur_sym = con_sym.cursor()
+            cur_sym.execute(
+                """
+                SELECT cs.line_start, cs.symbol_name
+                FROM code_symbols cs
+                JOIN documents d ON cs.doc_id = d.id
+                WHERE (d.path = ? OR d.path = ?)
+                  AND cs.symbol_name = ?
+                LIMIT 1
+                """,
+                (str(resolved), str(resolved).lower(), query)
+            )
+            row_sym = cur_sym.fetchone()
+            con_sym.close()
+            if row_sym and row_sym[0]:
+                target_line = int(row_sym[0])
+                matched_symbol = str(row_sym[1])
+        except Exception:
+            pass
+
+        # 2. Si no se encontró en code_symbols, fallback a escaneo de patrones en memoria
+        if target_line is None:
+            patterns = [
+                re.compile(rf"^\s*(?:def|class|async\s+def)\s+{re.escape(query)}\b"),
+                re.compile(rf"\b{re.escape(query)}\b")
+            ]
+            found = False
+            for p in patterns:
+                for idx, line in enumerate(lines, 1):
+                    if p.search(line):
+                        target_line = idx
+                        matched_symbol = query
+                        found = True
+                        break
+                if found:
                     break
-            if found:
-                break
 
         if target_line is None:
             return {
@@ -1248,6 +1301,41 @@ def handle_inspect_scratch_log(args: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def handle_get_repo_map(args: Dict[str, Any]) -> Dict[str, Any]:
+    project_path_param = args.get("project_path", "").strip()
+    query_terms = args.get("query_terms") or []
+    top_k = args.get("top_k", 10)
+
+    if not project_path_param:
+        return {"status": "error", "error": "project_path es obligatorio."}
+
+    try:
+        top_k = max(1, min(int(top_k), 50))
+    except (TypeError, ValueError):
+        top_k = 10
+
+    if isinstance(query_terms, str):
+        query_terms = [q.strip() for q in query_terms.split() if q.strip()]
+
+    # Validar seguridad de la ruta
+    allowed_roots = _get_confirmed_project_roots()
+    safe, resolved, msg = validate_path_security(project_path_param, allowed_roots)
+    if not safe or resolved is None:
+        return {"status": "error", "error": f"Acceso denegado a proyecto: {msg}"}
+
+    try:
+        repomap = grafo_simbolico.compute_repo_map(str(resolved), query_terms=query_terms, top_k=top_k)
+        return {
+            "status": "ok",
+            "project_path": str(resolved),
+            "query_terms": query_terms,
+            "top_k": top_k,
+            "repomap": repomap
+        }
+    except Exception as exc:
+        return {"status": "error", "error": f"Fallo al calcular repo map: {exc}"}
+
+
 def handle_request(req: Dict[str, Any]) -> None:
     req_id = req.get("id")
     method = req.get("method")
@@ -1389,6 +1477,18 @@ def handle_request(req: Dict[str, Any]) -> None:
 
         if tool_name == "inspect_scratch_log":
             res = handle_inspect_scratch_log(args)
+            return send_response(req_id, {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": json.dumps(res, indent=2, ensure_ascii=False)
+                    }
+                ],
+                "isError": res.get("status") == "error"
+            })
+
+        if tool_name == "get_repo_map":
+            res = handle_get_repo_map(args)
             return send_response(req_id, {
                 "content": [
                     {

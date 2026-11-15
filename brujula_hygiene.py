@@ -54,6 +54,7 @@ ONTOLOGY_CATEGORIES: Dict[str, str] = {
 ROOT_CODE_FILES = {
     "brain.py",
     "eval_search_battery.py",
+    "grafo_simbolico.py",
     "inventario.py",
     "jardinero.py",
     "propuestas.py",

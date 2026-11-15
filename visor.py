@@ -19,6 +19,7 @@ import proyectos
 import propuestas
 import brain
 import jardinero
+import grafo_simbolico
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("JARDINERO_VIEWER_PORT", "8765"))
@@ -431,6 +432,19 @@ class Handler(BaseHTTPRequestHandler):
             limit = int(qs.get("limit", [10])[0])
             mode = qs.get("mode", ["hybrid"])[0]
             self._json(brain.search(query, limit=limit, mode=mode))
+            return
+        if route == "/api/brain/repomap":
+            from urllib.parse import parse_qs
+            qs = parse_qs(urlparse(self.path).query)
+            project = qs.get("project", [""])[0]
+            query_str = qs.get("q", [""])[0]
+            top_k = int(qs.get("top_k", [10])[0])
+            terms = [t.strip() for t in query_str.split() if t.strip()]
+            try:
+                repomap = grafo_simbolico.compute_repo_map(project, query_terms=terms, top_k=top_k)
+                self._json({"status": "ok", "project": project, "query_terms": terms, "repomap": repomap})
+            except Exception as exc:
+                self._json({"status": "error", "error": str(exc)}, status=500)
             return
         if route == "/api/overview":
             body = json.dumps(overview(), ensure_ascii=False).encode("utf-8")
