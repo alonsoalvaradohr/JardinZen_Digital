@@ -116,6 +116,40 @@ def _db(readonly=False):
         CREATE INDEX IF NOT EXISTS idx_documents_sym ON documents(name COLLATE NOCASE, path COLLATE NOCASE, id);
         CREATE INDEX IF NOT EXISTS idx_documents_cov ON documents(state, extension, path);
         CREATE INDEX IF NOT EXISTS idx_documents_path_state ON documents(path COLLATE NOCASE, state);
+        CREATE TABLE IF NOT EXISTS agent_mutations (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          ticket TEXT NOT NULL,
+          agent_id TEXT NOT NULL,
+          client_name TEXT NOT NULL,
+          model TEXT,
+          operation TEXT NOT NULL,
+          target_path TEXT NOT NULL,
+          before_sha256 TEXT,
+          after_sha256 TEXT,
+          evidence TEXT,
+          status TEXT NOT NULL,
+          recorded_at TEXT NOT NULL,
+          details TEXT
+        );
+        CREATE TABLE IF NOT EXISTS brujula_handoffs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          ticket TEXT NOT NULL,
+          project TEXT NOT NULL DEFAULT 'JardinZen_Digital',
+          objetivo TEXT NOT NULL,
+          punto TEXT NOT NULL,
+          visto TEXT NOT NULL,
+          causa TEXT NOT NULL,
+          siguiente TEXT NOT NULL,
+          quota_open_pct REAL,
+          quota_close_pct REAL,
+          hardware_trips INTEGER DEFAULT 0,
+          load_minutes REAL,
+          commit_sha TEXT,
+          agent_id TEXT,
+          model TEXT,
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_brujula_handoffs_ticket ON brujula_handoffs(ticket, id DESC);
         """)
         columns={row[1] for row in db.execute("PRAGMA table_info(jobs)")}
         for name,definition in (("phase","TEXT NOT NULL DEFAULT 'scan'"),

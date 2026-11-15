@@ -68,16 +68,20 @@ Evaluación de suficiencia: ¿Requiere información externa de actualidad/librer
 
 ## 4. Herramientas MCP BRÚJULA (`mcp_server.py`) y Validador de Higiene (`brujula_hygiene.py`)
 
-El servidor MCP local (`jardinzen_brujula`) expone las siguientes 6 herramientas estandarizadas sobre `stdio` (JSON-RPC 2.0):
+El servidor MCP local (`jardinzen_brujula`, v3.0.0) expone 10 herramientas estandarizadas sobre `stdio` (JSON-RPC 2.0):
 
-| Herramienta | Capacidad | Entrada | Salida |
+| Herramienta | Capacidad / Módulo | Entrada | Salida |
 |---|---|---|---|
 | `search_local_brain` | Búsqueda híbrida (RRF k=60) | `query`, `limit`, `mode` | Resultados con citas `[n]`, scores y explicaciones. |
 | `ask_local_brain` | Síntesis local con Ollama | `query` | Respuesta en español con citas verificables de pasajes. |
-| `get_entity` | Inspección de ontología | `entity_id` o `path` | Entidad (`doc:` o `tree:`), detalles y aristas `contained_in` en el World Model. |
-| `get_evidence` | Inspección documental segura | `doc_id` o `path`, `max_chars` | Texto primario extraído o descomprimido en modo lectura no bloqueante (`immutable=1`). |
+| `get_entity` | Inspección de ontología | `entity_id` o `path` | Entidad (`doc:` o `tree:`), detalles y aristas en el World Model. |
+| `get_evidence` | Inspección documental segura | `doc_id` o `path`, `max_chars` | Texto extraído en modo lectura no bloqueante (`immutable=1`). |
 | `record_feedback` | Aprendizaje humano/agente | `src`, `action`, `notes`, `ticket` | Registro durable en `decision_history` (`index.sqlite3`). |
-| `ingest_change` | Mutación atómica gobernada | `ticket`, `operation`, `target_path` | Validación anti-traversal, SHA-256 pre/post y log en `agent_mutations` (`brain.sqlite3`). |
+| `ingest_change` | Mutación atómica gobernada | `ticket`, `operation`, `target_path` | Validación anti-traversal, SHA-256 pre/post y log en `agent_mutations`. |
+| `open_code_window` | Agent-Computer Interface (ACI) | `path`, `symbol_or_line`, `context_lines` | Truncado a tramo numerado ($\le 80$ líneas) con redacción de secretos. |
+| `save_ticket_handoff`| Memoria Paginada L1/L2 (MemGPT) | `ticket`, 5 campos de resumen, métricas | Registro durable y validado en `brujula_handoffs` (`brain.sqlite3`). |
+| `get_ticket_handoff` | Recuperación instantánea L1 | `ticket`, `project`, `limit` | Último estado y resumen de 5 líneas en $<10\text{ ms}$. |
+| `inspect_scratch_log`| Agent-Computer Interface (ACI) | `log_path`, `tail_lines` | Últimas líneas (cola) y líneas de error sin saturar contexto. |
 
 Para verificar la higiene del repositorio y sincronizar su reflejo en `inventario.sqlite3`:
 ```powershell
@@ -87,7 +91,29 @@ python brujula_hygiene.py --sync-repo-index
 
 ---
 
-## 5. Configuración en Clientes de IA
+## 5. Jerarquía de Memoria Paginada y Prácticas Operativas BRÚJULA
+
+### A. Jerarquía de Memoria (MemGPT Style)
+1. **L0 (Working Context):** Ventana de chat activa. Mantener $<40\%$ de ocupación. Si llega al 60% o 15 min sin cambio, aplicar cortacircuitos.
+2. **L1 (Handoff Cache):** `brujula_handoffs` en `brain.sqlite3`. Al abrir un chat, se invoca `get_ticket_handoff` ($<500\text{ bytes}$ en $<10\text{ ms}$) evitando relectura de chats viejos.
+3. **L2 (Episódica / Semántica):** `agent_mutations`, `decision_history`, `raw_fts` y `vec_chunks` en `brain.sqlite3`.
+4. **L3 (Inventario Físico):** 3.4M+ archivos indexados en `inventario.sqlite3`.
+
+### B. Los 3 Carriles de Trabajo
+- **Carril 1 (Diagnóstico 10m):** Read-only. `gpt-6.1-sol` (High) o Claude 3.7 Sonnet. Encuentra `archivo:línea`, causa más probable y prueba discriminante en $\le 8$ líneas.
+- **Carril 2 (Ejecutor 30-45m):** Mutación gobernada. `gpt-6-sol` (Medium) o Antigravity (`Gemini 3.8 Flash`). Prueba antes, cambio mínimo, prueba después, log en `scratch/` y handoff.
+- **Carril 3 (Segunda Opinión 5m):** Auditor independiente en chat nuevo. `gpt-6.1-sol` (High). Evalúa cumplimiento, cambios colaterales y riesgos en 5 líneas.
+
+### C. Plantillas Canónicas del Repositorio
+Ubicadas en `docs/plantillas_brujula/`:
+- `ficha-ticket.md`: Ficha de 5 piezas (Mesa, Lo que veo ahora con número, Lo que tiene que pasar, Fronteras, Cómo termina).
+- `carriles-pedidos.md`: Prompts canónicos para los 3 carriles de trabajo.
+- `resumen-5-lineas.md`: Especificación de los 5 campos obligatorios (`OBJETIVO`, `PUNTO`, `VISTO`, `CAUSA`, `SIGUIENTE`).
+- `guia-operativa-brujula.md`: Manual del AI OS Kernel BRÚJULA.
+
+---
+
+## 6. Configuración en Clientes de IA
 
 ### A. OpenAI Codex (`~/.codex/config.toml`)
 
@@ -130,10 +156,11 @@ En Antigravity CLI / IDE, agregar en `C:\Users\alons\.gemini\config\mcp_config.j
 
 ---
 
-## 6. Estado de Reanudación sin Memoria Conversacional
+## 7. Estado de Reanudación sin Memoria Conversacional
 
 Si una conversación o sesión de agente se interrumpe, el nuevo agente puede reanudar el trabajo consultando directamente:
-1. `agent_mutations` en `%LOCALAPPDATA%\JardinZen\brain.sqlite3` filtrando por `ticket = 'JZ-xxx'`.
-2. `decision_history` en `%LOCALAPPDATA%\JardinZen\index.sqlite3`.
-3. `tickets/active/` y el archivo `STATE.md` del repositorio.
+1. `brujula_handoffs` en `%LOCALAPPDATA%\JardinZen\brain.sqlite3` mediante `get_ticket_handoff(ticket="JZ-xxx")`.
+2. `agent_mutations` en `%LOCALAPPDATA%\JardinZen\brain.sqlite3` filtrando por `ticket = 'JZ-xxx'`.
+3. `decision_history` en `%LOCALAPPDATA%\JardinZen\index.sqlite3`.
+4. `tickets/active/` y el archivo `STATE.md` del repositorio.
 Esto garantiza reproducibilidad e idempotencia sin depender del historial de chat del LLM.

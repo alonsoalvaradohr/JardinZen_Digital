@@ -1,6 +1,6 @@
 # JZ-037 — Migración del Harness a BRÚJULA: Memoria Paginada, Handoff de 5 Líneas y Primitivas ACI en MCP (`v3.0`)
 
-**Prioridad:** P0 · **Tipo:** Kernel AI OS / Memoria Paginada (MemGPT) / Interfaz Agente-Computadora (ACI) · **Estado:** pending · **Regla BRÚJULA:** 1 tarea = 1 ticket = 1 chat (sin ejecutar cambios fuera de este alcance)
+**Prioridad:** P0 · **Tipo:** Kernel AI OS / Memoria Paginada (MemGPT) / Interfaz Agente-Computadora (ACI) · **Estado:** completed · **Regla BRÚJULA:** 1 tarea = 1 ticket = 1 chat (sin ejecutar cambios fuera de este alcance)
 
 ---
 
@@ -63,11 +63,11 @@ Este ticket consolida y migra todas esas reglas y plantillas operativas dentro d
 
 ## 5. Criterios de Aceptación y Cierre
 
-- [ ] **CA-1 (Plantillas y Protocolo BRÚJULA Unificados):** Creación de `docs/plantillas_brujula/` con `ficha-ticket.md`, `carriles-pedidos.md` (Diagnóstico 10m Read-Only, Ejecutor 30m, 2ª Opinión 5m), `resumen-5-lineas.md` y `guia-operativa-brujula.md`, más actualización de `skills/brujula-local-agent/SKILL.md` (tanto en el repo como sincronizada en `C:\Users\alons\.gemini\config\skills\brujula-local-agent\SKILL.md`).
-- [ ] **CA-2 (Primitivas ACI en `mcp_server.py` v3.0.0):** Herramientas `open_code_window`, `save_ticket_handoff`, `get_ticket_handoff` e `inspect_scratch_log` operativas sobre JSON-RPC 2.0 `stdio`, con protección anti-traversal y redacción de secretos.
-- [ ] **CA-3 (Visualización de Handoffs en Visor):** `visor.py` (`/api/brujula/history` y `/api/brujula/handoffs`) y `visor.html` renderizan las tarjetas de Handoff de 5 líneas sin romper la validación `node --check` de los scripts inline.
-- [ ] **CA-4 (Pruebas Automatizadas):** `tests/test_jz037_brujula_memory_aci.py` verifica en bases temporales aisladas el ciclo completo de handoff de 5 líneas, el rechazo de resúmenes mal formados, la extracción acotada de funciones con `open_code_window` y el truncado de logs en `inspect_scratch_log`.
-- [ ] **CA-5 (Gobernanza BRÚJULA):** Mover ticket a `tickets/active/`, actualizar documentos rectores, generar `audits/JZ-037-AUDITORIA.md` y `audits/JZ-037-SHA256.txt`, y pasar `python brujula_hygiene.py --check` con 0 errores.
+- [x] **CA-1 (Plantillas y Protocolo BRÚJULA Unificados):** Creación de `docs/plantillas_brujula/` con `ficha-ticket.md`, `carriles-pedidos.md` (Diagnóstico 10m Read-Only, Ejecutor 30m, 2ª Opinión 5m), `resumen-5-lineas.md` y `guia-operativa-brujula.md`, más actualización de `skills/brujula-local-agent/SKILL.md` (tanto en el repo como sincronizada en `C:\Users\alons\.gemini\config\skills\brujula-local-agent\SKILL.md`).
+- [x] **CA-2 (Primitivas ACI en `mcp_server.py` v3.0.0):** Herramientas `open_code_window`, `save_ticket_handoff`, `get_ticket_handoff` e `inspect_scratch_log` operativas sobre JSON-RPC 2.0 `stdio`, con protección anti-traversal y redacción de secretos.
+- [x] **CA-3 (Visualización de Handoffs en Visor):** `visor.py` (`/api/brujula/history` y `/api/brujula/handoffs`) y `visor.html` renderizan las tarjetas de Handoff de 5 líneas sin romper la validación `node --check` de los scripts inline.
+- [x] **CA-4 (Pruebas Automatizadas):** `tests/test_jz037_brujula_memory_aci.py` verifica en bases temporales aisladas el ciclo completo de handoff de 5 líneas, el rechazo de resúmenes mal formados, la extracción acotada de funciones con `open_code_window` y el truncado de logs en `inspect_scratch_log`.
+- [x] **CA-5 (Gobernanza BRÚJULA):** Mover ticket a `tickets/active/`, actualizar documentos rectores, generar `audits/JZ-037-AUDITORIA.md` y `audits/JZ-037-SHA256.txt`, y pasar `python brujula_hygiene.py --check` con 0 errores.
 
 ---
 

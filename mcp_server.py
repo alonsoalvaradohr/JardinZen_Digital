@@ -32,7 +32,7 @@ import jardinero
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "jardinzen-brujula-mcp"
-SERVER_VERSION = "2.0.0"
+SERVER_VERSION = "3.0.0"
 
 # Raíces autorizadas para mutaciones gobernadas
 AUTHORIZED_POT_ROOTS = [
@@ -229,6 +229,153 @@ TOOLS = [
                 }
             },
             "required": ["ticket", "agent_id", "client_name", "operation"]
+        }
+    },
+    {
+        "name": "open_code_window",
+        "description": (
+            "Agent-Computer Interface (SWE-agent ACI): Inspecciona un tramo acotado de código fuente "
+            "o función específica (<= 80 líneas numeradas) evitando volcar archivos completos al contexto del LLM. "
+            "Aplica validación anti-path-traversal y redacción estricta de secretos."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "Ruta del archivo de código dentro de un workspace o proyecto autorizado."
+                },
+                "symbol_or_line": {
+                    "type": ["string", "integer"],
+                    "description": "Nombre de símbolo/función/clase (def, class, fn) o número de línea central."
+                },
+                "context_lines": {
+                    "type": "integer",
+                    "description": "Cantidad de líneas de contexto a mostrar alrededor del símbolo o línea (por defecto 35, máx 40).",
+                    "default": 35
+                }
+            },
+            "required": ["path", "symbol_or_line"]
+        }
+    },
+    {
+        "name": "save_ticket_handoff",
+        "description": (
+            "Memoria Paginada L1/L2 (MemGPT style): Persiste de forma estructurada y durable el resumen "
+            "de 5 líneas (OBJETIVO, PUNTO, VISTO, CAUSA, SIGUIENTE) y métricas operativas en brujula_handoffs (brain.sqlite3). "
+            "Rechaza payloads incompletos, placeholders vacíos o campos con >280 caracteres."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ticket": {
+                    "type": "string",
+                    "description": "Identificador único del ticket (ej: 'JZ-037')."
+                },
+                "project": {
+                    "type": "string",
+                    "description": "Proyecto asociado (por defecto 'JardinZen_Digital').",
+                    "default": "JardinZen_Digital"
+                },
+                "objetivo": {
+                    "type": "string",
+                    "description": "Línea 1: qué se quería lograr y cómo se ve terminado (<= 280 caracteres)."
+                },
+                "punto": {
+                    "type": "string",
+                    "description": "Línea 2: rama @ commit y estado de firmware/código (<= 280 caracteres)."
+                },
+                "visto": {
+                    "type": "string",
+                    "description": "Línea 3: observación empírica o métrica numérica de prueba (<= 280 caracteres)."
+                },
+                "causa": {
+                    "type": "string",
+                    "description": "Línea 4: causa raíz confirmada o sospecha con archivo:línea (<= 280 caracteres)."
+                },
+                "siguiente": {
+                    "type": "string",
+                    "description": "Línea 5: una sola acción atómica a ejecutar a continuación (<= 280 caracteres)."
+                },
+                "quota_open_pct": {
+                    "type": "number",
+                    "description": "Porcentaje de cuota de contexto/modelo al abrir el ticket."
+                },
+                "quota_close_pct": {
+                    "type": "number",
+                    "description": "Porcentaje de cuota de contexto/modelo al cerrar el ticket."
+                },
+                "hardware_trips": {
+                    "type": "integer",
+                    "description": "Número de idas o intervenciones físicas en el hardware/equipo (por defecto 0).",
+                    "default": 0
+                },
+                "load_minutes": {
+                    "type": "number",
+                    "description": "Minutos invertidos en compilación, carga o ejecución."
+                },
+                "commit_sha": {
+                    "type": "string",
+                    "description": "Hash SHA del commit Git local generado."
+                },
+                "agent_id": {
+                    "type": "string",
+                    "description": "Identificador del agente ejecutor."
+                },
+                "model": {
+                    "type": "string",
+                    "description": "Modelo de lenguaje utilizado."
+                }
+            },
+            "required": ["ticket", "objetivo", "punto", "visto", "causa", "siguiente"]
+        }
+    },
+    {
+        "name": "get_ticket_handoff",
+        "description": (
+            "Memoria Paginada L1/L2: Recupera el último handoff o historial de resúmenes de 5 líneas "
+            "asociados a un ticket o proyecto desde brujula_handoffs (brain.sqlite3) en < 10 ms."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ticket": {
+                    "type": "string",
+                    "description": "Identificador del ticket (opcional si se especifica project)."
+                },
+                "project": {
+                    "type": "string",
+                    "description": "Nombre del proyecto (opcional)."
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Cantidad máxima de handoffs a retornar (por defecto 1, máx 20).",
+                    "default": 1
+                }
+            }
+        }
+    },
+    {
+        "name": "inspect_scratch_log",
+        "description": (
+            "Agent-Computer Interface (SWE-agent ACI): Inspecciona un archivo de log temporal en scratch/, "
+            "devolviendo solo las últimas líneas (cola) y líneas de error/falla, previniendo la saturación "
+            "del contexto del agente por logs masivos."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "log_path": {
+                    "type": "string",
+                    "description": "Ruta del archivo de log dentro de scratch/ o workspace autorizado."
+                },
+                "tail_lines": {
+                    "type": "integer",
+                    "description": "Cantidad de líneas de cola a retornar (por defecto 5, máx 25).",
+                    "default": 5
+                }
+            },
+            "required": ["log_path"]
         }
     }
 ]
@@ -734,6 +881,373 @@ def handle_ingest_change(args: Dict[str, Any]) -> Dict[str, Any]:
     return {"status": "error", "error": f"Operación no soportada: {operation}"}
 
 
+def _get_confirmed_project_roots() -> List[Path]:
+    """Recupera las raíces de proyectos confirmadas en inventario/brain para open_code_window."""
+    roots = [PROJECT_WORKSPACE_ROOT, GARDEN_CANONICAL_ROOT] + AUTHORIZED_POT_ROOTS
+    try:
+        con = sqlite3.connect(f"file:{brain.DB_FILE}?mode=ro", uri=True, timeout=1.0)
+        cur = con.cursor()
+        cur.execute("SELECT canonical_path FROM project_entities WHERE canonical_path IS NOT NULL")
+        for (cpath,) in cur.fetchall():
+            if cpath and os.path.isdir(cpath):
+                roots.append(Path(cpath).resolve())
+        con.close()
+    except Exception:
+        pass
+    # Deduplicar preservando orden
+    dedup = []
+    seen = set()
+    for r in roots:
+        sr = str(r).lower()
+        if sr not in seen:
+            seen.add(sr)
+            dedup.append(r)
+    return dedup
+
+
+def handle_open_code_window(args: Dict[str, Any]) -> Dict[str, Any]:
+    path_param = args.get("path", "").strip()
+    symbol_or_line = args.get("symbol_or_line")
+    context_lines = args.get("context_lines", 35)
+
+    if not path_param or symbol_or_line is None:
+        return {"status": "error", "error": "path y symbol_or_line son obligatorios."}
+
+    try:
+        context_lines = max(5, min(int(context_lines), 40))
+    except (TypeError, ValueError):
+        context_lines = 35
+
+    allowed_roots = _get_confirmed_project_roots()
+    safe, resolved, msg = validate_path_security(path_param, allowed_roots)
+    if not safe or resolved is None:
+        return {"status": "error", "error": f"Acceso a código denegado: {msg}"}
+
+    # Comprobación de seguridad contra archivos y extensiones sensibles
+    fname = resolved.name.lower()
+    fext = resolved.suffix.lower()
+    if fname in brain.SENSITIVE_NAMES or fext in brain.SENSITIVE_EXTS:
+        return {"status": "error", "error": f"Acceso denegado: '{resolved.name}' es un archivo sensible o credencial protegida."}
+
+    if not resolved.is_file():
+        return {"status": "error", "error": f"El archivo '{resolved}' no existe o no es un archivo regular."}
+
+    try:
+        with open(resolved, "r", encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+    except Exception as exc:
+        return {"status": "error", "error": f"No se pudo leer el archivo: {exc}"}
+
+    total_lines = len(lines)
+    target_line = None
+
+    # Si symbol_or_line es número o string convertible a entero
+    is_line_number = False
+    if isinstance(symbol_or_line, int):
+        target_line = symbol_or_line
+        is_line_number = True
+    elif isinstance(symbol_or_line, str) and symbol_or_line.strip().isdigit():
+        target_line = int(symbol_or_line.strip())
+        is_line_number = True
+
+    matched_symbol = None
+    if not is_line_number:
+        query = str(symbol_or_line).strip()
+        # Búsqueda de definición de función, clase o símbolo
+        patterns = [
+            re.compile(rf"^\s*(?:def|class|async\s+def)\s+{re.escape(query)}\b"),
+            re.compile(rf"\b{re.escape(query)}\b")
+        ]
+        found = False
+        for p in patterns:
+            for idx, line in enumerate(lines, 1):
+                if p.search(line):
+                    target_line = idx
+                    matched_symbol = query
+                    found = True
+                    break
+            if found:
+                break
+
+        if target_line is None:
+            return {
+                "status": "error",
+                "error": f"Símbolo o función '{query}' no encontrado en '{resolved.name}' ({total_lines} líneas)."
+            }
+
+    # Delimitar ventana alrededor de target_line (1-indexed)
+    start_line = max(1, target_line - context_lines)
+    end_line = min(total_lines, target_line + context_lines)
+    # Acotación dura a <= 80 líneas
+    if (end_line - start_line + 1) > 80:
+        end_line = start_line + 79
+
+    # Extraer y aplicar redacción de secretos línea por línea
+    window_lines = []
+    has_redactions = False
+    for lno in range(start_line, end_line + 1):
+        raw_l = lines[lno - 1].rstrip("\r\n")
+        if brain.SECRET_RE.search(raw_l):
+            raw_l = brain.SECRET_RE.sub("[REDACTED_SECRET]", raw_l)
+            has_redactions = True
+        window_lines.append(f"L{lno}: {raw_l}")
+
+    formatted_snippet = "\n".join(window_lines)
+
+    return {
+        "status": "ok",
+        "path": str(resolved),
+        "name": resolved.name,
+        "symbol_or_line": symbol_or_line,
+        "matched_symbol": matched_symbol,
+        "target_line": target_line,
+        "start_line": start_line,
+        "end_line": end_line,
+        "total_file_lines": total_lines,
+        "returned_lines": len(window_lines),
+        "has_redactions": has_redactions,
+        "snippet": formatted_snippet
+    }
+
+
+def handle_save_ticket_handoff(args: Dict[str, Any]) -> Dict[str, Any]:
+    ticket = args.get("ticket", "").strip()
+    project = args.get("project", "JardinZen_Digital").strip() or "JardinZen_Digital"
+    objetivo = args.get("objetivo", "").strip()
+    punto = args.get("punto", "").strip()
+    visto = args.get("visto", "").strip()
+    causa = args.get("causa", "").strip()
+    siguiente = args.get("siguiente", "").strip()
+
+    fields = {
+        "ticket": ticket,
+        "objetivo": objetivo,
+        "punto": punto,
+        "visto": visto,
+        "causa": causa,
+        "siguiente": siguiente
+    }
+
+    # 1. Validar presencia
+    missing = [k for k, v in fields.items() if not v]
+    if missing:
+        return {
+            "status": "error",
+            "error": f"Campos obligatorios faltantes o vacíos: {', '.join(missing)}"
+        }
+
+    # 2. Validar longitud concisa (<= 280 caracteres por línea de resumen)
+    long_fields = [k for k in ("objetivo", "punto", "visto", "causa", "siguiente") if len(fields[k]) > 280]
+    if long_fields:
+        return {
+            "status": "error",
+            "error": f"Los siguientes campos exceden el límite de 280 caracteres: {', '.join(long_fields)}"
+        }
+
+    # 3. Rechazar placeholders vacíos o indolentes
+    invalid_patterns = re.compile(r"^(?:TODO|pendiente|por\s+definir|none|n/a|\?|-+)$", re.IGNORECASE)
+    placeholder_fields = [k for k in ("objetivo", "punto", "visto", "causa", "siguiente") if invalid_patterns.match(fields[k])]
+    if placeholder_fields:
+        return {
+            "status": "error",
+            "error": f"Campos con placeholders no informativos ('TODO', 'pendiente'): {', '.join(placeholder_fields)}"
+        }
+
+    quota_open_pct = args.get("quota_open_pct")
+    quota_close_pct = args.get("quota_close_pct")
+    hardware_trips = args.get("hardware_trips", 0)
+    load_minutes = args.get("load_minutes")
+    commit_sha = args.get("commit_sha")
+    agent_id = args.get("agent_id")
+    model = args.get("model")
+
+    created_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+    try:
+        con = sqlite3.connect(brain.DB_FILE, timeout=5.0)
+        cur = con.cursor()
+        cur.execute(
+            """
+            INSERT INTO brujula_handoffs
+            (ticket, project, objetivo, punto, visto, causa, siguiente,
+             quota_open_pct, quota_close_pct, hardware_trips, load_minutes,
+             commit_sha, agent_id, model, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                ticket, project, objetivo, punto, visto, causa, siguiente,
+                quota_open_pct, quota_close_pct, hardware_trips, load_minutes,
+                commit_sha, agent_id, model, created_at
+            )
+        )
+        handoff_id = cur.lastrowid
+        con.commit()
+        con.close()
+    except Exception as exc:
+        return {"status": "error", "error": f"Error persistiendo handoff en SQLite: {exc}"}
+
+    return {
+        "status": "ok",
+        "handoff_id": handoff_id,
+        "ticket": ticket,
+        "project": project,
+        "created_at": created_at,
+        "summary_5_lines": (
+            f"OBJETIVO:  {objetivo}\n"
+            f"PUNTO:     {punto}\n"
+            f"VISTO:     {visto}\n"
+            f"CAUSA:     {causa}\n"
+            f"SIGUIENTE: {siguiente}"
+        )
+    }
+
+
+def handle_get_ticket_handoff(args: Dict[str, Any]) -> Dict[str, Any]:
+    ticket = args.get("ticket", "").strip() if args.get("ticket") else None
+    project = args.get("project", "").strip() if args.get("project") else None
+    limit = args.get("limit", 1)
+
+    try:
+        limit = max(1, min(int(limit), 20))
+    except (TypeError, ValueError):
+        limit = 1
+
+    try:
+        con = _connect_brain_readonly(str(brain.DB_FILE))
+        cur = con.cursor()
+        if ticket and project:
+            cur.execute(
+                """
+                SELECT id, ticket, project, objetivo, punto, visto, causa, siguiente,
+                       quota_open_pct, quota_close_pct, hardware_trips, load_minutes,
+                       commit_sha, agent_id, model, created_at
+                FROM brujula_handoffs
+                WHERE ticket = ? AND project = ?
+                ORDER BY id DESC LIMIT ?
+                """, (ticket, project, limit)
+            )
+        elif ticket:
+            cur.execute(
+                """
+                SELECT id, ticket, project, objetivo, punto, visto, causa, siguiente,
+                       quota_open_pct, quota_close_pct, hardware_trips, load_minutes,
+                       commit_sha, agent_id, model, created_at
+                FROM brujula_handoffs
+                WHERE ticket = ?
+                ORDER BY id DESC LIMIT ?
+                """, (ticket, limit)
+            )
+        elif project:
+            cur.execute(
+                """
+                SELECT id, ticket, project, objetivo, punto, visto, causa, siguiente,
+                       quota_open_pct, quota_close_pct, hardware_trips, load_minutes,
+                       commit_sha, agent_id, model, created_at
+                FROM brujula_handoffs
+                WHERE project = ?
+                ORDER BY id DESC LIMIT ?
+                """, (project, limit)
+            )
+        else:
+            cur.execute(
+                """
+                SELECT id, ticket, project, objetivo, punto, visto, causa, siguiente,
+                       quota_open_pct, quota_close_pct, hardware_trips, load_minutes,
+                       commit_sha, agent_id, model, created_at
+                FROM brujula_handoffs
+                ORDER BY id DESC LIMIT ?
+                """, (limit,)
+            )
+
+        rows = cur.fetchall()
+        con.close()
+    except Exception as exc:
+        return {"status": "error", "error": f"Error leyendo brujula_handoffs: {exc}"}
+
+    handoffs = [dict(r) for r in rows]
+    for h in handoffs:
+        h["summary_5_lines"] = (
+            f"OBJETIVO:  {h['objetivo']}\n"
+            f"PUNTO:     {h['punto']}\n"
+            f"VISTO:     {h['visto']}\n"
+            f"CAUSA:     {h['causa']}\n"
+            f"SIGUIENTE: {h['siguiente']}"
+        )
+
+    return {
+        "status": "ok",
+        "count": len(handoffs),
+        "latest": handoffs[0] if handoffs else None,
+        "handoffs": handoffs
+    }
+
+
+def handle_inspect_scratch_log(args: Dict[str, Any]) -> Dict[str, Any]:
+    log_path_param = args.get("log_path", "").strip()
+    tail_lines_count = args.get("tail_lines", 5)
+
+    if not log_path_param:
+        return {"status": "error", "error": "log_path es obligatorio."}
+
+    try:
+        tail_lines_count = max(1, min(int(tail_lines_count), 25))
+    except (TypeError, ValueError):
+        tail_lines_count = 5
+
+    # Permitir workspace local y proyectos confirmados
+    allowed_roots = _get_confirmed_project_roots()
+    safe, resolved, msg = validate_path_security(log_path_param, allowed_roots)
+    if not safe or resolved is None:
+        return {"status": "error", "error": f"Acceso a log denegado: {msg}"}
+
+    fname = resolved.name.lower()
+    fext = resolved.suffix.lower()
+    if fname in brain.SENSITIVE_NAMES or fext in brain.SENSITIVE_EXTS:
+        return {"status": "error", "error": f"Acceso denegado: '{resolved.name}' es sensible."}
+
+    if not resolved.is_file():
+        return {"status": "error", "error": f"El archivo de log '{resolved}' no existe o no es un archivo regular."}
+
+    try:
+        with open(resolved, "r", encoding="utf-8", errors="replace") as f:
+            all_lines = f.readlines()
+    except Exception as exc:
+        return {"status": "error", "error": f"No se pudo leer log: {exc}"}
+
+    total_lines = len(all_lines)
+    error_pattern = re.compile(r"(?i)\b(?:error|fail|failed|failure|exception|traceback|fatal|critical)\b")
+
+    error_lines = []
+    for idx, line in enumerate(all_lines, 1):
+        if error_pattern.search(line):
+            cleaned = line.rstrip("\r\n")
+            if brain.SECRET_RE.search(cleaned):
+                cleaned = brain.SECRET_RE.sub("[REDACTED_SECRET]", cleaned)
+            error_lines.append(f"L{idx}: {cleaned}")
+            if len(error_lines) >= 20:  # Limitar a máximo 20 líneas de error para no inflar contexto
+                break
+
+    # Obtener las últimas tail_lines
+    start_tail_idx = max(0, total_lines - tail_lines_count)
+    tail_slice = []
+    for idx in range(start_tail_idx, total_lines):
+        cleaned = all_lines[idx].rstrip("\r\n")
+        if brain.SECRET_RE.search(cleaned):
+            cleaned = brain.SECRET_RE.sub("[REDACTED_SECRET]", cleaned)
+        tail_slice.append(f"L{idx + 1}: {cleaned}")
+
+    return {
+        "status": "ok",
+        "log_path": str(resolved),
+        "name": resolved.name,
+        "total_lines": total_lines,
+        "tail_lines_count": len(tail_slice),
+        "tail": tail_slice,
+        "error_lines_count": len(error_lines),
+        "errors": error_lines
+    }
+
+
 def handle_request(req: Dict[str, Any]) -> None:
     req_id = req.get("id")
     method = req.get("method")
@@ -827,6 +1341,54 @@ def handle_request(req: Dict[str, Any]) -> None:
 
         if tool_name == "ingest_change":
             res = handle_ingest_change(args)
+            return send_response(req_id, {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": json.dumps(res, indent=2, ensure_ascii=False)
+                    }
+                ],
+                "isError": res.get("status") == "error"
+            })
+
+        if tool_name == "open_code_window":
+            res = handle_open_code_window(args)
+            return send_response(req_id, {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": json.dumps(res, indent=2, ensure_ascii=False)
+                    }
+                ],
+                "isError": res.get("status") == "error"
+            })
+
+        if tool_name == "save_ticket_handoff":
+            res = handle_save_ticket_handoff(args)
+            return send_response(req_id, {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": json.dumps(res, indent=2, ensure_ascii=False)
+                    }
+                ],
+                "isError": res.get("status") == "error"
+            })
+
+        if tool_name == "get_ticket_handoff":
+            res = handle_get_ticket_handoff(args)
+            return send_response(req_id, {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": json.dumps(res, indent=2, ensure_ascii=False)
+                    }
+                ],
+                "isError": res.get("status") == "error"
+            })
+
+        if tool_name == "inspect_scratch_log":
+            res = handle_inspect_scratch_log(args)
             return send_response(req_id, {
                 "content": [
                     {

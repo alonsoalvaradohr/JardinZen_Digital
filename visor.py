@@ -139,11 +139,74 @@ def brujula_history(limit: int = 50) -> dict:
 
     return {
         "ok": True,
-        "build": "jz029-dashboard-v1",
+        "build": "jz037-brujula-aci-v1",
         "agent_mutations": mutations,
         "decision_history": decisions,
         "total_mutations": len(mutations),
         "total_decisions": len(decisions),
+        "excluded_test_fixtures": excluded_test_fixtures
+    }
+
+
+def brujula_handoffs_history(limit: int = 50, ticket: Optional[str] = None, project: Optional[str] = None):
+    """
+    Retorna el historial estructurado de handoffs de 5 líneas desde brujula_handoffs
+    en brain.sqlite3, con modo de lectura no bloqueante (immutable=1 o mode=ro).
+    """
+    brain_db = STATE_DIR / "brain.sqlite3"
+    handoffs = []
+    excluded_test_fixtures = 0
+
+    if brain_db.is_file():
+        try:
+            uri = f"file:{brain_db.resolve().as_posix()}?immutable=1"
+            with sqlite3.connect(uri, uri=True, timeout=2) as db:
+                db.row_factory = sqlite3.Row
+                # Excluir fixtures de pruebas
+                excluded_test_fixtures += db.execute(
+                    "SELECT count(*) FROM brujula_handoffs "
+                    "WHERE COALESCE(agent_id,'') LIKE 'test-%' "
+                    "OR COALESCE(ticket,'') LIKE 'test-%'"
+                ).fetchone()[0]
+
+                query = (
+                    "SELECT id, ticket, project, objetivo, punto, visto, causa, siguiente, "
+                    "quota_open_pct, quota_close_pct, hardware_trips, load_minutes, "
+                    "commit_sha, agent_id, model, created_at "
+                    "FROM brujula_handoffs "
+                    "WHERE COALESCE(agent_id,'') NOT LIKE 'test-%' "
+                    "AND COALESCE(ticket,'') NOT LIKE 'test-%' "
+                )
+                params: List[Any] = []
+                if ticket:
+                    query += "AND ticket = ? "
+                    params.append(ticket)
+                if project:
+                    query += "AND project = ? "
+                    params.append(project)
+
+                query += "ORDER BY id DESC LIMIT ?"
+                params.append(limit)
+
+                rows = db.execute(query, tuple(params)).fetchall()
+                for r in rows:
+                    h = dict(r)
+                    h["summary_5_lines"] = (
+                        f"OBJETIVO:  {h.get('objetivo', '')}\n"
+                        f"PUNTO:     {h.get('punto', '')}\n"
+                        f"VISTO:     {h.get('visto', '')}\n"
+                        f"CAUSA:     {h.get('causa', '')}\n"
+                        f"SIGUIENTE: {h.get('siguiente', '')}"
+                    )
+                    handoffs.append(h)
+        except (sqlite3.Error, OSError):
+            pass
+
+    return {
+        "ok": True,
+        "build": "jz037-brujula-aci-v1",
+        "handoffs": handoffs,
+        "total_handoffs": len(handoffs),
         "excluded_test_fixtures": excluded_test_fixtures
     }
 
@@ -328,6 +391,14 @@ class Handler(BaseHTTPRequestHandler):
             from urllib.parse import parse_qs
             limit = int(parse_qs(urlparse(self.path).query).get("limit", [50])[0])
             self._json(brujula_history(limit))
+            return
+        if route == "/api/brujula/handoffs":
+            from urllib.parse import parse_qs
+            qs = parse_qs(urlparse(self.path).query)
+            limit = int(qs.get("limit", [50])[0])
+            ticket = qs.get("ticket", [None])[0]
+            project = qs.get("project", [None])[0]
+            self._json(brujula_handoffs_history(limit=limit, ticket=ticket, project=project))
             return
         if route == "/api/brain/status":
             self._json(brain.status())
