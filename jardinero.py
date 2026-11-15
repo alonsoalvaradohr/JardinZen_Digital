@@ -341,19 +341,212 @@ def decode_text(raw):
     return ''
 
 
+def extract_structural_metadata(path, max_chars=12000):
+    """Extrae metadatos estructurales de forma segura en memoria (con limites anti-zip-bomb)
+    para .zip, .3mf, .gcode, .stl, imagenes y multimedia.
+    Retorna (texto_estructural, True) si se extrajo ficha estructural, o ('', False).
+    """
+    p = Path(path)
+    ext = p.suffix.lower()
+    sections = []
+
+    # 1. 3MF (3D Manufacturing Format)
+    if ext == '.3mf':
+        try:
+            with zipfile.ZipFile(p, 'r') as zf:
+                infos = zf.infolist()
+                if len(infos) > 2000 or sum(i.file_size for i in infos) > 200_000_000:
+                    return ('[METADATA_ESTRUCTURAL: 3MF_LIMIT_EXCEEDED]', True)
+
+                names = [i.filename for i in infos]
+                sections.append('FORMATO: 3MF (3D Manufacturing Format)')
+                sections.append('ARCHIVOS_INTERNOS ({}): {}'.format(len(names), ', '.join(names[:20])))
+
+                # Modelo 3D XML
+                for model_name in [n for n in names if n.lower().endswith('.model')]:
+                    try:
+                        raw = zf.read(model_name)
+                        if len(raw) <= 10_000_000:
+                            root = ET.fromstring(raw)
+                            titles, objects = [], []
+                            for el in root.iter():
+                                tag = el.tag.rsplit('}', 1)[-1].lower()
+                                if tag in {'metadata', 'title'} and el.text and el.text.strip():
+                                    titles.append(f"{el.get('name', tag)}: {el.text.strip()}")
+                                elif tag == 'object':
+                                    obj_name = el.get('name') or el.get('partnumber')
+                                    if obj_name:
+                                        objects.append(obj_name)
+                            if titles:
+                                sections.append('METADATOS_MODELO: {}'.format('; '.join(titles[:10])))
+                            if objects:
+                                sections.append('OBJETOS_3D: {}'.format(', '.join(objects[:20])))
+                    except Exception:
+                        pass
+
+                # Configuración de slicer
+                cfg_files = [n for n in names if any(k in n.lower() for k in ['config', 'slic3r', 'prusaslicer', 'bambu', 'cura'])]
+                for cfg_name in cfg_files[:2]:
+                    try:
+                        raw_cfg = zf.read(cfg_name).decode('utf-8', errors='ignore')
+                        cfg_lines = [l.strip() for l in raw_cfg.splitlines() if l.strip() and not l.strip().startswith('#')][:15]
+                        if cfg_lines:
+                            sections.append('CONFIG_SLICER ({}): {}'.format(cfg_name, '; '.join(cfg_lines)))
+                    except Exception:
+                        pass
+        except Exception as e:
+            sections.append(f'ERROR_3MF: {e}')
+
+    # 2. G-Code
+    elif ext in {'.gcode', '.gco', '.g'}:
+        try:
+            head_lines, tail_lines = [], []
+            in_thumbnail = False
+            with open(p, 'rb') as f:
+                head_chunk = f.read(65536).decode('utf-8', errors='ignore')
+                for line in head_chunk.splitlines()[:60]:
+                    sl = line.strip()
+                    if 'thumbnail begin' in sl.lower():
+                        in_thumbnail = True
+                        continue
+                    if 'thumbnail end' in sl.lower():
+                        in_thumbnail = False
+                        continue
+                    if in_thumbnail:
+                        continue
+                    if sl.startswith(';') and not any(k in sl.lower() for k in ['base64', 'image/']):
+                        head_lines.append(sl.lstrip(';').strip())
+
+            size = p.stat().st_size
+            if size > 65536:
+                in_thumbnail = False
+                with open(p, 'rb') as f:
+                    f.seek(max(0, size - 65536))
+                    tail_chunk = f.read(65536).decode('utf-8', errors='ignore')
+                    for line in tail_chunk.splitlines()[-60:]:
+                        sl = line.strip()
+                        if 'thumbnail begin' in sl.lower():
+                            in_thumbnail = True
+                            continue
+                        if 'thumbnail end' in sl.lower():
+                            in_thumbnail = False
+                            continue
+                        if in_thumbnail:
+                            continue
+                        if sl.startswith(';') and not any(k in sl.lower() for k in ['base64', 'image/']):
+                            tail_lines.append(sl.lstrip(';').strip())
+
+            sections.append('FORMATO: G-Code (Instrucciones de manufactura CNC / Impresión 3D)')
+            if head_lines:
+                sections.append('CABECERA_GCODE: {}'.format('; '.join(head_lines[:15])))
+            if tail_lines:
+                sections.append('PIE_GCODE: {}'.format('; '.join(tail_lines[:10])))
+        except Exception as e:
+            sections.append(f'ERROR_GCODE: {e}')
+
+    # 3. STL
+    elif ext == '.stl':
+        try:
+            size = p.stat().st_size
+            with open(p, 'rb') as f:
+                head = f.read(1024)
+            is_ascii = False
+            if head.startswith(b'solid') and b'\x00' not in head[:256]:
+                try:
+                    text_head = head.decode('ascii', errors='ignore')
+                    first_line = text_head.splitlines()[0]
+                    is_ascii = True
+                    sections.append('FORMATO: STL (ASCII 3D Stereolithography)')
+                    sections.append(f'NOMBRE_SOLIDO: {first_line.strip()}')
+                except Exception:
+                    pass
+            if not is_ascii:
+                sections.append('FORMATO: STL (Binario 3D Stereolithography)')
+                if size >= 84:
+                    triangles = int.from_bytes(head[80:84], 'little')
+                    header_str = head[:80].decode('latin-1', errors='ignore').strip(' \x00')
+                    sections.append(f'TRIANGULOS: {triangles}, CABECERA: {header_str[:60]}')
+        except Exception as e:
+            sections.append(f'ERROR_STL: {e}')
+
+    # 4. ZIP
+    elif ext == '.zip':
+        try:
+            with zipfile.ZipFile(p, 'r') as zf:
+                infos = zf.infolist()
+                if len(infos) > 2000 or sum(i.file_size for i in infos) > 200_000_000:
+                    return ('[METADATA_ESTRUCTURAL: ZIP_LIMIT_EXCEEDED]', True)
+
+                sections.append(f'FORMATO: ZIP Archive ({len(infos)} elementos)')
+                names = [i.filename for i in infos]
+                ext_counts = {}
+                for n in names:
+                    _, iext = os.path.splitext(n.lower())
+                    if iext:
+                        ext_counts[iext] = ext_counts.get(iext, 0) + 1
+                if ext_counts:
+                    top_exts = sorted(ext_counts.items(), key=lambda x: x[1], reverse=True)[:6]
+                    sections.append('DESGLOSE_TIPOS: {}'.format(', '.join(f'{k}: {v}' for k, v in top_exts)))
+                sections.append('MUESTRA_ARCHIVOS: {}'.format(', '.join(names[:15])))
+
+                manifest_candidates = [n for n in names if any(k in n.lower() for k in ['manifest', 'readme', 'index', 'package.json', 'setup.py', 'pom.xml', 'cargo.toml'])]
+                for mf in manifest_candidates[:2]:
+                    try:
+                        mf_data = zf.read(mf).decode('utf-8', errors='ignore')[:1500]
+                        if mf_data.strip():
+                            sections.append(f'FICHERO_CLAVE ({mf}):\n{mf_data.strip()[:600]}')
+                    except Exception:
+                        pass
+        except Exception as e:
+            sections.append(f'ERROR_ZIP: {e}')
+
+    # 5. Imágenes / multimedia / PDF escaneado sin texto
+    elif ext in {'.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif', '.tif', '.tiff', '.mp4', '.mov', '.mkv', '.avi'} or ext == '.pdf':
+        sections.append(f'FORMATO: Multimedia/Imagen/Documento escaneado ({ext.upper()})')
+        stem_tokens = [tok for tok in re.findall(r'[A-Za-z0-9_\u00C0-\u017F]{3,}', p.stem) if not tok.isdigit()]
+        if stem_tokens:
+            sections.append('DESCRIPTORES_NOMBRE: {}'.format(', '.join(stem_tokens)))
+        if ext in {'.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif', '.tif', '.tiff'}:
+            try:
+                from PIL import Image
+                with Image.open(p) as img:
+                    sections.append(f'DIMENSIONES: {img.width}x{img.height}, MODO: {img.mode}')
+                    exif = img.getexif()
+                    if exif:
+                        exif_tags = []
+                        for tag_id, val in exif.items():
+                            sval = str(val).strip()
+                            if sval and len(sval) < 60 and not sval.startswith("b'"):
+                                exif_tags.append(f'tag_{tag_id}: {sval}')
+                        if exif_tags:
+                            sections.append('METADATOS_EXIF: {}'.format(', '.join(exif_tags[:5])))
+            except Exception:
+                pass
+        elif ext in {'.mp4', '.mov', '.mkv', '.avi'}:
+            size_mb = p.stat().st_size / (1024 * 1024)
+            sections.append(f'TAMANO_VIDEO: {size_mb:.2f} MB')
+
+    content = '\n'.join(sections).strip()[:max_chars]
+    return (content, True) if content else ('', False)
+
+
 def extract(path, max_chars=24000):
-    """Extrae solo texto legible; nunca ejecuta codigo ni macros."""
+    """Extrae solo texto legible o metadatos estructurales seguros; nunca ejecuta codigo ni macros.
+    Retorna (texto, is_structural_metadata).
+    """
     ext = path.suffix.lower()
     try:
         if ext in TEXT_EXT:
             with path.open('rb') as f:
-                return decode_text(f.read(120000))[:max_chars]
+                txt = decode_text(f.read(120000))[:max_chars]
+                if txt.strip():
+                    return txt, False
         if ext in OFFICE_EXT:
             pieces, total = [], 0
             with zipfile.ZipFile(path) as z:
                 infos = z.infolist()
                 if len(infos) > 1200:
-                    return ''
+                    return '', False
                 for info in infos:
                     if not info.filename.endswith('.xml') or info.file_size > 4_000_000:
                         continue
@@ -366,34 +559,44 @@ def extract(path, max_chars=24000):
                     t = ' '.join(el.text for el in root.iter() if el.text and el.tag.rsplit('}', 1)[-1] in {'t', 'p', 'text'})
                     pieces.append(t)
                     total += len(t)
-            return ' '.join(pieces)[:max_chars]
+            off_txt = ' '.join(pieces)[:max_chars]
+            if off_txt.strip():
+                return off_txt, False
         if ext == '.pdf':
             try:
                 from pypdf import PdfReader
                 reader = PdfReader(str(path), strict=False)
-                return '\n'.join((page.extract_text() or '') for page in reader.pages[:12])[:max_chars]
+                pdf_txt = '\n'.join((page.extract_text() or '') for page in reader.pages[:12])[:max_chars]
+                if pdf_txt.strip():
+                    return pdf_txt, False
             except (ImportError, Exception):
-                return ''
+                pass
     except (OSError, ValueError, ET.ParseError, zipfile.BadZipFile, RuntimeError):
-        return ''
-    return ''
+        pass
+
+    # Si no se obtuvo texto legible, recurrir a la extracción estructural segura de metadatos
+    struct_meta, is_struct = extract_structural_metadata(path, max_chars=12000)
+    return struct_meta, is_struct
 
 
 def sample_item(path):
     if path.is_file():
         return extract(path)
     samples = []
+    has_any_structural = False
     for root, dirs, files in os.walk(path):
         dirs[:] = [d for d in sorted(dirs) if not denied(Path(root) / d)][:10]
         for name in sorted(files):
             p = Path(root) / name
             if len(samples) >= 8:
                 break
-            data = extract(p, 2500)
+            data, is_st = extract(p, 2500)
+            if is_st:
+                has_any_structural = True
             samples.append(f'FICHERO {p.relative_to(path)}\n{data}')
         if len(samples) >= 8:
             break
-    return '\n'.join(samples)[:16000]
+    return '\n'.join(samples)[:16000], has_any_structural
 
 
 def date_for(path):
@@ -421,11 +624,13 @@ def installed_models():
         return set()
 
 
-def get_contextual_proposal(src, sample, rt, cfg, db=None):
+def get_contextual_proposal(src, sample, rt, cfg, db=None, is_structural_fallback=False):
     """
     Genera propuesta contextual rigurosa basada en evidencia del archivo,
     búsqueda en el Second Brain (JZ-024/JZ-026), árboles confirmados y feedback humano previo.
     El LLM nunca decide por conjetura ni autocalibra su confianza unilateralmente.
+    Si is_structural_fallback=True (o no hay texto narrativo), la confianza calibrada
+    se acota a un máximo de 0.82 para asegurar retención en REVIEW requiriendo validación humana.
     """
     path = Path(src)
     name = path.name
@@ -563,7 +768,20 @@ def get_contextual_proposal(src, sample, rt, cfg, db=None):
             default_dom = 'Referencias'
             default_proj = clean_component(stem, 45)
             default_desc = clean_component(stem, 65)
-            if feedback_matches and feedback_matches[0].get('destination'):
+
+            # Si algún árbol confirmado coincide con tokens del nombre o stem
+            matched_tree = None
+            stem_tokens = set(re.findall(r'[a-zA-Z0-9]{3,}', stem.casefold()))
+            for t in trees_list:
+                t_tokens = set(re.findall(r'[a-zA-Z0-9]{3,}', t['project'].casefold()))
+                if t_tokens and t_tokens.issubset(stem_tokens):
+                    matched_tree = t
+                    break
+
+            if matched_tree:
+                default_dom = matched_tree['domain']
+                default_proj = matched_tree['project']
+            elif feedback_matches and feedback_matches[0].get('destination'):
                 chosen_p = Path(feedback_matches[0]['destination'])
                 try:
                     rel_p = chosen_p.relative_to(garden_root)
@@ -572,11 +790,12 @@ def get_contextual_proposal(src, sample, rt, cfg, db=None):
                         default_proj = rel_p.parts[1]
                 except (ValueError, IndexError):
                     pass
+
             verdict = {
                 'domain': default_dom,
                 'project': default_proj,
                 'description': default_desc,
-                'confidence': 0.70 if feedback_matches else 0.50,
+                'confidence': 0.75 if matched_tree else (0.70 if feedback_matches else 0.50),
                 'reason': 'Heurística basada en árboles confirmados y feedback previo'
             }
 
@@ -595,6 +814,11 @@ def get_contextual_proposal(src, sample, rt, cfg, db=None):
         elif not has_tree_match and not has_brain_match and not has_prior_approval:
             # Penalizar si el LLM inventó un proyecto sin soporte previo
             calibrated_conf = min(calibrated_conf, 0.80)
+
+        # Regla JZ-035: Si proviene de extracción estructural o metadatos sin texto narrativo,
+        # la confianza máxima queda estrictamente acotada a <= 0.82 para retenerse en REVIEW.
+        if is_structural_fallback:
+            calibrated_conf = min(calibrated_conf, 0.82)
 
         # 6. Construir nombre normalizado y ruta canónica estricta bajo garden_root
         clean_desc = clean_component(verdict['description'], 65)
@@ -621,6 +845,147 @@ def get_contextual_proposal(src, sample, rt, cfg, db=None):
     finally:
         if own_db:
             db.close()
+
+
+def analyze_folder_consensus(folder_path, rt, cfg, db=None):
+    """Analiza el consenso de pertenencia para una carpeta.
+    Realiza inventario de miembros, muestreo estratificado y comprueba
+    si los archivos internos apuntan a un proyecto unificado o entran en conflicto.
+    Retorna un diccionario con is_conflict, category, domain, project, confidence, etc.
+    """
+    folder = Path(folder_path)
+    garden_root = Path(rt['garden_root'])
+    date_key = date_for(folder)
+
+    # 1. Inventario completo de miembros físicos (respetando exclusiones de seguridad)
+    manifest = []
+    ext_counts = {}
+    for root, dirs, files in os.walk(folder, followlinks=False):
+        dirs[:] = [d for d in dirs if not denied(Path(root) / d, pots=rt.get('pots'))]
+        for f in sorted(files):
+            fp = Path(root) / f
+            if not denied(fp, pots=rt.get('pots')):
+                manifest.append(fp)
+                ext = fp.suffix.lower()
+                if ext:
+                    ext_counts[ext] = ext_counts.get(ext, 0) + 1
+
+    if not manifest:
+        stem = clean_component(folder.name, 45)
+        clean_desc = clean_component(folder.name, 65)
+        dest_dir = garden_root / 'Otros' / 'Pendiente_Revision' / date_key / stem
+        return {
+            'is_conflict': False,
+            'category': 'empty_folder',
+            'domain': 'Otros',
+            'project': 'Pendiente_Revision',
+            'description': clean_desc,
+            'confidence': 0.50,
+            'canonical_destination': str(dest_dir / clean_desc),
+            'reason': 'Carpeta vacía sin archivos no protegidos',
+            'manifest': [],
+            'ext_counts': {},
+            'total_files': 0,
+            'context_evidence': {'manifest_count': 0, 'sample_count': 0}
+        }
+
+    # 2. Muestreo estratificado: hasta 2 archivos por extensión, máximo 8 en total
+    by_ext = {}
+    for fp in manifest:
+        ext = fp.suffix.lower()
+        by_ext.setdefault(ext, []).append(fp)
+
+    sampled = []
+    for ext, flist in by_ext.items():
+        sampled.extend(flist[:2])
+        if len(sampled) >= 8:
+            break
+    sampled = sampled[:8]
+
+    # 3. Evaluar cada miembro muestreado con get_contextual_proposal
+    folder_stem = clean_component(folder.name, 45)
+    project_votes = {}
+    domain_votes = {}
+    sampled_proposals = []
+    for s_fp in sampled:
+        txt, is_st = extract(s_fp, 4000)
+        prop = get_contextual_proposal(s_fp, txt, rt, cfg, db=db, is_structural_fallback=is_st)
+        p_proj = prop['project']
+        p_dom = prop['domain']
+
+        project_votes[p_proj] = project_votes.get(p_proj, 0) + 1
+        domain_votes[p_dom] = domain_votes.get(p_dom, 0) + 1
+        sampled_proposals.append({
+            'file': str(s_fp.relative_to(folder)),
+            'project': p_proj,
+            'domain': p_dom,
+            'confidence': prop['confidence']
+        })
+
+    # 4. Determinar consenso o conflicto
+    # Si los archivos internos apuntan a proyectos distintos sin un dominador claro (>= 80%)
+    total_votes = len(sampled_proposals)
+    sorted_projects = sorted(project_votes.items(), key=lambda x: x[1], reverse=True)
+    top_project, top_proj_count = sorted_projects[0]
+    proj_ratio = top_proj_count / total_votes if total_votes > 0 else 0
+
+    sorted_domains = sorted(domain_votes.items(), key=lambda x: x[1], reverse=True)
+    top_domain = sorted_domains[0][0]
+
+    # Conflicto si hay >= 2 proyectos distintos y el proyecto principal no alcanza al menos el 80% de votos
+    is_conflict = (len(sorted_projects) >= 2 and proj_ratio < 0.80)
+
+    stem = clean_component(folder.name, 45)
+    clean_desc = clean_component(folder.name, 65)
+
+    if is_conflict:
+        dest_dir = garden_root / 'Otros' / 'Pendiente_Revision' / date_key / stem
+        canonical_dest = dest_dir / clean_desc
+        return {
+            'is_conflict': True,
+            'category': 'folder_conflict',
+            'domain': 'Otros',
+            'project': 'Pendiente_Revision',
+            'description': clean_desc,
+            'confidence': 0.60,
+            'canonical_destination': str(canonical_dest),
+            'reason': f"Conflicto de proyectos internos en carpeta: {', '.join(f'{k} ({v}/{total_votes})' for k, v in sorted_projects)}",
+            'manifest': [str(f.relative_to(folder)) for f in manifest[:30]],
+            'ext_counts': ext_counts,
+            'total_files': len(manifest),
+            'sampled_proposals': sampled_proposals,
+            'context_evidence': {
+                'manifest_count': len(manifest),
+                'ext_counts': ext_counts,
+                'project_votes': project_votes,
+                'sampled_proposals': sampled_proposals
+            }
+        }
+    else:
+        # Consenso de carpeta
+        dest_dir = garden_root / top_domain / top_project / date_key / stem
+        canonical_dest = dest_dir / clean_desc
+        calibrated_conf = min(0.82, 0.70 + 0.10 * proj_ratio)
+        return {
+            'is_conflict': False,
+            'category': 'folder_consensus',
+            'domain': top_domain,
+            'project': top_project,
+            'description': clean_desc,
+            'confidence': round(calibrated_conf, 3),
+            'canonical_destination': str(canonical_dest),
+            'reason': f"Consenso de carpeta hacia proyecto '{top_project}' ({top_proj_count}/{total_votes} miembros)",
+            'manifest': [str(f.relative_to(folder)) for f in manifest[:30]],
+            'ext_counts': ext_counts,
+            'total_files': len(manifest),
+            'sampled_proposals': sampled_proposals,
+            'context_evidence': {
+                'manifest_count': len(manifest),
+                'ext_counts': ext_counts,
+                'project_votes': project_votes,
+                'sampled_proposals': sampled_proposals
+            }
+        }
 
 
 def llm_classify(path, sample, model, context=None):
@@ -668,7 +1033,16 @@ def llm_classify(path, sample, model, context=None):
         try:
             raw = json.loads(content)
         except (TypeError, ValueError) as retry_error:
-            raise ValueError(f'Respuesta JSON invalida tras reintento: {retry_error}') from retry_error
+            # Fallback seguro en caso de salida truncada/malformada del LLM
+            log('CLASSIFIER_RETRY_FAILED', source=str(path), error=str(retry_error))
+            clean_stem = clean_component(path.stem if path.is_file() else path.name, 45)
+            return {
+                'domain': 'Otros',
+                'project': clean_stem,
+                'description': clean_component(path.stem if path.is_file() else path.name, 65),
+                'confidence': 0.0,
+                'reason': f'Error en formato JSON de clasificador local: {retry_error}'[:100]
+            }
     domain = raw.get('domain', '')
     project = clean_component(raw.get('project', ''), 45)
     description = clean_component(raw.get('description', ''), 65)
@@ -783,9 +1157,9 @@ def embedding(text, model, model_available):
 
 def index_file(db, doc_id, target, description, embed_model, embed_ready):
     if target.is_file():
-        text = extract(target, 120000)
+        text, _ = extract(target, 120000)
     else:
-        text = sample_item(target)
+        text, _ = sample_item(target)
     body = (target.name + '\n' + description + '\n' + text)[:120000]
     # Evita indexar patrones de identificacion sensible.
     if PRIVATE_PATTERN.search(body):
@@ -1034,16 +1408,56 @@ def run(rt, cfg, max_items=None):
                 digest = sha256(item)
                 run_status(run_id, 'running', 'extracting_text', item, count,
                            items_examined=examined, items_seen=seen, max_items=max_items)
-                sample = sample_item(item)
-                log('ITEM_EXTRACTED', run_id=run_id, source=str(item), sample_chars=len(sample))
+                sample, is_structural = sample_item(item)
+                log('ITEM_EXTRACTED', run_id=run_id, source=str(item), sample_chars=len(sample), is_structural=is_structural)
                 if PRIVATE_PATTERN.search(sample):
                     count['skipped'] += 1
                     log('ITEM_SKIPPED', run_id=run_id, source=str(item), reason='sensitive_pattern')
                     run_status(run_id, 'running', 'skipped_sensitive', item, count,
                                items_examined=examined, items_seen=seen, max_items=max_items)
                     continue
+
+                # Si es un directorio, evaluar consenso de carpeta
+                if item.is_dir():
+                    folder_eval = analyze_folder_consensus(item, rt, cfg, db=db)
+                    if folder_eval.get('is_conflict'):
+                        human = 'Conflicto de proyectos internos en carpeta (requiere revisión)'
+                        ev_text = folder_eval.get('reason', '')
+                        ctx_ev_json = json.dumps(folder_eval.get('context_evidence', {}), ensure_ascii=False)
+                        db.execute('''REPLACE INTO decisions(src,status,reason,seen_at,human_reason,category,evidence,
+                                      proposed_domain,proposed_project,proposed_destination,proposed_name,confidence,
+                                      context_evidence,sample_preview)
+                                      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                                   (str(item), 'REVIEW', current_sig, timestamp(), human, 'folder_conflict',
+                                    ev_text, folder_eval['domain'], folder_eval['project'], folder_eval['canonical_destination'],
+                                    clean_component(item.name, 65), folder_eval['confidence'], ctx_ev_json, sample[:300]))
+                        db.commit()
+                        count['review'] += 1
+                        log('ITEM_REVIEW', run_id=run_id, source=str(item), reason='folder_conflict')
+                        run_status(run_id, 'running', 'review_folder_conflict', item, count,
+                                   items_examined=examined, items_seen=seen, max_items=max_items)
+                        continue
+                    elif folder_eval.get('category') == 'folder_consensus':
+                        human = f"Consenso de carpeta hacia proyecto {folder_eval['project']}"
+                        ev_text = folder_eval.get('reason', '')
+                        ctx_ev_json = json.dumps(folder_eval.get('context_evidence', {}), ensure_ascii=False)
+                        db.execute('''REPLACE INTO decisions(src,status,reason,seen_at,human_reason,category,evidence,
+                                      proposed_domain,proposed_project,proposed_destination,proposed_name,confidence,
+                                      context_evidence,sample_preview)
+                                      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                                   (str(item), 'REVIEW', current_sig, timestamp(), human, 'folder_consensus',
+                                    ev_text, folder_eval['domain'], folder_eval['project'], folder_eval['canonical_destination'],
+                                    clean_component(item.name, 65), folder_eval['confidence'], ctx_ev_json, sample[:300]))
+                        db.commit()
+                        count['review'] += 1
+                        log('ITEM_REVIEW', run_id=run_id, source=str(item), reason='folder_consensus')
+                        run_status(run_id, 'running', 'review_folder_consensus', item, count,
+                                   items_examined=examined, items_seen=seen, max_items=max_items)
+                        continue
+
+                # Si no hay texto ni metadatos estructurales de ningún tipo
                 if not sample.strip():
-                    human = 'Sin texto extraíble (formato binario, imagen o 3D)'
+                    human = 'Sin texto extraíble ni metadatos estructurales'
                     prop_name = clean_component(item.stem if item.is_file() else item.name, 65) + (item.suffix.lower() if item.is_file() else '')
                     target_dest = str(Path(rt['garden_root']) / 'Otros' / 'Pendiente_Revision' / date_for(item) / clean_component(item.stem if item.is_file() else item.name, 55) / prop_name)
                     db.execute('''REPLACE INTO decisions(src,status,reason,seen_at,human_reason,category,evidence,
@@ -1057,9 +1471,10 @@ def run(rt, cfg, max_items=None):
                     run_status(run_id, 'running', 'review_no_text', item, count,
                                items_examined=examined, items_seen=seen, max_items=max_items)
                     continue
+
                 run_status(run_id, 'running', 'classifying_local_ai', item, count,
                            items_examined=examined, items_seen=seen, max_items=max_items)
-                proposal = get_contextual_proposal(item, sample, rt, cfg, db=db)
+                proposal = get_contextual_proposal(item, sample, rt, cfg, db=db, is_structural_fallback=is_structural)
                 verdict = {
                     'domain': proposal['domain'],
                     'project': proposal['project'],
@@ -1070,19 +1485,29 @@ def run(rt, cfg, max_items=None):
                 log('ITEM_CLASSIFIED', run_id=run_id, source=str(item), domain=verdict['domain'],
                     project=verdict['project'], description=verdict['description'], confidence=verdict['confidence'],
                     calibrated_confidence=proposal['confidence'], llm_confidence=proposal.get('llm_confidence'))
-                if verdict['domain'] not in DOMAINS or not (0 <= verdict['confidence'] <= 1) or verdict['confidence'] < cfg.get('min_confidence', .85):
-                    human = f"Confianza insuficiente ({verdict['confidence']:.2f} < {cfg.get('min_confidence', .85)})"
+                if is_structural or verdict['domain'] not in DOMAINS or not (0 <= verdict['confidence'] <= 1) or verdict['confidence'] < cfg.get('min_confidence', .85):
+                    cat = 'no_extractable_text' if is_structural else 'low_confidence_or_invalid'
+                    if is_structural:
+                        human = f"Ficha estructural/metadatos (confianza calibrada {verdict['confidence']:.2f} <= 0.82)"
+                    else:
+                        human = f"Confianza insuficiente ({verdict['confidence']:.2f} < {cfg.get('min_confidence', .85)})"
                     ev_text = f"Propuesta: {verdict['domain']}/{verdict['project']} - {verdict.get('reason','')}"
                     ctx_ev_json = json.dumps(proposal.get('context_evidence', {}), ensure_ascii=False)
                     db.execute('''REPLACE INTO decisions(src,status,reason,seen_at,human_reason,category,evidence,
                                   proposed_domain,proposed_project,proposed_destination,proposed_name,confidence,
                                   context_evidence,sample_preview)
                                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-                               (str(item), 'REVIEW', current_sig, timestamp(), human, 'low_confidence_or_invalid',
+                               (str(item), 'REVIEW', current_sig, timestamp(), human, cat,
                                 ev_text, verdict['domain'], verdict['project'], proposal['canonical_destination'],
                                 proposal['proposed_name'], verdict['confidence'], ctx_ev_json, sample[:300]))
                     db.commit()
                     count['review'] += 1
+                    log('ITEM_REVIEW', run_id=run_id, source=str(item), reason=cat,
+                        confidence=verdict['confidence'], proposed_destination=proposal['canonical_destination'])
+                    run_status(run_id, 'running', f'review_{cat}', item, count,
+                               items_examined=examined, items_seen=seen, max_items=max_items,
+                               confidence=verdict['confidence'])
+                    continue
                     log('ITEM_REVIEW', run_id=run_id, source=str(item), reason='low_confidence_or_invalid',
                         confidence=verdict['confidence'], proposed_destination=proposal['canonical_destination'])
                     run_status(run_id, 'running', 'review_classification', item, count,
@@ -1512,7 +1937,7 @@ def update_decision_action(rt, src, action, domain=None, project=None, destinati
 
         verdict = {'domain': dom, 'project': proj, 'description': desc, 'confidence': 1.0, 'reason': notes or 'Aprobado manualmente por el usuario'}
         digest = sha256(path)
-        sample = sample_item(path)
+        sample, _ = sample_item(path)
         
         # Verificar si Ollama está disponible y tiene el modelo de embeddings cargado
         models = installed_models()

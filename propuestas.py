@@ -101,7 +101,14 @@ def _pot_files(inv, roots, after=None, limit=BATCH_SIZE):
 def _project_candidates(db):
     try:
         with closing(sqlite3.connect(f"file:{inventario.DB_FILE.as_posix()}?mode=ro", uri=True, timeout=3)) as inv:
-            rows = inv.execute("SELECT path,name,kind,evidence FROM projects ORDER BY path").fetchall()
+            tables = {r[0] for r in inv.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            rows = []
+            if "projects" in tables:
+                rows.extend(inv.execute("SELECT path,name,kind,evidence FROM projects ORDER BY path").fetchall())
+            if "project_modules" in tables:
+                rows.extend(inv.execute("SELECT path,name,'module' AS kind,evidence FROM project_modules ORDER BY path").fetchall())
+            if "project_candidates" in tables:
+                rows.extend(inv.execute("SELECT path,name,kind,markers AS evidence FROM project_candidates ORDER BY path").fetchall())
         return rows
     except sqlite3.Error:
         return []
