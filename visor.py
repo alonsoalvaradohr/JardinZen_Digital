@@ -20,6 +20,7 @@ import propuestas
 import brain
 import jardinero
 import grafo_simbolico
+import brujula_telegram
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("JARDINERO_VIEWER_PORT", "8765"))
@@ -388,6 +389,9 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/alias/status":
             self._json(check_alias_status())
             return
+        if route == "/api/telegram/status":
+            self._json(brujula_telegram.get_telegram_status())
+            return
         if route == "/api/brujula/history":
             from urllib.parse import parse_qs
             limit = int(parse_qs(urlparse(self.path).query).get("limit", [50])[0])
@@ -494,6 +498,17 @@ class Handler(BaseHTTPRequestHandler):
                 }
                 res = jardinero.update_decision_action(runtime, src, action, domain, project, destination, notes, feedback_payload=feedback_payload)
                 self._json(res)
+            except Exception as exc:
+                self._json({"status": "error", "error": f"{type(exc).__name__}: {exc}"}, 400)
+            return
+        if route == "/api/telegram/test_card":
+            try:
+                length = min(int(self.headers.get("Content-Length", "0")), 4096)
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                event_type = payload.get("event_type", "Prueba HITL")
+                summary = payload.get("summary_5_lines", "Notificación manual enviada desde visor local.")
+                sent = brujula_telegram.send_notification(event_type, summary)
+                self._json({"ok": True, "sent": sent})
             except Exception as exc:
                 self._json({"status": "error", "error": f"{type(exc).__name__}: {exc}"}, 400)
             return

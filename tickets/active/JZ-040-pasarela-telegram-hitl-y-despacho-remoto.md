@@ -1,6 +1,6 @@
 # JZ-040 — Pasarela Remota Telegram HITL (`Human-in-the-Loop`) y Despachador Móvil BRÚJULA (`brujula_telegram.py`)
 
-**Prioridad:** P1 · **Tipo:** Plano de control remoto / Human-in-the-Loop (HITL) / Gobernanza móvil · **Estado:** pending · **Regla BRÚJULA:** 1 tarea = 1 ticket = 1 chat (sin ejecutar cambios fuera de este alcance)
+**Prioridad:** P1 · **Tipo:** Plano de control remoto / Human-in-the-Loop (HITL) / Gobernanza móvil · **Estado:** completed · **Regla BRÚJULA:** 1 tarea = 1 ticket = 1 chat (sin ejecutar cambios fuera de este alcance)
 
 ---
 
@@ -43,11 +43,11 @@ Haciendo benchmark de `openclaw/openclaw` (gateway local por *long-polling*), `I
 
 ## 5. Criterios de Aceptación y Cierre
 
-- [ ] **CA-1 (Módulo `brujula_telegram.py` y Regla Anti-Token en Higiene):** Implementación completa de `brujula_telegram.py` (registrado en `ROOT_CODE_FILES` de `brujula_hygiene.py`) y adición del patrón de token de Telegram (`telegram_bot_token`) en `SECRET_PATTERNS` de `brujula_hygiene.py`.
-- [ ] **CA-2 (Seguridad Whitelist y Redacción de Privacidad):** Cualquier mensaje de un `user_id` no autorizado es rechazado y auditado; `redact_for_telegram()` garantiza que ninguna ruta privada del usuario ni texto RAW de documentos salga por el canal.
-- [ ] **CA-3 (Comandos y Botones Inline HITL Operativos):** `/status`, `/review` (con callbacks de botones inline que ejecutan `update_decision_action` y registran en `decision_history`), `/handoff`, `/ficha` (creando archivo válido en `tickets/queued/`) y `/stop` funcionan de punta a punta.
-- [ ] **CA-4 (Integración con Visor y Suite de Pruebas Mock Sin Red):** Endpoints `/api/telegram/status` y `/api/telegram/test_card` en `visor.py`, indicador visual en `visor.html`, y suite `tests/test_jz040_telegram_hitl.py` que simula el servidor de Telegram en `127.0.0.1` probando todos los flujos sin salir a internet.
-- [ ] **CA-5 (Gobernanza BRÚJULA):** Mover ticket a `tickets/active/`, actualizar documentos rectores, generar `audits/JZ-040-AUDITORIA.md` y `audits/JZ-040-SHA256.txt`, y pasar `python brujula_hygiene.py --check` con 0 errores.
+- [x] **CA-1 (Módulo `brujula_telegram.py` y Regla Anti-Token en Higiene):** Implementación completa de `brujula_telegram.py` (registrado en `ROOT_CODE_FILES` de `brujula_hygiene.py`) y adición del patrón de token de Telegram (`telegram_bot_token`) en `SECRET_PATTERNS` de `brujula_hygiene.py`.
+- [x] **CA-2 (Seguridad Whitelist y Redacción de Privacidad):** Cualquier mensaje de un `user_id` no autorizado es rechazado y auditado; `redact_for_telegram()` garantiza que ninguna ruta privada del usuario ni texto RAW de documentos salga por el canal.
+- [x] **CA-3 (Comandos y Botones Inline HITL Operativos):** `/status`, `/review` (con callbacks de botones inline que ejecutan `update_decision_action` y registran en `decision_history`), `/handoff`, `/ficha` (creando archivo válido en `tickets/queued/`) y `/stop` funcionan de punta a punta.
+- [x] **CA-4 (Integración con Visor y Suite de Pruebas Mock Sin Red):** Endpoints `/api/telegram/status` y `/api/telegram/test_card` en `visor.py`, indicador visual en `visor.html`, y suite `tests/test_jz040_telegram_hitl.py` que simula el servidor de Telegram en `127.0.0.1` probando todos los flujos sin salir a internet.
+- [x] **CA-5 (Gobernanza BRÚJULA):** Mover ticket a `tickets/active/`, actualizar documentos rectores, generar `audits/JZ-040-AUDITORIA.md` y `audits/JZ-040-SHA256.txt`, y pasar `python brujula_hygiene.py --check` con 0 errores.
 
 ---
 

@@ -53,6 +53,7 @@ ONTOLOGY_CATEGORIES: Dict[str, str] = {
 
 ROOT_CODE_FILES = {
     "brain.py",
+    "brujula_telegram.py",
     "eval_search_battery.py",
     "grafo_simbolico.py",
     "inventario.py",
@@ -106,6 +107,7 @@ FORBIDDEN_FILENAMES = {
     "STATE.json",
     "RUN.json",
     "STOP",
+    "telegram_config.json",
     ".env",
     ".env.local",
     ".env.production",
@@ -118,6 +120,7 @@ SECRET_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
     ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z\-_]{35}\b")),
     ("aws_access_key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("slack_token", re.compile(r"\bxox[baprs]-[0-9A-Za-z\-]{10,}\b")),
+    ("telegram_bot_token", re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")),
 ]
 
 MARKDOWN_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
