@@ -80,7 +80,7 @@ La documentación oficial de [plugins core](https://obsidian.md/help/plugins) de
 
 **Estado semántico verificado:** JZ-019, JZ-021, JZ-022 y JZ-026 completaron la extracción e indexación de contenido con FTS5 + embeddings locales sobre el universo elegible de C:/D:/E: (`1,158,386` chunks embebidos, `0` pendientes), y JZ-024 evaluó la búsqueda híbrida sobre 50 consultas (`Recall@5` = 88.9%). La relación documento→árbol en el grafo sigue siendo contención de ruta (hecho); en el macetero (JZ-027) las propuestas usan evidencia híbrida y feedback humano manteniendo separación estricta respecto de inferencias.
 
-**Ticket en modo propuesta metadata-only:** [JZ-017 — Tubería clasificadora contextual basada en el cerebro del Jardín](tickets/JZ-017-tuberia-clasificacion-contextual.md). Introduce cola metadata-only en `propuestas.sqlite3` sin permiso para escribir en `I:\My Drive` ni otras raíces externas.
+**Ticket cerrado definitivamente por JZ-039:** [JZ-017 — Tubería clasificadora contextual basada en el cerebro del Jardín](tickets/active/JZ-017-tuberia-clasificacion-contextual.md) y [JZ-039 — Unificación multi-señal de propuestas.py](tickets/active/JZ-039-cierre-real-tuberia-clasificadora-jz017.md). Implementa la cascada multi-señal de 5 niveles, extracción, hashes SHA-256 y consenso completo de carpetas en `propuestas.sqlite3`, manteniendo `proposal_only` y bloqueando raíces externas (`REVIEW_BLOCKED_EXTERNAL_ROOT`).
 
 **Estado por fase:**
 

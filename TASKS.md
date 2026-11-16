@@ -19,7 +19,7 @@ Un chat y un commit de implementación por ticket. No ejecutar el siguiente tick
 - [x] **JZ-036** Aceleración vectorial binaria (`bit[1024]`) y recuperación Coarse-to-Fine sub-400ms en `brain.py`. [Ticket](tickets/active/JZ-036-aceleracion-vectorial-binaria-sub400ms.md) · [Auditoría](audits/JZ-036-AUDITORIA.md)
 - [x] **JZ-037** Migración del harness a BRÚJULA: memoria paginada, handoff de 5 líneas y primitivas ACI en MCP (`v3.0`). [Ticket](tickets/active/JZ-037-memoria-paginada-y-harness-brujula-aci.md) · [Auditoría](audits/JZ-037-AUDITORIA.md)
 - [x] **JZ-038** Grafo simbólico multi-lenguaje (`AST` / `#include` / `imports` / `links`) y localizador PageRank (`Fase F2`). [Ticket](tickets/active/JZ-038-grafo-simbolico-multilenguaje-f2.md) · [Auditoría](audits/JZ-038-AUDITORIA.md)
-- [ ] **JZ-039** Cierre definitivo de `JZ-017`: unificación de `propuestas.py` con la cascada multi-señal de 5 niveles y consenso por carpeta. [Ticket](tickets/queued/JZ-039-cierre-real-tuberia-clasificadora-jz017.md)
+- [x] **JZ-039** Cierre definitivo de `JZ-017`: unificación de `propuestas.py` con la cascada multi-señal de 5 niveles y consenso por carpeta. [Ticket](tickets/active/JZ-039-cierre-real-tuberia-clasificadora-jz017.md) · [Auditoría](audits/JZ-039-AUDITORIA.md)
 - [ ] **JZ-040** Pasarela remota Telegram HITL (`Human-in-the-Loop`) y despachador móvil BRÚJULA (`brujula_telegram.py`). [Ticket](tickets/queued/JZ-040-pasarela-telegram-hitl-y-despacho-remoto.md)
 - [ ] **JZ-041** Scheduler de tensores GPU (`RTX 4060 8GB`) y compuertas físicas (`n0` + `preflight` + auditor SRAM Mega). [Ticket](tickets/queued/JZ-041-scheduler-tensores-gpu-y-compuertas-fisicas.md)
 

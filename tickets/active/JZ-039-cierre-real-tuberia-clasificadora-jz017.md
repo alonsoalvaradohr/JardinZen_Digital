@@ -1,6 +1,6 @@
 # JZ-039 — Cierre Definitivo de `JZ-017`: Unificación de `propuestas.py` con la Cascada Multi-Señal de 5 Niveles y Consenso por Carpeta
 
-**Prioridad:** P0 · **Tipo:** Cierre arquitectónico JZ-017 / Tubería clasificadora / Gobernanza · **Estado:** pending · **Regla BRÚJULA:** 1 tarea = 1 ticket = 1 chat (sin ejecutar cambios fuera de este alcance)
+**Prioridad:** P0 · **Tipo:** Cierre arquitectónico JZ-017 / Tubería clasificadora / Gobernanza · **Estado:** completed (2026-11-15) · **Regla BRÚJULA:** 1 tarea = 1 ticket = 1 chat (sin ejecutar cambios fuera de este alcance)
 
 ---
 

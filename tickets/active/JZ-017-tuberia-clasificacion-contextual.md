@@ -1,8 +1,7 @@
 # JZ-017 — Tubería clasificadora contextual basada en el cerebro del Jardín
 
-**Estado:** Implementación parcial · primera iteración en modo propuesta
-**Prioridad:** P0 — bloquea nuevos trasplantes automáticos  
-**Tipo:** Arquitectura / clasificación / gobernanza  
+**Estado:** Completado y cerrado definitivamente por `JZ-039` (2026-11-15) · suite `tests/test_jz039_close_jz017_pipeline.py` (10/10 OK)
+**Prioridad:** P0 (Cerrado) · **Tipo:** Arquitectura / clasificación / gobernanza  
 **Incidente que lo origina:** las carpetas `061126` y `071126` fueron clasificadas por muestra parcial y enviadas a categorías genéricas, sin contrastarlas con el proyecto Labot ni clasificar sus archivos internos.
 
 ## Objetivo
