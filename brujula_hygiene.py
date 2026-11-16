@@ -56,6 +56,7 @@ ROOT_CODE_FILES = {
     "brujula_telegram.py",
     "eval_search_battery.py",
     "grafo_simbolico.py",
+    "hardware_gates.py",
     "inventario.py",
     "jardinero.py",
     "propuestas.py",

@@ -21,6 +21,7 @@ import brain
 import jardinero
 import grafo_simbolico
 import brujula_telegram
+import hardware_gates
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("JARDINERO_VIEWER_PORT", "8765"))
@@ -33,6 +34,20 @@ STATE_JSON = STATE_DIR / "STATE.json"
 _task_cache = {"at": 0.0, "value": {"registered": False}}
 _visor_task_cache = {"at": 0.0, "value": {"registered": False}}
 _alias_cache = {"at": 0.0, "value": {}}
+_hardware_cache = {"at": 0.0, "value": {}}
+
+
+def hardware_health():
+    """Consulta pasiva de puertos COM en mesa (cacheada a 10s para no saturar WMI)."""
+    now = time.monotonic()
+    if now - _hardware_cache["at"] < 10:
+        return _hardware_cache["value"]
+    try:
+        val = hardware_gates.preflight_com_ports()
+    except Exception as exc:
+        val = {"status": "error", "error": str(exc), "total_ports": 0, "ports": [], "summary": []}
+    _hardware_cache.update(at=now, value=val)
+    return val
 
 
 def check_alias_status(domain: str = "jardin-zen.test") -> dict:
@@ -302,9 +317,13 @@ def overview():
     run = read_json(STATE_DIR / "RUN.json", {})
     pots = pot_items(runtime.get("pots", []))
     alias_info = check_alias_status()
+    hw_info = hardware_health()
+    runtime_ollama = brain.ollama_runtime()
     payload = {"ok": True, "app": "JardineroVisor", "state": state,
                "garden_root": runtime.get("garden_root", str(Path.home() / "JardinZen")),
-               "pots": pots, "health": {"sqlite": False, "ollama": ollama_health()},
+               "pots": pots, "health": {"sqlite": False, "ollama": ollama_health(),
+                                        "tensor_scheduler": runtime_ollama.get("tensor_scheduler", {}),
+                                        "hardware_com_ports": hw_info},
                "task": task_health(), "visor_task": visor_task_health(),
                "alias": alias_info,
                "brujula": brujula_history(15),
@@ -374,7 +393,9 @@ class Handler(BaseHTTPRequestHandler):
         route = urlparse(self.path).path
         if route == "/api/health":
             alias_info = check_alias_status()
-            self._json({"app": "JardineroVisor", "build": "JZ-029-visor-alias-v1",
+            hw_info = hardware_health()
+            runtime_ollama = brain.ollama_runtime()
+            self._json({"app": "JardineroVisor", "build": "JZ-041-tensor-scheduler-v1",
                         "proposal_build": propuestas.BUILD_ID, "proposal_api": True,
                         "brain_build": brain.BUILD_ID,
                         "daemon": {
@@ -384,6 +405,8 @@ class Handler(BaseHTTPRequestHandler):
                             "domain_alias": "jardin-zen.test"
                         },
                         "alias": alias_info,
+                        "tensor_scheduler": runtime_ollama.get("tensor_scheduler", {}),
+                        "hardware_com_ports": hw_info,
                         "host": HOST, "port": PORT})
             return
         if route == "/api/alias/status":

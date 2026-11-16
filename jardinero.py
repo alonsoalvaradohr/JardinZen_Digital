@@ -1367,6 +1367,13 @@ def run(rt, cfg, max_items=None):
         for item in sorted(pot.iterdir()):
             if examined >= max_items or (state / 'STOP').exists():
                 break
+            # Ceder el paso a consultas interactivas si el Tensor Scheduler lo indica (P2 yield)
+            try:
+                import brain
+                if brain.check_tensor_preemption('P2'):
+                    time.sleep(0.5)
+            except Exception:
+                pass
             seen += 1
             run_status(run_id, 'running', 'checking_item', item, count,
                        items_examined=examined, items_seen=seen, max_items=max_items)

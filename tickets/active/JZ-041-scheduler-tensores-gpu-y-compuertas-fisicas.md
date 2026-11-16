@@ -1,6 +1,6 @@
 # JZ-041 — Scheduler de Tensores GPU (`RTX 4060 8GB`) y Compuertas Físicas (`n0` + `preflight` + Auditor SRAM Mega)
 
-**Prioridad:** P1 · **Tipo:** Kernel AIOS (Tensor Scheduler) / Compuertas Físicas de Hardware (`KinetiX` / `LaBot`) · **Estado:** pending · **Regla BRÚJULA:** 1 tarea = 1 ticket = 1 chat (sin ejecutar cambios fuera de este alcance)
+**Prioridad:** P1 · **Tipo:** Kernel AIOS (Tensor Scheduler) / Compuertas Físicas de Hardware (`KinetiX` / `LaBot`) · **Estado:** completed · **Regla BRÚJULA:** 1 tarea = 1 ticket = 1 chat (sin ejecutar cambios fuera de este alcance)
 
 ---
 
@@ -44,11 +44,11 @@ Para cerrar el despliegue del **AI OS Factory autónomo, resiliente y escalable*
 
 ## 5. Criterios de Aceptación y Cierre
 
-- [ ] **CA-1 (Tensor Scheduler con Preempción P0/P1 sobre P2):** `brain._ollama()` y los workers respetan la jerarquía de prioridades `P0 > P1 > P2`, cediendo la GPU inmediatamente ante consultas interactivas, y reportan el presupuesto real de VRAM en `/api/health`.
-- [ ] **CA-2 (Script de Optimización de Tensores RTX 4060):** `configurar_tensores_ollama.ps1` (en raíz, clasificado como `tooling/lanzadores`) permite configurar y verificar `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0` y `OLLAMA_MAX_LOADED_MODELS=2` con opción de rollback.
-- [ ] **CA-3 (Módulo `hardware_gates.py` y Herramienta MCP `run_hardware_preflight`):** Implementación de la inspección pasiva de puertos COM (sin pulso DTR), el parser determinista de SRAM para `.elf` (`<= 4,423 B` y top-10 símbolos en `.data`/`.bss`) y el runner compacto `n0` con salida de 5 líneas y log en `scratch/`.
-- [ ] **CA-4 (Kit de Scripts PowerShell y Suite de Pruebas):** Scripts `n0.ps1`, `preflight.ps1` y `audit_mega_sram.ps1` en `docs/plantillas_brujula/hardware_gates/` y suite `tests/test_jz041_tensor_scheduler_and_gates.py` pasando al 100% (incluyendo prueba de exceso de los 30 bytes libres del Mega y prueba de preempción del scheduler).
-- [ ] **CA-5 (Gobernanza BRÚJULA):** Mover ticket a `tickets/active/`, actualizar `WORLD_MODEL.md`, `STATE.md`, `BACKLOG.md`, `ROADMAP.md`, `TASKS.md`, generar `audits/JZ-041-AUDITORIA.md` y `audits/JZ-041-SHA256.txt`, y pasar `python brujula_hygiene.py --check` con 0 errores.
+- [x] **CA-1 (Tensor Scheduler con Preempción P0/P1 sobre P2):** `brain._ollama()` y los workers respetan la jerarquía de prioridades `P0 > P1 > P2`, cediendo la GPU inmediatamente ante consultas interactivas, y reportan el presupuesto real de VRAM en `/api/health`.
+- [x] **CA-2 (Script de Optimización de Tensores RTX 4060):** `configurar_tensores_ollama.ps1` (en raíz, clasificado como `tooling/lanzadores`) permite configurar y verificar `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0` y `OLLAMA_MAX_LOADED_MODELS=2` con opción de rollback.
+- [x] **CA-3 (Módulo `hardware_gates.py` y Herramienta MCP `run_hardware_preflight`):** Implementación de la inspección pasiva de puertos COM (sin pulso DTR), el parser determinista de SRAM para `.elf` (`<= 4,423 B` y top-10 símbolos en `.data`/`.bss`) y el runner compacto `n0` con salida de 5 líneas y log en `scratch/`.
+- [x] **CA-4 (Kit de Scripts PowerShell y Suite de Pruebas):** Scripts `n0.ps1`, `preflight.ps1` y `audit_mega_sram.ps1` en `docs/plantillas_brujula/hardware_gates/` y suite `tests/test_jz041_tensor_scheduler_and_gates.py` pasando al 100% (incluyendo prueba de exceso de los 30 bytes libres del Mega y prueba de preempción del scheduler).
+- [x] **CA-5 (Gobernanza BRÚJULA):** Mover ticket a `tickets/active/`, actualizar `WORLD_MODEL.md`, `STATE.md`, `BACKLOG.md`, `ROADMAP.md`, `TASKS.md`, generar `audits/JZ-041-AUDITORIA.md` y `audits/JZ-041-SHA256.txt`, y pasar `python brujula_hygiene.py --check` con 0 errores.
 
 ---
 

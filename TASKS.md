@@ -21,7 +21,7 @@ Un chat y un commit de implementación por ticket. No ejecutar el siguiente tick
 - [x] **JZ-038** Grafo simbólico multi-lenguaje (`AST` / `#include` / `imports` / `links`) y localizador PageRank (`Fase F2`). [Ticket](tickets/active/JZ-038-grafo-simbolico-multilenguaje-f2.md) · [Auditoría](audits/JZ-038-AUDITORIA.md)
 - [x] **JZ-039** Cierre definitivo de `JZ-017`: unificación de `propuestas.py` con la cascada multi-señal de 5 niveles y consenso por carpeta. [Ticket](tickets/active/JZ-039-cierre-real-tuberia-clasificadora-jz017.md) · [Auditoría](audits/JZ-039-AUDITORIA.md)
 - [x] **JZ-040** Pasarela remota Telegram HITL (`Human-in-the-Loop`) y despachador móvil BRÚJULA (`brujula_telegram.py`). [Ticket](tickets/active/JZ-040-pasarela-telegram-hitl-y-despacho-remoto.md) · [Auditoría](audits/JZ-040-AUDITORIA.md)
-- [ ] **JZ-041** Scheduler de tensores GPU (`RTX 4060 8GB`) y compuertas físicas (`n0` + `preflight` + auditor SRAM Mega). [Ticket](tickets/queued/JZ-041-scheduler-tensores-gpu-y-compuertas-fisicas.md)
+- [x] **JZ-041** Scheduler de tensores GPU (`RTX 4060 8GB`) y compuertas físicas (`n0` + `preflight` + auditor SRAM Mega). [Ticket](tickets/active/JZ-041-scheduler-tensores-gpu-y-compuertas-fisicas.md) · [Auditoría](audits/JZ-041-AUDITORIA.md)
 
 Las tareas F0–F6 de abajo son hitos de producto, no instrucciones para saltarse la secuencia JZ anterior.
 

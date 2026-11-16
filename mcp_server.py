@@ -30,6 +30,7 @@ import brain
 import inventario
 import jardinero
 import grafo_simbolico
+import hardware_gates
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "jardinzen-brujula-mcp"
@@ -405,6 +406,41 @@ TOOLS = [
                 }
             },
             "required": ["project_path"]
+        }
+    },
+    {
+        "name": "run_hardware_preflight",
+        "description": (
+            "Compuertas Físicas Pre-Hardware (JZ-041): Inspección pasiva de puertos COM (sin pulso DTR/reset), "
+            "auditoría determinista de SRAM para ejecutables AVR (.elf <= 4,423 B) y runner de suite n0 en PC. "
+            "Garantía Zero-Movement: nunca abre comunicación serial para mover motores ni flashear firmware."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "gate": {
+                    "type": "string",
+                    "enum": ["com_ports", "audit_sram", "n0_suite", "all"],
+                    "description": "Compuerta a ejecutar: 'com_ports' (inspección pasiva), 'audit_sram' (Mega <= 4,423 B), 'n0_suite' (pruebas en PC), o 'all'.",
+                    "default": "all"
+                },
+                "expected_mega_port": {
+                    "type": "string",
+                    "description": "Puerto COM esperado para Arduino Mega (opcional, ej: 'COM3')."
+                },
+                "expected_c5_port": {
+                    "type": "string",
+                    "description": "Puerto COM esperado para ESP32-C5 (opcional, ej: 'COM4')."
+                },
+                "elf_path": {
+                    "type": "string",
+                    "description": "Ruta al binario .elf a auditar para 'audit_sram' (opcional)."
+                },
+                "nm_output": {
+                    "type": "string",
+                    "description": "Volcado de texto de avr-nm para análisis directo sin binario (opcional)."
+                }
+            }
         }
     }
 ]
@@ -1336,6 +1372,44 @@ def handle_get_repo_map(args: Dict[str, Any]) -> Dict[str, Any]:
         return {"status": "error", "error": f"Fallo al calcular repo map: {exc}"}
 
 
+def handle_run_hardware_preflight(args: Dict[str, Any]) -> Dict[str, Any]:
+    gate = args.get("gate", "all")
+    expected_mega = args.get("expected_mega_port")
+    expected_c5 = args.get("expected_c5_port")
+    elf_path = args.get("elf_path")
+    nm_output = args.get("nm_output")
+
+    result: Dict[str, Any] = {"status": "ok", "gate": gate}
+
+    if gate in ("com_ports", "all"):
+        result["com_ports"] = hardware_gates.preflight_com_ports(
+            expected_mega_port=expected_mega,
+            expected_c5_port=expected_c5
+        )
+
+    if gate in ("audit_sram", "all"):
+        if nm_output:
+            result["sram_audit"] = hardware_gates.audit_avr_elf_sram(nm_output, is_raw_output=True)
+        elif elf_path:
+            # Validar seguridad de la ruta elf
+            allowed_roots = _get_confirmed_project_roots() + [PROJECT_WORKSPACE_ROOT]
+            safe, resolved, msg = validate_path_security(elf_path, allowed_roots)
+            if not safe or resolved is None:
+                result["sram_audit"] = {"status": "error", "error": f"Acceso denegado a archivo ELF: {msg}", "allowed": False}
+            else:
+                result["sram_audit"] = hardware_gates.audit_avr_elf_sram(str(resolved))
+        else:
+            if gate == "audit_sram":
+                result["sram_audit"] = {"status": "error", "error": "Se requiere 'elf_path' o 'nm_output' para audit_sram.", "allowed": False}
+
+    if gate in ("n0_suite", "all"):
+        # n0_suite por defecto solo se corre si se pidió explícitamente o como parte de preflight completo
+        if gate == "n0_suite":
+            result["n0_suite"] = hardware_gates.run_n0_suite()
+
+    return result
+
+
 def handle_request(req: Dict[str, Any]) -> None:
     req_id = req.get("id")
     method = req.get("method")
@@ -1489,6 +1563,18 @@ def handle_request(req: Dict[str, Any]) -> None:
 
         if tool_name == "get_repo_map":
             res = handle_get_repo_map(args)
+            return send_response(req_id, {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": json.dumps(res, indent=2, ensure_ascii=False)
+                    }
+                ],
+                "isError": res.get("status") == "error"
+            })
+
+        if tool_name == "run_hardware_preflight":
+            res = handle_run_hardware_preflight(args)
             return send_response(req_id, {
                 "content": [
                     {
