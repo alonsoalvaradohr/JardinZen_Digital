@@ -9,7 +9,8 @@
 - [ ] **JZ-064 / P1 — Reranker Cross-Encoder en CPU (`int8`, `0 MB VRAM`) + Expansión 1-salto PageRank + Golden Set (`evals/`):** elevar `Recall@5` a `>= 95%` sin consumir VRAM de la RTX 4060.
 - [ ] **JZ-065 / P2 — Chatbot-Terminal Multimodal en Telegram sobre `multimodal_bus`:** conectar notas de voz (STT), fotos, ejecución remota `bf` y respuestas de audio (TTS) sobre la tabla `multimodal_bus` ya cimentada en `factory_state.sqlite3`.
 - [ ] **JZ-066 / P2 — Pestaña «Terreno» en Jardín Zen (`visor.html`):** observabilidad del kernel BRÚJULA (estados `S0..S8`, cuotas, RAM, corridas activas) y gestión autorizada de activación, suspensión y recuperación.
-- [~] **JZ-067 / P0 — BRÚJULA Telegram Gateway (Multimodal + TTS + Ejecución Gobernada):** primer ticket productivo de aceptación de la AI Factory; nota de voz diagnóstica, procesamiento multimodal (texto, audio, fotos, documentos) y entrega de artefactos. Ver [ficha](tickets/active/JZ-067-brujula-telegram-gateway.md).
+- [~] **JZ-067 / P0 — BRÚJULA Telegram Gateway (Multimodal + TTS + Ejecución Gobernada):** primer ticket productivo de aceptación de la AI Factory; extraído a `Brujula-AI-Orchestrator` bajo contrato v1.0. Ver [ficha](tickets/active/JZ-067-brujula-telegram-gateway.md).
+- [ ] **JZ-069 / P1 — Controlador Persistente Soft/Hard:** activación independiente, 4 modos (`READ_ONLY`, `SOFT`, `HARD_LOCAL`, `HARD_FACTORY`), composición encadenada y toggles en GardenSE. Ver [ficha](tickets/active/JZ-069-controlador-persistente-soft-hard.md).
 
 ## Hitos Diferidos del Jardín Digital
 
