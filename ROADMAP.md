@@ -1,5 +1,7 @@
 # ROADMAP de despliegue ejecutable — Jardín Zen Digital
 
+> Continuidad JZ-062: suspendido por el propietario y respaldado; estado de activación, restricciones residuales y secuencia diferida constan en `tickets/active/JZ-062-hard-harness-ai-factory-v4.md`. Las fases de producto de este roadmap no cambian.
+
 | Hito | Acción real al ejecutar `INICIAR.cmd` | Criterio |
 |---|---|---|
 | F0 | Crear macetas permanentes Descargas y Escritorio; jardín y BD locales. | **EJECUTADA:** directorios existentes, `index.sqlite3` accesible y estado persistido en `%LOCALAPPDATA%\JardinZen`. |
@@ -7,6 +9,15 @@
 | F3 | Instalar tarea repetitiva Windows de 60 minutos y ejecutar primer lote. | **EJECUTADA:** `JardinZen_Jardinero` (cada 60 min) y `JardinZen_Visor` (`AtLogOn`) inscritas, sin más de una instancia. |
 | F2 | Recorrer y reestructurar otras raíces y unidades, previa autorización. | **BLOQUEADA:** sin rutas externas explícitas autorizadas para migración física. |
 | F4 | Evaluación de consultas y mejora de ontología/modelo. | **EJECUTADA (JZ-024 / JZ-026):** 50 consultas ground truth evaluadas (`Recall@5` = 88.9%, abstención = 100.0%). |
+
+## Infraestructura BR?JULA / GardenSE ? avance del 2026-12-16
+
+- **M04/JZ-068:** regresi?n Windows completa; continuaci?n productiva S4 queda diferida por suspensi?n JZ-062.
+- **M05/M06/JZ-062:** implementaci?n Hard preservada y globalmente suspendida; no se declara release v4.0.0-rc1 ni corrida real certificada.
+- **M07/JZ-069:** controlador y guardia MCP `READ_ONLY` instalados; Soft/Hard independientes y permisos separados. Hard bloqueado por JZ-062.
+- **M08/JZ-066:** TERRENO est? servido en loopback y probado en Edge; faltan sesiones de agentes, recuperaci?n y auditor?a independiente.
+- **M09:** Second Brain sigue abierto tras hallazgo de log de agente fuera de exclusiones; no se migr? ni purg?.
+- **M10/M11:** R16 implementó cero ventanas emergentes (`win_process.py`, `jardinero_runner.py`, `msvcrt.locking`), `backup_manager.py`, `resource_manager.py`, TERRENO Visual Cytoscape.js (Edge E2E `PASS`) y `recovery_engine.py` L0–L4; SAT-001-R3 (`HIL_PENDING` por nonce humano) y cierre de ventana 8h `DUR-b6c49228816a` siguen abiertos.
 
 ## Topología
 
@@ -79,11 +90,11 @@ La documentación oficial de [plugins core](https://obsidian.md/help/plugins) de
 - **JZ-034 — Eficiencia y rendimiento en RAW/Brain, visor y jardinero (completado):** eliminación de full-table scans en SQLite con índices cubrientes en `brain.sqlite3` (`idx_documents_sym`, `idx_documents_cov`, `idx_documents_path_state`) e `inventario.sqlite3` (`items_root_kind`), generación inteligente de snippets en FTS5, desacople de `/api/overview` (<100ms) y caché `(path, mtime_ns, size)` para `skipped_in_pots` en `jardinero.get_review_queue()` (<20ms).
 - **JZ-026 a JZ-029 (completados):** matriz de cobertura verificable del segundo cerebro (JZ-026), propuestas contextuales y aprendizaje humano en el macetero (JZ-027), protocolo MCP/skill BRÚJULA (JZ-028) y disponibilidad al iniciar sesión con diagnóstico de alias local RFC 2606 y dashboard BRÚJULA (JZ-029).
 
-**JZ-018 completado:** [Visor de propuestas, trazabilidad y World Model](tickets/active/JZ-018-visor-trazabilidad-y-world-model.md). Northstar y ontología durables se describen en `NORTHSTAR.md` y `WORLD_MODEL.md`.
+**JZ-018 completado:** [Visor de propuestas, trazabilidad y World Model](tickets/archived/JZ-018-visor-trazabilidad-y-world-model.md). Northstar y ontología durables se describen en `NORTHSTAR.md` y `WORLD_MODEL.md`.
 
 **Estado semántico verificado:** JZ-019, JZ-021, JZ-022 y JZ-026 completaron la extracción e indexación de contenido con FTS5 + embeddings locales sobre el universo elegible de C:/D:/E: (`1,158,386` chunks embebidos, `0` pendientes), y JZ-024 evaluó la búsqueda híbrida sobre 50 consultas (`Recall@5` = 88.9%). La relación documento→árbol en el grafo sigue siendo contención de ruta (hecho); en el macetero (JZ-027) las propuestas usan evidencia híbrida y feedback humano manteniendo separación estricta respecto de inferencias.
 
-**Ticket cerrado definitivamente por JZ-039:** [JZ-017 — Tubería clasificadora contextual basada en el cerebro del Jardín](tickets/active/JZ-017-tuberia-clasificacion-contextual.md) y [JZ-039 — Unificación multi-señal de propuestas.py](tickets/active/JZ-039-cierre-real-tuberia-clasificadora-jz017.md). Implementa la cascada multi-señal de 5 niveles, extracción, hashes SHA-256 y consenso completo de carpetas en `propuestas.sqlite3`, manteniendo `proposal_only` y bloqueando raíces externas (`REVIEW_BLOCKED_EXTERNAL_ROOT`).
+**Ticket cerrado definitivamente por JZ-039:** [JZ-017 — Tubería clasificadora contextual basada en el cerebro del Jardín](tickets/archived/JZ-017-tuberia-clasificacion-contextual.md) y [JZ-039 — Unificación multi-señal de propuestas.py](tickets/archived/JZ-039-cierre-real-tuberia-clasificadora-jz017.md). Implementa la cascada multi-señal de 5 niveles, extracción, hashes SHA-256 y consenso completo de carpetas en `propuestas.sqlite3`, manteniendo `proposal_only` y bloqueando raíces externas (`REVIEW_BLOCKED_EXTERNAL_ROOT`).
 
 **Estado por fase:**
 
