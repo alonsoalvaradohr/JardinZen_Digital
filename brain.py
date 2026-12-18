@@ -58,7 +58,8 @@ SKIP_PARTS = {"windows", "program files", "program files (x86)", "programdata", 
               "$recycle.bin", ".git", ".venv", "venv", "env", "node_modules", "site-packages",
               "__pycache__", ".platformio", ".cache", "cache", ".npm", ".cargo",
               ".pio", ".vscode", ".arduinoide", "python314", "texlive",
-              "dist", "build", "target", "vendor"}
+              "dist", "build", "target", "vendor",
+              "codex_sesiones", "agent_sessions", "session_logs"}
 SENSITIVE_NAMES = {".env", ".env.local", ".env.production", "credentials.json", "secrets.json",
                    "id_rsa", "id_ed25519", "known_hosts", "secrets.txt", "passwords.txt"}
 SENSITIVE_EXTS = {".pem", ".key", ".p12", ".pfx", ".kdbx", ".keystore", ".jks", ".db", ".sqlite",

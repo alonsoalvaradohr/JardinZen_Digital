@@ -94,6 +94,15 @@ class BrainRecoveryTests(unittest.TestCase):
     def test_desktop_ini_is_excluded_from_content_extraction(self):
         self.assertEqual(brain._excluded(r"C:\project\desktop.ini"), "EXCLUDED_GENERATED")
 
+    def test_agent_session_corpus_is_excluded_from_content_extraction(self):
+        for path in (
+            r"C:\Users\x\Codex_Sesiones\rollout-001.jsonl",
+            r"E:\project\agent_sessions\run.jsonl",
+            r"E:\project\session_logs\run.jsonl",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(brain._excluded(path), "EXCLUDED_GENERATED")
+
     def test_platformio_toolchain_is_skipped_as_a_generated_subtree(self):
         path = r"C:\project\.tooling\pio-core-c5\packages\framework\include\thing.h"
         self.assertEqual(brain._excluded(path), "EXCLUDED_GENERATED")
