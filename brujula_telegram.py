@@ -32,6 +32,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
+import win_process
+
 logger = logging.getLogger("brujula_telegram")
 
 LOCALAPPDATA = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")))
@@ -114,9 +116,8 @@ def load_telegram_config(config_path: Optional[Path] = None) -> Dict[str, Any]:
 def get_telegram_status(config_path: Optional[Path] = None) -> Dict[str, Any]:
     """Retorna un diccionario seguro para consultar desde /api/telegram/status en visor.py."""
     cfg = load_telegram_config(config_path)
-    # Jamás exponer el token completo en la API del visor
+    # No devolver fragmentos del token ni rutas privadas al visor.
     token = cfg.get("bot_token", "")
-    token_masked = f"{token[:4]}...{token[-4:]}" if len(token) > 10 else ("configured" if token else "none")
     return {
         "ok": True,
         "enabled": cfg.get("enabled", False),
@@ -125,20 +126,19 @@ def get_telegram_status(config_path: Optional[Path] = None) -> Dict[str, Any]:
         "api_base_url": cfg.get("api_base_url", "https://api.telegram.org"),
         "polling_interval_seconds": cfg.get("polling_interval_seconds", 2.0),
         "bot_token_configured": bool(token),
-        "bot_token_preview": token_masked,
-        "config_path": cfg.get("path", str(CONFIG_FILE)),
         "stop_active": STOP_FILE.is_file(),
     }
 
 
 def get_gpu_vram_info() -> Dict[str, Any]:
-    """Consulta segura de VRAM y estado GPU vía nvidia-smi sin bloquear."""
+    """Consulta segura de VRAM y estado GPU vía nvidia-smi sin bloquear ni abrir consola."""
     try:
-        out = subprocess.check_output(
+        res = win_process.run_silent(
             ["nvidia-smi", "--query-gpu=name,memory.total,memory.used,utilization.gpu", "--format=csv,noheader,nounits"],
-            text=True,
             timeout=2.0,
-        ).strip()
+            check=False,
+        )
+        out = res.stdout.strip() if res.returncode == 0 else ""
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         if lines:
             parts = [p.strip() for p in lines[0].split(",")]
@@ -289,8 +289,8 @@ class TelegramBridge:
         last_handoff_str = "Sin handoffs registrados"
         try:
             if BRAIN_DB.is_file():
-                uri = f"file:{BRAIN_DB.resolve().as_posix()}?immutable=1"
-                with sqlite3.connect(uri, uri=True, timeout=2) as db:
+                uri = f"file:{BRAIN_DB.resolve().as_posix()}?mode=ro"
+                with sqlite3.connect(uri, uri=True, timeout=10) as db:
                     db.row_factory = sqlite3.Row
                     row = db.execute(
                         "SELECT ticket, project, objetivo, punto, visto, causa, siguiente, created_at "
@@ -388,8 +388,8 @@ class TelegramBridge:
             return
 
         try:
-            uri = f"file:{BRAIN_DB.resolve().as_posix()}?immutable=1"
-            with sqlite3.connect(uri, uri=True, timeout=2) as db:
+            uri = f"file:{BRAIN_DB.resolve().as_posix()}?mode=ro"
+            with sqlite3.connect(uri, uri=True, timeout=10) as db:
                 db.row_factory = sqlite3.Row
                 if ticket_target:
                     row = db.execute(

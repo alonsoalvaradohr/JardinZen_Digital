@@ -52,22 +52,30 @@ ONTOLOGY_CATEGORIES: Dict[str, str] = {
 }
 
 ROOT_CODE_FILES = {
+    "backup_manager.py",
     "brain.py",
+    "brujula_controller.py",
     "brujula_factory.py",
     "brujula_gate.py",
+    "brujula_gateway.py",
+    "brujula_maintenance.py",
     "brujula_router.py",
     "brujula_state.py",
     "brujula_telegram.py",
-    "brujula_gateway.py",
     "eval_search_battery.py",
     "grafo_simbolico.py",
     "hardware_gates.py",
     "inventario.py",
     "jardinero.py",
+    "jardinero_runner.py",
     "propuestas.py",
     "proyectos.py",
+    "resource_manager.py",
+    "terreno_graph.py",
     "visor.py",
     "visor_daemon.py",
+    "visor_watchdog.py",
+    "win_process.py",
 }
 
 ROOT_GOVERNANCE_FILES = {
@@ -151,7 +159,7 @@ def classify_path(rel_path: str) -> str:
 
     if norm in ROOT_CODE_FILES:
         return "producto/codigo"
-    if norm == "visor.html":
+    if norm == "visor.html" or norm.startswith("static/"):
         return "interfaz"
     if norm == "mcp_server.py":
         return "tooling/mcp"

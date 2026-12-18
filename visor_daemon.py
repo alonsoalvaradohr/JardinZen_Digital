@@ -17,13 +17,18 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import win_process
+
 HERE = Path(__file__).resolve().parent
 VISOR_SCRIPT = HERE / "visor.py"
 PORT = int(os.environ.get("JARDINERO_VIEWER_PORT", "8765"))
 STATE_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))) / "JardinZen"
 LOG_DIR = STATE_DIR / "logs"
 DAEMON_LOG = LOG_DIR / "daemon.log"
+VISOR_STATE_DIR = STATE_DIR / "visor"
+VISOR_SHUTDOWN = VISOR_STATE_DIR / "SHUTDOWN"
 TASK_NAME = "JardinZen_Visor"
+RUN_KEY_NAME = "JardinZen_Visor"
 BUILD_ID = "JZ-029-visor-alias-v1"
 
 
@@ -59,17 +64,17 @@ def get_running_visor_pids() -> list[int]:
     cmd = (
         f"$connections = @(Get-NetTCPConnection -State Listen -LocalPort {PORT} -ErrorAction SilentlyContinue); "
         "$portOwners = @($connections | Select-Object -ExpandProperty OwningProcess -Unique); "
-        "$script = 'visor.py'; "
+        # Match the exact script path. A substring check for 'visor.py' also
+        # matches 'supervisor.py' and can otherwise stop the Telegram service.
+        f"$script = '{str(VISOR_SCRIPT).replace(chr(39), chr(39)*2).lower()}'; "
         "$allPy = @(Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | Where-Object { "
         "  ($_.CommandLine -and $_.CommandLine.ToLower().Contains($script)) -or ($portOwners -contains $_.ProcessId) "
         "} | Select-Object -ExpandProperty ProcessId); "
         "if ($allPy) { $allPy -join ',' }"
     )
     try:
-        res = subprocess.run(
+        res = win_process.run_silent(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd],
-            capture_output=True,
-            text=True,
             check=False,
             timeout=5,
         )
@@ -84,90 +89,81 @@ def get_running_visor_pids() -> list[int]:
     return sorted(list(set(pids)))
 
 
-def get_task_status() -> dict:
-    """Consulta el estado de la tarea programada JardinZen_Visor."""
-    cmd = (
-        f"$t = Get-ScheduledTask -TaskName '{TASK_NAME}' -ErrorAction SilentlyContinue; "
-        "if ($t) { "
-        f"$i = Get-ScheduledTaskInfo -TaskName '{TASK_NAME}'; "
-        "[ordered]@{registered=$true;state=[string]$t.State;lastRun=$i.LastRunTime.ToString('o');"
-        "lastResult=$i.LastTaskResult} | ConvertTo-Json -Compress "
-        "} else { [ordered]@{registered=$false} | ConvertTo-Json -Compress }"
-    )
+def watchdog_guard_active() -> bool | None:
+    """Return whether the persistent watcher lock has a live PID; None means unreadable."""
+    guard = VISOR_STATE_DIR / "watchdog.lock"
     try:
-        res = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd],
-            capture_output=True,
-            text=True,
+        pid = int(guard.read_text(encoding="ascii").strip())
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return None
+    return win_process.is_pid_alive(pid)
+
+
+def get_task_status() -> dict:
+    """Consulta el estado del autoinicio del visor (preferencia HKCU Run nativo, 0 ventanas)."""
+    run_cmd = win_process.read_hkcu_run(RUN_KEY_NAME)
+    if run_cmd:
+        return {"registered": True, "state": "Ready", "mode": "registry_guardian", "source": "winreg"}
+    try:
+        res = win_process.run_silent(
+            ["schtasks.exe", "/Query", "/TN", TASK_NAME, "/FO", "LIST", "/V"],
             check=False,
             timeout=5,
         )
-        raw = res.stdout.strip()
-        if raw:
-            return json.loads(raw)
+        if res.returncode == 0 and res.stdout.strip():
+            return {"registered": True, "state": "Ready", "mode": "task_scheduler", "source": "schtasks_silent"}
     except (OSError, subprocess.TimeoutExpired, ValueError):
         pass
-    return {"registered": False}
+    return {"registered": None, "state": "UNVERIFIED", "mode": "not_visible_to_current_token"}
+
+
+def _install_run_key() -> None:
+    pythonw = win_process.preferred_pythonw()
+    watcher = HERE / "visor_watchdog.py"
+    command = f'"{pythonw}" "{watcher}"'
+    win_process.write_hkcu_run(RUN_KEY_NAME, command)
 
 
 def install_task() -> bool:
-    """Registra la tarea programada de Windows para iniciar sesión (logon)."""
-    log(f"Instalando tarea programada '{TASK_NAME}' al iniciar sesion...")
-    start_cmd = HERE / "INICIAR_VISOR.cmd"
-    if not start_cmd.exists():
-        log(f"Error: falta {start_cmd}")
+    """Registra un único propietario de autoinicio (HKCU Run -> visor_watchdog.py en pythonw)."""
+    log(f"Instalando autoinicio único '{RUN_KEY_NAME}' al iniciar sesion...")
+    watcher = HERE / "visor_watchdog.py"
+    if not watcher.is_file():
+        log("Error: falta visor_watchdog.py")
         return False
-
-    cmd = (
-        f"$repo = '{str(HERE).replace(chr(39), chr(39)*2)}'; "
-        f"$entry = Join-Path $repo 'INICIAR_VISOR.cmd'; "
-        "$action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument ('/c \"\"{0}\"\"' -f $entry) -WorkingDirectory $repo; "
-        "$trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME; "
-        "$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 0) -Hidden; "
-        f"Register-ScheduledTask -TaskName '{TASK_NAME}' -Action $action -Trigger $trigger -Settings $settings "
-        "-Description 'Daemon local del visor JardinZen (JZ-025)' -Force -ErrorAction Stop | Out-Null; "
-        f"(Get-ScheduledTask -TaskName '{TASK_NAME}').State"
-    )
     try:
-        res = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=10,
-        )
-        if res.returncode == 0:
-            log(f"Tarea programada '{TASK_NAME}' registrada exitosamente en estado: {res.stdout.strip()}")
-            return True
-        else:
-            log(f"Error al registrar tarea: {res.stderr.strip()}")
-            return False
+        _install_run_key()
+        # Retirar tarea duplicada si existiera para evitar dos watchdogs compitiendo al iniciar sesión.
+        win_process.run_silent(["schtasks.exe", "/Delete", "/TN", TASK_NAME, "/F"], timeout=10, check=False)
+        VISOR_SHUTDOWN.unlink(missing_ok=True)
+        log("Propietario único HKCU Run registrado con pythonw.exe + visor_watchdog.py.")
+        return True
     except Exception as exc:
-        log(f"Excepcion al registrar tarea: {exc}")
+        log(f"Error registrando inicio HKCU: {type(exc).__name__}")
         return False
 
 
 def uninstall_task() -> bool:
-    """Elimina la tarea programada JardinZen_Visor."""
-    log(f"Desinstalando tarea programada '{TASK_NAME}'...")
-    cmd = f"Unregister-ScheduledTask -TaskName '{TASK_NAME}' -Confirm:$false -ErrorAction SilentlyContinue"
+    """Elimina el autoinicio del visor (HKCU Run y tarea legacy si existe)."""
+    log(f"Desinstalando autoinicio del visor '{TASK_NAME}'...")
     try:
-        res = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=10,
-        )
-        log(f"Tarea programada '{TASK_NAME}' desinstalada.")
-        return res.returncode == 0
+        res = win_process.run_silent(["schtasks.exe", "/Delete", "/TN", TASK_NAME, "/F"], timeout=10, check=False)
+        task_removed = res.returncode == 0
+        if os.name == "nt":
+            win_process.delete_hkcu_run(RUN_KEY_NAME)
+        VISOR_STATE_DIR.mkdir(parents=True, exist_ok=True)
+        VISOR_SHUTDOWN.write_text("shutdown requested\n", encoding="utf-8")
+        log(f"Autoinicio del visor retirado; tarea legacy eliminada={task_removed}.")
+        return task_removed or True
     except Exception as exc:
         log(f"Excepcion al desinstalar tarea: {exc}")
         return False
 
 
 def start_daemon() -> bool:
-    """Inicia el visor en segundo plano si no está corriendo."""
+    """Inicia el visor en segundo plano mediante un único visor_watchdog.py en pythonw."""
     health = check_health()
     if health:
         log("El visor ya se encuentra activo y saludable en http://127.0.0.1:8765.")
@@ -178,20 +174,23 @@ def start_daemon() -> bool:
         log(f"Hay instancias previas sin responder (PIDs: {pids}); deteniendo...")
         stop_daemon()
 
-    log("Lanzando visor en segundo plano...")
-    # Si la tarea programada existe, ejecutar la tarea de Windows (persiste independientemente de la consola)
-    task = get_task_status()
-    if task.get("registered"):
-        subprocess.run(["schtasks", "/run", "/tn", TASK_NAME], capture_output=True, check=False)
-    else:
-        start_cmd = HERE / "INICIAR_VISOR.cmd"
-        if not start_cmd.exists():
-            log(f"Error: no existe {start_cmd}")
-            return False
-        cmd = f"Start-Process -FilePath 'cmd.exe' -ArgumentList '/c \"\"{start_cmd}\"\"' -WorkingDirectory '{HERE}' -WindowStyle Hidden"
-        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd], check=False)
+    log("Lanzando visor en segundo plano vía visor_watchdog.py (sin consola)...")
+    VISOR_STATE_DIR.mkdir(parents=True, exist_ok=True)
+    VISOR_SHUTDOWN.unlink(missing_ok=True)
+    if not watchdog_guard_active():
+        pythonw = win_process.preferred_pythonw()
+        watcher = HERE / "visor_watchdog.py"
+        win_process.popen_silent(
+            [str(pythonw), str(watcher)],
+            cwd=HERE,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            detached=True,
+            close_fds=True,
+        )
 
-    for i in range(20):
+    for _ in range(20):
         time.sleep(0.4)
         h = check_health()
         if h:
@@ -203,7 +202,7 @@ def start_daemon() -> bool:
 
 
 def stop_daemon() -> bool:
-    """Detiene cualquier instancia activa de visor.py."""
+    """Detiene cualquier instancia activa de visor.py sin lanzar ventanas."""
     pids = get_running_visor_pids()
     if not pids:
         log("No hay procesos de visor activos.")
@@ -211,10 +210,7 @@ def stop_daemon() -> bool:
 
     log(f"Deteniendo procesos de visor (PIDs: {pids})...")
     for pid in pids:
-        try:
-            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, check=False)
-        except OSError:
-            pass
+        win_process.terminate_pid(pid)
     time.sleep(0.5)
     remaining = get_running_visor_pids()
     if remaining:
@@ -228,6 +224,7 @@ def status_report() -> dict:
     """Genera un informe completo de estado del daemon, tarea, salud y alias."""
     health = check_health()
     pids = get_running_visor_pids()
+    guard_active = watchdog_guard_active()
     task = get_task_status()
     alias_info = None
     try:
@@ -245,7 +242,8 @@ def status_report() -> dict:
         "pids": pids,
         "task": task,
         "alias": alias_info,
-        "single_instance": len(pids) <= 1,
+        "single_instance": (len(pids) == 1) if pids else (True if health and guard_active else None if health else False),
+        "watchdog_guard_active": guard_active,
     }
     return report
 

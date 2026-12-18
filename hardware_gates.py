@@ -23,6 +23,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+import win_process
+
 HERE = Path(__file__).resolve().parent
 SCRATCH_DIR = HERE / "scratch"
 
@@ -43,43 +45,10 @@ def preflight_com_ports(expected_mega_port: Optional[str] = None,
     error_msg: Optional[str] = None
 
     if os.name == "nt":
-        ps_cmd = (
-            "Get-CimInstance Win32_PnPEntity | "
-            "Where-Object { $_.PNPClass -eq 'Ports' -or $_.Caption -match 'COM\\d+' } | "
-            "Select-Object Name, Caption, DeviceID, Present, Status | "
-            "ConvertTo-Json -Compress"
-        )
         try:
-            res = subprocess.run(
-                ["powershell", "-NoProfile", "-Command", ps_cmd],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                check=False
-            )
-            raw = res.stdout.strip()
-            if raw:
-                try:
-                    data = json.loads(raw)
-                    if isinstance(data, dict):
-                        data = [data]
-                    for item in data:
-                        name = item.get("Name") or item.get("Caption") or ""
-                        dev_id = item.get("DeviceID") or ""
-                        status = item.get("Status") or "OK"
-                        com_match = re.search(r"\b(COM\d+)\b", name, re.IGNORECASE)
-                        com_port = com_match.group(1).upper() if com_match else None
-                        ports.append({
-                            "port": com_port,
-                            "name": name,
-                            "device_id": dev_id,
-                            "status": status,
-                            "present": bool(item.get("Present", True))
-                        })
-                except Exception as exc:
-                    error_msg = f"Error al parsear salida JSON de puertos: {exc}"
+            ports = win_process.enumerate_com_ports_native()
         except Exception as exc:
-            error_msg = f"Error al consultar puertos vía WMI/CIM: {exc}"
+            error_msg = f"Error al consultar puertos COM nativos vía registro: {exc}"
     else:
         # Modo fallback no-Windows para pruebas unitarias / entornos POSIX
         dev_serial = Path("/dev/serial/by-id")
@@ -192,12 +161,10 @@ def audit_avr_elf_sram(elf_path_or_nm_output: str,
                 "allowed": False
             }
         target_name = p.name
-        # Invocar avr-nm --size-sort -S
+        # Invocar avr-nm --size-sort -S sin ventana de consola
         try:
-            res = subprocess.run(
+            res = win_process.run_silent(
                 [avr_nm_bin, "--size-sort", "-S", str(p)],
-                capture_output=True,
-                text=True,
                 check=False,
                 timeout=15
             )
@@ -273,10 +240,8 @@ def run_n0_suite(test_command: Optional[List[str]] = None,
     raw_output = ""
 
     try:
-        proc = subprocess.run(
+        proc = win_process.run_silent(
             test_command,
-            capture_output=True,
-            text=True,
             timeout=180
         )
         returncode = proc.returncode

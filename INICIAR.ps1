@@ -126,12 +126,20 @@ $runExit = $LASTEXITCODE
 
 if (-not $RunOnly -and -not $NoSchedule) {
     try {
-        $entry = Join-Path $repo 'EJECUTAR.cmd'
-        $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument ('/c ""{0}""' -f $entry) -WorkingDirectory $repo
+        $pythonw = Join-Path (Split-Path -Parent $exe) 'pythonw.exe'
+        if (-not (Test-Path -LiteralPath $pythonw)) {
+            $pwCmd = Get-Command pythonw.exe -ErrorAction SilentlyContinue
+            if ($pwCmd) { $pythonw = $pwCmd.Source }
+        }
+        if (-not (Test-Path -LiteralPath $pythonw)) {
+            throw 'pythonw.exe no encontrado; se rechaza fallback a consola visible python.exe para JardinZen_Jardinero.'
+        }
+        $runner = Join-Path $repo 'jardinero_runner.py'
+        $action = New-ScheduledTaskAction -Execute $pythonw -Argument ('-B "{0}"' -f $runner) -WorkingDirectory $repo
         $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(60) -RepetitionInterval (New-TimeSpan -Minutes 60) -RepetitionDuration (New-TimeSpan -Days 3650)
-        $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 3) -StartWhenAvailable
-        Register-ScheduledTask -TaskName 'JardinZen_Jardinero' -Action $action -Trigger $trigger -Settings $settings -Description 'Jardinero local; ingesta fisica desde dos macetas cada 60 minutos' -Force -ErrorAction Stop | Out-Null
-        Write-Host 'F3: Tarea JardinZen_Jardinero instalada, periodo de 60 minutos.'
+        $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 3) -StartWhenAvailable -Hidden
+        Register-ScheduledTask -TaskName 'JardinZen_Jardinero' -Action $action -Trigger $trigger -Settings $settings -Description 'Jardinero local; ingesta fisica desde dos macetas cada 60 minutos (silencioso pythonw)' -Force -ErrorAction Stop | Out-Null
+        Write-Host 'F3: Tarea JardinZen_Jardinero instalada en modo silencioso pythonw, periodo de 60 minutos.'
     } catch {
         Write-Warning "No se pudo instalar tarea programada: $($_.Exception.Message)"
         Write-Warning 'El primer lote ya se ejecuto; F3 sigue pendiente de programacion.'

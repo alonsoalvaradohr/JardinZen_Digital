@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import brujula_telegram
+import win_process
 
 logger = logging.getLogger("brujula_gateway")
 
@@ -184,7 +185,7 @@ def synthesize_voice_es(text: str, out_path: Path) -> Tuple[bool, str]:
             "--write-media",
             str(out_path),
         ]
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        res = win_process.run_silent(cmd, timeout=30)
         if res.returncode == 0 and out_path.exists() and out_path.stat().st_size > 0:
             return True, "edge_tts"
     except Exception:
@@ -200,10 +201,8 @@ def synthesize_voice_es(text: str, out_path: Path) -> Tuple[bool, str]:
         f"$s.Speak('{safe_text.replace(chr(39), chr(39)*2)}'); "
         "$s.Dispose()"
     )
-    res = subprocess.run(
+    res = win_process.run_silent(
         ["powershell", "-NoProfile", "-Command", ps_script],
-        capture_output=True,
-        text=True,
         timeout=30,
     )
     if res.returncode == 0 and wav_path.exists() and wav_path.stat().st_size > 0:
