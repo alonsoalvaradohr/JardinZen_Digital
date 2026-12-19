@@ -2,35 +2,43 @@
 
 # 🌱 Jardín Zen Digital
 
-### Local-First AI OS & Knowledge Substrate with MemGPT-Style Hierarchical Memory & BRÚJULA Governance
+### Organización local, memoria verificable y ejecución gobernada con BRÚJULA
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](LICENSE)
 [![Python: 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Database: SQLite FTS5 + Vector](https://img.shields.io/badge/SQLite-FTS5%20%2B%20Vector-003B57.svg)](brain.py)
 [![Inference: Ollama Local](https://img.shields.io/badge/Ollama-Local%20Only-black.svg)](https://ollama.com/)
-[![Protocol: MCP v3.0 BRÚJULA](https://img.shields.io/badge/MCP-v3.0%20BRÚJULA-orange.svg)](docs/plantillas_brujula/guia-operativa-brujula.md)
+[![Protocol: MCP v3.0 BRÚJULA](https://img.shields.io/badge/MCP-v3.0%20BRÚJULA-orange.svg)](MASTER.md)
 [![Citation: CITATION.cff](https://img.shields.io/badge/Citation-CITATION.cff-yellow.svg)](CITATION.cff)
 
-*Un sustrato cognitivo local que convierte millones de archivos, repositorios y documentos en un jardín de conocimiento vivo, gobernable mediante el arnés BRÚJULA y agentes de contexto jerárquico sin telemetría ni fugas a la nube.*
+*Encuentra el origen de un archivo, comprende sus relaciones y revisa la evidencia antes de autorizar un cambio.*
 
 ---
 
 </div>
 
-## 1. ¿Qué es Jardín Zen Digital?
+## 1. Qué hace el proyecto
 
-**Jardín Zen Digital** es un mapa vivo de conocimiento local y un arnés cognitivo gobernado (**BRÚJULA**) diseñado para operar sobre grandes volúmenes de datos locales (más de 3.4 millones de archivos indexados y más de 1.1 millones de pasajes vectoriales) bajo un principio de **privacidad absoluta y cero fugas a la nube**.
+**[Documento maestro de BRÚJULA AI Factory](MASTER.md)** · [Estado por versión](STATE.md) · [Hoja de ruta](ROADMAP.md)
 
-Inspirado en la arquitectura de memoria paginada de **MemGPT**, desacopla la ventana activa de los agentes (`L0`) de la memoria de handoffs durables (`L1`), memoria episódica/semántica (`L2`) y del inventario físico del disco (`L3`). Toda inferencia de lenguaje y generación de embeddings se ejecuta enteramente en el hardware local mediante **Ollama** y extensiones seguras de **SQLite**.
+Jardín Zen Digital organiza archivos y proyectos en un mapa navegable. El inventario registra metadatos. El Second Brain recupera contenido autorizado y permite contrastarlo con sus fuentes. El organizador físico trabaja por separado dentro de las macetas autorizadas. Consulta [AGENTS.md](AGENTS.md) antes de ejecutar lotes.
 
-### Principios Fundamentales
+La meta es delegar una tarea desde Terreno, la terminal o un canal autorizado y recuperar un resultado verificable, reversible y ligado a una versión. La arquitectura completa, las interfaces MCP y las métricas de aceptación descritas aquí son objetivos de integración. Su presencia en un diagrama no certifica que estén disponibles en este checkout.
 
-- **Privacidad Local Absoluta:** Ningún contenido, nombre de archivo o ruta privada sale del equipo hacia APIs externas.
-- **Evidencia Estructural vs. Candidato Semántico:** Una ruta bajo un árbol Git acredita pertenencia estructural verificable; la similitud vectorial (`sqlite-vec`) y búsqueda de texto (`FTS5`) aportan candidatos explicables, no decisiones irreversibles.
-- **Uso Gobernado y Mutación Atómica:** Separación estricta de lectura, feedback y mutaciones (`ingest_change`). Las operaciones sobre el sistema de archivos aplican validación anti-path-traversal y verificación de hashes SHA-256 pre/post.
-- **Higiene Determinista:** Cada cambio en el repositorio es auditado por `brujula_hygiene.py` garantizando 0 enlaces rotos, 0 duplicados y 0 secretos.
+### Orquestador externo opcional
 
----
+[Brujula-AI-Orchestrator](https://github.com/alonsoalvaradohr/Brujula-AI-Orchestrator) conserva su repositorio privado y su propio historial. Jardín lo referencia mediante un [submódulo Git](.gitmodules) fijado por commit. El uso local básico funciona sin descargarlo. El clon normal del paso 1 no requiere acceso al orquestador.
+
+```powershell
+# Consultar la revisión fijada en Jardín
+git ls-tree HEAD -- integrations/Brujula-AI-Orchestrator
+
+# Solo con acceso autorizado al repositorio privado
+git submodule update --init --checkout -- integrations/Brujula-AI-Orchestrator
+git submodule status -- integrations/Brujula-AI-Orchestrator
+```
+
+Descargar la dependencia no activa Telegram, Hard Harness ni la indexación de archivos privados. El [documento maestro](MASTER.md) define el contrato, el aislamiento de datos, la actualización del puntero y las pruebas conjuntas.
 
 ## 2. Arquitectura MemGPT + BRÚJULA
 
@@ -49,7 +57,7 @@ flowchart TD
     end
 
     subgraph L1["L1: Handoff Cache (Memoria Paginada)"]
-        Handoffs[("brujula_handoffs\nbrain.sqlite3\nResumen 5 líneas &lt;10ms")]
+        Handoffs[("brujula_handoffs\nbrain.sqlite3\nResumen de 5 campos")]
     end
 
     subgraph L2["L2: Memoria Episódica & Semántica"]
@@ -62,7 +70,7 @@ flowchart TD
     end
 
     subgraph L3["L3: Inventario Físico & Sustrato Local"]
-        Inv[("inventario.sqlite3\n3.4M+ archivos indexados")]
+        Inv[("inventario.sqlite3\nMetadatos de archivos")]
         Catalog["Catálogo Estructural\n(Árboles, Ramas, Arbustos)"]
         Pots["00_MACETA\n(Organización física opt-in)"]
         Inv --> Catalog
@@ -89,13 +97,13 @@ flowchart TD
 | Estrato | Función y Persistencia | Módulos del Repositorio |
 |---|---|---|
 | **L0 — Working Context** | Ventana de conversación activa mantenida por debajo del 40% de saturación de contexto con cortacircuitos de seguridad. | [visor.html](visor.html) / [visor.py](visor.py) |
-| **L1 — Handoff Cache** | Paginación instantánea de estado entre chats. Permite a agentes reanudar tareas en menos de 10 ms sin relectura de historiales. | [tickets/](tickets/) / [STATE.md](STATE.md) |
+| **L1 — Handoff Cache** | Paginación instantánea de estado entre chats. Permite reanudar tareas sin releer historiales completos. | [tickets/](tickets/) / [STATE.md](STATE.md) |
 | **L2 — Episódica / Semántica** | Base de conocimiento RAW/RAG con embeddings vectoriales, búsqueda full-text y registro durable de decisiones de agentes. | [brain.py](brain.py) / [propuestas.py](propuestas.py) |
 | **L3 — Inventario Físico** | Mapeo continuo del sistema de archivos local, detección de raíces Git y catálogo de módulos. | [inventario.py](inventario.py) / [proyectos.py](proyectos.py) / [jardinero.py](jardinero.py) |
 
 ### Herramientas MCP BRÚJULA (`mcp_server.py`)
 
-El servidor expone herramientas estandarizadas para agentes compatibles con el Model Context Protocol:
+Interfaz prevista para agentes compatibles con Model Context Protocol. Verifica la disponibilidad del servidor y las herramientas en tu versión antes de usarlas.
 
 | Herramienta MCP | Módulo Vinculado | Propósito Operativo |
 |---|---|---|
@@ -107,7 +115,7 @@ El servidor expone herramientas estandarizadas para agentes compatibles con el M
 | `ingest_change` | [jardinero.py](jardinero.py) | Mutación de archivos con validación anti-path-traversal y hashes SHA-256. |
 | `open_code_window` | [inventario.py](inventario.py) | Lectura precisa de fragmentos de código ($\le 80$ líneas) con ofuscación de secretos. |
 | `save_ticket_handoff` | [brain.py](brain.py) | Registro durable L1 del resumen canónico de 5 líneas para continuidad de agentes. |
-| `get_ticket_handoff` | [brain.py](brain.py) | Recuperación en $<10\text{ ms}$ del último estado de un ticket operativo. |
+| `get_ticket_handoff` | [brain.py](brain.py) | Recuperación del último estado de un ticket operativo. |
 | `inspect_scratch_log` | [inventario.py](inventario.py) | Inspección de colas de logs en staging sin saturar el contexto del agente. |
 
 ---
@@ -207,7 +215,7 @@ Toda la persistencia se realiza en bases de datos locales SQLite protegidas que 
 | `%LOCALAPPDATA%\JardinZen\backups\` | Respaldos de seguridad generados antes de cualquier trasplante físico. |
 
 > [!IMPORTANT]
-> El repositorio cuenta con reglas estrictas en [.gitignore](.gitignore) para evitar cualquier fuga de bases de datos `*.sqlite3`, copias de respaldo o cachés locales.
+> Revisa [.gitignore](.gitignore) y el diff antes de publicar. Mantén fuera de Git bases locales, credenciales, respaldos y cachés.
 
 ---
 
@@ -224,7 +232,9 @@ Revisa las pautas de contribución en [CONTRIBUTING.md](CONTRIBUTING.md) y el c�
 
 ---
 
-## 8. Documentación Canónica
+## 8. Documentación canónica
+
+- [Documento maestro](MASTER.md) — objetivo, arquitectura, límites, ciclo S0–S8 y certificación.
 
 - [Northstar del Proyecto](NORTHSTAR.md): Visión de producto y directrices de diseño.
 - [Modelo del Mundo (World Model)](WORLD_MODEL.md): Ontología de entidades y relaciones del jardín.

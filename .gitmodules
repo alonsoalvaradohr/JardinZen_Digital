@@ -1,0 +1,4 @@
+[submodule "Brujula-AI-Orchestrator"]
+	path = integrations/Brujula-AI-Orchestrator
+	url = https://github.com/alonsoalvaradohr/Brujula-AI-Orchestrator.git
+	update = checkout
