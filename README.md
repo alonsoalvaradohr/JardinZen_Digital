@@ -21,6 +21,10 @@
 
 **[Documento maestro de BRÚJULA AI Factory](MASTER.md)** · [Estado por versión](STATE.md) · [Hoja de ruta](ROADMAP.md)
 
+**[HH-01 · Ciclo obligatorio del Hard Harness](docs/HARNESS.md).** Un pedido desde Telegram, Jardín o PowerShell conserva el mismo ticket. Dos investigaciones alimentan un plan con auditoría independiente. Un vigilante controla el alcance mientras se ejecutan y verifican las fases. El cierre exige comprobar la integración y la entrega.
+
+El [validador de trazas](harness_contract.py) se prueba en aislamiento. La integración de los tres canales y la activación productiva siguen pendientes.
+
 Jardín Zen Digital organiza archivos y proyectos en un mapa navegable. El inventario registra metadatos. El Second Brain recupera contenido autorizado y permite contrastarlo con sus fuentes. El organizador físico trabaja por separado dentro de las macetas autorizadas. Consulta [AGENTS.md](AGENTS.md) antes de ejecutar lotes.
 
 La meta es delegar una tarea desde Terreno, la terminal o un canal autorizado y recuperar un resultado verificable, reversible y ligado a una versión. La arquitectura completa, las interfaces MCP y las métricas de aceptación descritas aquí son objetivos de integración. Su presencia en un diagrama no certifica que estén disponibles en este checkout.

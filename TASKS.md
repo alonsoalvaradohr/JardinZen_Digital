@@ -13,3 +13,7 @@
 - [ ] **F4, diferida** Evaluación de 50 consultas y recuperación semántica `Recall@5`.
 
 El sistema no presupone que exista `E:` ni modifica dispositivos ajenos al scope.
+
+## [HH-01 · Ciclo obligatorio del Hard Harness](docs/HARNESS.md)
+
+- [ ] JZ-062 · Reproducir un mismo caso por Telegram, Jardín y CLI. Inyectar fallos antes y después de cada efecto, validar restauración y recibo.

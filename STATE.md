@@ -10,3 +10,7 @@
 - Fase 3: **PENDIENTE** (se instala vía Programador de tareas).
 - Fase 4: **PENDIENTE DE EVALUACIÓN**.
 - Estado vivo tras arranque: `%LOCALAPPDATA%\JardinZen\STATE.md`.
+
+## [HH-01 · Ciclo obligatorio del Hard Harness](docs/HARNESS.md)
+
+2026-12-20 · JZ-062 · Contrato y validador aislado. Siete pruebas unitarias superadas en Linux. Integración Windows, ejecución por tres canales y certificación productiva pendientes.

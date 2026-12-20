@@ -50,3 +50,7 @@ Primero se identifica la parcela y el proyecto conocido, luego rama/colección, 
 - `index.sqlite3` es el índice heredado del organizador y no representa cada entrada del inventario.
 - JZ-017 añadió propuestas metadata-only por archivo con coincidencia léxica de nombre y destino candidato bloqueado. No implementa extracción semántica ni la ruta `thermal-test`.
 - `[CLOUD_ROOT]\...` es raíz cloud/virtual fuera de escritura autorizada y no se trasplanta por inferencia.
+
+## [HH-01 · Ciclo obligatorio del Hard Harness](docs/HARNESS.md)
+
+Una misión enlaza ticket, orden versionada, revisión Git, fuentes A y B, plan, decisiones, operación, pruebas y recibo. Los intentos y cambios de canal conservan el ticket.

@@ -1,12 +1,14 @@
 # Jardín Zen Digital y BRÚJULA AI Factory
 
-**Documento maestro · Arquitectura objetivo v1.0 · 19 de diciembre de 2026**
+**Documento maestro · Arquitectura objetivo v1.1 · 20 de diciembre de 2026**
 
 [Inicio](README.md) · [Dirección de producto](NORTHSTAR.md) · [Modelo del mundo](WORLD_MODEL.md) · [Permisos vigentes](AGENTS.md) · [Estado](STATE.md) · [Hoja de ruta](ROADMAP.md)
 
 > Este documento define el resultado exigido para aceptar el sistema. Una capacidad descrita aquí puede estar en diseño, en una candidatura local o publicada. Solo la evidencia de la versión evaluada acredita su funcionamiento. Ninguna sección concede permisos de ejecución, acceso o publicación.
 
 ## 1. Resultado que debe obtener el operador
+
+**Meta del Hard Harness.** Convertir una orden emitida desde Telegram, Jardín o PowerShell en un resultado entregado y verificable. Mantener la misma misión abierta a través de fallos, cambios de agente y reinicios hasta confirmar su cierre. [HH-01 · Ciclo obligatorio del Hard Harness](docs/HARNESS.md).
 
 Desde un único jardín navegable, el operador puede localizar un archivo, identificar su proyecto, entender sus relaciones, comprobar las fuentes y decidir qué hacer. Puede delegar una tarea acotada desde el escritorio o un canal remoto autorizado, desconectarse y recuperar el resultado con pruebas, coste, historial y una opción de reversión.
 
@@ -112,19 +114,15 @@ La selección del arnés y el permiso son decisiones independientes. Para cada m
 
 Soft orienta, recupera evidencia y comprueba higiene. Hard exige transiciones válidas y bloquea acciones fuera de alcance. Los permisos `READ_ONLY`, `HARD_LOCAL` y `HARD_FACTORY` se comprueban en cada operación. Si Hard es obligatorio y no está operativo, detener la mutación. El modo restringido no constituye una salida alternativa. La activación productiva de Hard requiere certificación y autorización humana expresa.
 
-### Ciclo de una misión
+### HH-01 · Un ticket, un objetivo, un hilo principal
 
-| Estado | Trabajo | Evidencia necesaria para avanzar |
-|---|---|---|
-| S0 | Recibir ticket y traspaso | Identidad, repositorio, rama, SHA, cambios preexistentes y exclusión de ejecuciones duplicadas. |
-| S1 | Precisar el problema | Observado, deseado, alcance, exclusiones y prueba de aceptación. |
-| S2 | Consultar conocimiento local | Fragmentos mínimos, rutas autorizadas, revisión y fuentes. |
-| S3 | Investigar externamente si procede | Consulta depurada y referencias, o motivo de omisión. |
-| S4 | Proponer un plan | Dependencias, presupuesto, riesgos y estrategia de reversión. |
-| S5 | Auditar por separado | Revisor independiente, objeciones y resolución. Máximo tres rondas antes de escalar. |
-| S6 | Ejecutar el incremento | Permiso vigente, reserva temporal de recursos, cambios acotados y puntos de recuperación. |
-| S7 | Verificar | Pruebas positivas, negativas y de borde, efecto operativo y decisión humana exigible. |
-| S8 | Integrar y cerrar | Commit identificado, revisión, integración y despliegue cuando apliquen, recibo y actualización del ticket. |
+El [contrato normativo y su diagrama](docs/HARNESS.md) gobiernan todos los canales. Desde S0 un tercer agente de solo lectura contrasta el alcance con cada acción. Los agentes auxiliares usan contextos separados. Cada fase repite investigación, análisis, propuesta, acción, verificación y registro dentro de su permiso.
+
+- **S0–S1.** Persistir el pedido, identificar rama, commits, diff y documentación. Fijar resultado observado, esperado y criterios medibles.
+- **S2–S3.** Exploración local ligera, metaprompt para otro investigador, recuperación vectorial y documental en caché A. Investigación externa depurada y trazable en caché B.
+- **S4–S5.** Plan de investigación y ejecución. Otro agente, modelo y proveedor objeta sin resolver por el autor. Revisar hasta consenso. Tras tres rondas fallidas, escalar con el ticket abierto.
+- **S6–S7.** Validar aprobación, política, recursos y permisos antes de despachar cada fase. Ejecutar cambios mínimos. Otro auditor reproduce resultados, casos límite y regresiones. Corregir o replanificar según los hallazgos.
+- **S8.** Integrar y comprobar. Ante una regresión recuperar y verificar antes de replanificar. Entregar informe, comprobar recepción y releer el cierre.
 
 Cada transición queda asociada a misión, intento y revisión. Una recuperación reutiliza la última evidencia válida y vuelve a validar las dependencias que cambiaron. Un cambio de alcance invalida autorizaciones incompatibles. Fallar la auditoría, recibir una respuesta incompleta o agotar el tiempo nunca equivale a aprobación.
 
@@ -144,7 +142,7 @@ El coordinador asigna una tarea por ticket y contexto. El ejecutor modifica solo
 
 ## 7. Terreno, Telegram y experiencia de operación
 
-**Terreno** debe abrir el jardín desde un nombre local estable sin exigir recordar un puerto. El servicio permanece en loopback por defecto. Identificar proyecto, rama, procedencia, estado de indexación, agentes, memoria, cuota, trabajos y última evidencia. El mapa y la vista tabular comparten identificadores. Todo control muestra el resultado confirmado por el servicio y el error si no cambió.
+**Terreno** debe ofrecer entrada de prompts, selección de proyecto, seguimiento y reanudación por ticket. Debe abrir el jardín desde un nombre local estable sin exigir recordar un puerto. El servicio permanece en loopback por defecto. Identificar proyecto, rama, procedencia, estado de indexación, agentes, memoria, cuota, trabajos y última evidencia. El mapa y la vista tabular comparten identificadores. Todo control muestra el resultado confirmado por el servicio y el error si no cambió.
 
 **Telegram** es un canal de delegación opcional. Un único receptor por identidad del bot acepta remitentes y chats autorizados. Validar actualizaciones, persistir la solicitud antes de confirmar avance y correlacionar mensaje, misión, intento, efecto y respuesta. La cola conserva trabajos pendientes tras reinicio. Una entrega parcial reintenta únicamente la parte faltante.
 

@@ -20,3 +20,5 @@
 15. **Gobernanza CRAIA adaptada:** un ticket por chat/cambio; `NORTHSTAR.md` define dirección y límites, `WORLD_MODEL.md` define entidades/evidencia, `BACKLOG.md` prioriza, `ROADMAP.md` informa hitos y el ticket conserva alcance/evidencia. Crear commits locales verificables y no hacer push salvo autorización. No importar reglas físicas/firmware de otros proyectos.
 
 16. **Lectura RAW/RAG local (2026-11-09, JZ-019):** autorización del usuario para leer contenido de formatos documentales compatibles dentro de las raíces físicas ya inventariadas `C:\`, `D:\`, `E:\`, con límites, exclusiones de secretos/cachés, checkpoint reanudable, extracción y vectores exclusivamente locales. No incluye `[CLOUD_ROOT]`/unidades cloud, no modifica archivos fuente, no ejecuta contenido, y no habilita movimiento/renombrado.
+
+17. **[HH-01 · Ciclo obligatorio del Hard Harness](docs/HARNESS.md).** Para misiones Hard aplicar el contrato completo, con vigilancia de solo lectura, auditorías independientes, autorización previa al despacho y recuperación verificable. Ningún canal o documento amplía las autorizaciones anteriores.

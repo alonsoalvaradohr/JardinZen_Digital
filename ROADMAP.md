@@ -76,3 +76,7 @@ No mantener una tarea de millones de elementos dentro de una conversación de IA
 - La fecha de creación se obtiene de `st_birthtime` cuando Windows/Python la exponen; la fecha modificada es `st_mtime`. La resolución depende del sistema de archivos. El campo de propietario no equivale a quién creó el archivo y no se registra como tal.
 - El primer mapa es un inventario de rutas accesibles; archivos protegidos o unidades desconectadas pueden producir errores. Las entradas cloud observadas antes de identificar G:/I: son un fragmento incompleto, no se contarán como cobertura de esas unidades.
 - El inventario actual es una línea base. No actualiza aún eliminaciones ni cambios posteriores con una reconciliación incremental.
+
+## [HH-01 · Ciclo obligatorio del Hard Harness](docs/HARNESS.md)
+
+JZ-062 · Contrato y pruebas aisladas → integración con el núcleo y memoria vectorial → paridad de tres canales → recuperación tras integración → certificación y autorización productiva.

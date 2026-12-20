@@ -13,3 +13,7 @@
 - [ ] Integración nube (OneDrive/Drive) con políticas de archivos virtuales y autorización separada.
 - [ ] Re-evaluación ontológica y ajustes reversibles de colecciones ya migradas.
 - [ ] Cifrado del índice en unidades sin BitLocker; controles de acceso avanzados y backup 3-2-1 global multi-TB.
+
+## [HH-01 · Ciclo obligatorio del Hard Harness](docs/HARNESS.md)
+
+JZ-062 · Integrar el validador con la evidencia real del núcleo. Verificar permisos, independencia y recuperación con producción suspendida.

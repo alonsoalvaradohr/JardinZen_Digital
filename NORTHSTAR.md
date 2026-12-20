@@ -29,3 +29,7 @@ Desde el visor local, Alonso puede seguir cada elemento desde su origen hasta un
 ## Indicador de éxito
 
 Para una muestra etiquetada, el visor permite entender por qué un archivo pertenece a un árbol/arbusto y a una parcela, muestra precisión y abstención por nivel, y retiene para revisión los conflictos y casos no soportados. La operación física permanece separada y requiere autorización gobernada.
+
+## [HH-01 · Ciclo obligatorio del Hard Harness](docs/HARNESS.md)
+
+El éxito exige que el operador obtenga y pueda comprobar el resultado del mismo ticket por cualquiera de los tres canales.
