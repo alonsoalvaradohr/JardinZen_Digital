@@ -88,6 +88,8 @@ import math
 import re
 import http.client
 import ssl
+import socket
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Dict, Optional, Tuple, Union
@@ -225,7 +227,10 @@ def _validate_transport_bounds(status_code: int, content: str) -> None:
 
 
 class HttpsTransport:
-    """Concrete HTTPS transport: no redirects; bounded socket reads and no late evidence."""
+    """HTTPS without redirects; response deadline cancels its own connected socket.
+
+    DNS, connect and TLS rely on platform timeouts; late completion is rejected.
+    """
 
     def __init__(
         self,
@@ -256,7 +261,11 @@ class HttpsTransport:
 
         start_mono = self._monotonic()
 
+        expired = threading.Event()
+
         def guard():
+            if expired.is_set():
+                raise SecurityRejectionError("DEADLINE_EXCEEDED", "Response deadline exceeded.")
             remaining = self._deadline_seconds - (self._monotonic() - start_mono)
             if remaining <= 0:
                 raise SecurityRejectionError("DEADLINE_EXCEEDED", "Monotonic deadline exceeded.")
@@ -274,10 +283,24 @@ class HttpsTransport:
 
         ctx = ssl.create_default_context()
         conn = http.client.HTTPSConnection(host, port=443, timeout=self._timeout, context=ctx)
+        deadline_timer = None
         try:
             guard()
             conn.request("GET", path, headers={"Accept-Encoding": "identity", "Connection": "close"})
-            bound_socket(getattr(conn, "sock", None))
+            response_socket = getattr(conn, "sock", None)
+            bound_socket(response_socket)
+            # Socket timeouts bound individual reads, not the whole header parse.
+            # Cancel only this connection's socket at the absolute response deadline.
+            if response_socket is not None:
+                def expire_response():
+                    expired.set()
+                    try:
+                        response_socket.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+                deadline_timer = threading.Timer(guard(), expire_response)
+                deadline_timer.daemon = True
+                deadline_timer.start()
             resp = conn.getresponse()
             guard()
             if 300 <= resp.status < 400:
@@ -285,6 +308,19 @@ class HttpsTransport:
                     "REDIRECT_NOT_FOLLOWED",
                     f"Rejected HTTP redirect {resp.status} without following.",
                 )
+            length_headers = resp.headers.get_all("Content-Length", [])
+            transfer_headers = resp.headers.get_all("Transfer-Encoding", [])
+            declared_length = None
+            if length_headers:
+                if (len(length_headers) != 1 or transfer_headers
+                    or not re.fullmatch(r"[0-9]+", length_headers[0].strip())):
+                    raise SecurityRejectionError("INVALID_CONTENT_LENGTH", "Ambiguous or invalid Content-Length.")
+                length_text = length_headers[0].strip().lstrip("0") or "0"
+                if len(length_text) > len(str(self._max_bytes)) or int(length_text) > self._max_bytes:
+                    raise SecurityRejectionError("PAYLOAD_TOO_LARGE", "Declared response exceeds byte limit.")
+                declared_length = int(length_text)
+            if transfer_headers and (len(transfer_headers) != 1 or transfer_headers[0].strip().lower() != "chunked"):
+                raise SecurityRejectionError("INVALID_TRANSFER_ENCODING", "Unsupported response framing.")
             chunks = []
             total = 0
             while True:
@@ -295,6 +331,8 @@ class HttpsTransport:
                 chunk = resp.read1(min(16384, self._max_bytes - total + 1))
                 guard()  # includes final EOF; a late completion is never evidence.
                 if not chunk:
+                    if declared_length is not None and total != declared_length:
+                        raise SecurityRejectionError("INCOMPLETE_RESPONSE", "EOF before declared Content-Length.")
                     break
                 total += len(chunk)
                 if total > self._max_bytes:
@@ -304,8 +342,18 @@ class HttpsTransport:
                     )
                 chunks.append(chunk)
             body = b"".join(chunks).decode("utf-8", errors="replace")
+            guard()
             return resp.status, body
+        except (OSError, http.client.HTTPException) as exc:
+            if expired.is_set() or self._monotonic() - start_mono >= self._deadline_seconds:
+                raise SecurityRejectionError("DEADLINE_EXCEEDED", "Response deadline exceeded.") from exc
+            if isinstance(exc, http.client.IncompleteRead):
+                raise SecurityRejectionError("INCOMPLETE_RESPONSE", "Incomplete HTTP response.") from exc
+            raise
         finally:
+            if deadline_timer is not None:
+                deadline_timer.cancel()
+                deadline_timer.join()
             conn.close()
 
 

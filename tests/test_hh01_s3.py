@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import io
+import socket
+import threading
+import time
+from email.message import Message
 import unittest
 from unittest.mock import patch
 import hh01_s3 as s3
@@ -162,6 +167,7 @@ class TestS3CounterexamplesAndRegressions(unittest.TestCase):
         calls=[]
         class Response:
             status=200
+            headers=Message()
             def __init__(self):self.calls=0
             def read1(self,n):
                 self.calls+=1
@@ -193,6 +199,7 @@ class TestS3CounterexamplesAndRegressions(unittest.TestCase):
         calls=[]
         class Response:
             status=200
+            headers=Message()
             def __init__(self):self.calls=0
             def read1(self,n):
                 self.calls+=1
@@ -249,6 +256,7 @@ class TestExistingHH01Bridge(unittest.TestCase):
             return ticket==t.ticket and cache_a==t.cache_a and receipt is opaque and manifest==m
         class Response:
             status=200
+            headers=Message()
             def __init__(self):self.calls=0
             def read1(self,n):
                 self.calls+=1
@@ -280,6 +288,83 @@ class TestExistingHH01Bridge(unittest.TestCase):
             self.assertEqual(result.reason,"EXCLUDED_BEFORE_IO")
             conn.assert_not_called()
         self.assertEqual(t.step,"S3")
+
+
+class TestConcreteResponseFraming(unittest.TestCase):
+    class MemorySocket:
+        def __init__(self, payload): self.payload = payload
+        def makefile(self, *args, **kwargs): return io.BytesIO(self.payload)
+
+    def request_with(self, raw, *, max_bytes=1024):
+        # Real HTTPResponse parser; only the connection is injected.
+        class Connection:
+            def __init__(self, *a, **kw): pass
+            def request(self, *a, **kw): pass
+            def getresponse(self):
+                resp = s3.http.client.HTTPResponse(TestConcreteResponseFraming.MemorySocket(raw))
+                resp.begin()
+                return resp
+            def close(self): pass
+        with patch.object(s3.http.client,"HTTPSConnection",Connection):
+            return HttpsTransport(max_bytes=max_bytes).fetch("https://docs.python.org/x")
+
+    def test_declared_length_exact_and_truncated(self):
+        prefix = b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: "
+        self.assertEqual(self.request_with(prefix+b"2\r\n\r\nok"),(200,"ok"))
+        with self.assertRaises(SecurityRejectionError) as e:
+            self.request_with(prefix+b"500\r\n\r\nshort")
+        self.assertEqual(e.exception.code,"INCOMPLETE_RESPONSE")
+
+    def test_invalid_duplicate_conflicting_and_oversized_lengths(self):
+        prefix = b"HTTP/1.1 200 OK\r\nConnection: close\r\n"
+        for headers, code in (
+            (b"Content-Length: -1", "INVALID_CONTENT_LENGTH"),
+            (b"Content-Length: 1, 1", "INVALID_CONTENT_LENGTH"),
+            (b"Content-Length: 1\r\nContent-Length: 1", "INVALID_CONTENT_LENGTH"),
+            (b"Content-Length: 1\r\nTransfer-Encoding: chunked", "INVALID_CONTENT_LENGTH"),
+            (b"Content-Length: 99999999999999999", "PAYLOAD_TOO_LARGE"),
+        ):
+            with self.subTest(headers=headers), self.assertRaises(SecurityRejectionError) as e:
+                self.request_with(prefix+headers+b"\r\n\r\nx")
+            self.assertEqual(e.exception.code,code)
+
+    def test_slow_headers_absolute_deadline(self):
+        # Connected AF_UNIX socketpair; no external network. The real HTTP
+        # parser sees a byte every 25ms, below per-read timeout, for >1s.
+        client, server = socket.socketpair()
+        interrupted = threading.Event()
+        def trickle():
+            try:
+                for byte in b"HTTP/1.1 200 OK\r\nX-Padding: "+b"x"*100+b"\r\nContent-Length: 2\r\n\r\nok":
+                    if interrupted.wait(.025): return
+                    server.sendall(bytes([byte]))
+            except OSError:
+                pass
+            finally:
+                server.close()
+        class Connection:
+            def __init__(self, *a, **kw): self.sock=client
+            def request(self,*a,**kw): pass
+            def getresponse(self):
+                resp=s3.http.client.HTTPResponse(self.sock)
+                try: resp.begin()
+                except BaseException: resp.close(); raise
+                return resp
+            def close(self): self.sock.close()
+        sender=threading.Thread(target=trickle,daemon=True)
+        sender.start()
+        start=time.monotonic()
+        try:
+            with patch.object(s3.http.client,"HTTPSConnection",Connection):
+                with self.assertRaises(SecurityRejectionError) as e:
+                    HttpsTransport(timeout=.1,deadline_seconds=.15).fetch("https://docs.python.org/x")
+            self.assertEqual(e.exception.code,"DEADLINE_EXCEEDED")
+            self.assertLess(time.monotonic()-start,.8)
+        finally:
+            interrupted.set()
+            client.close()
+            sender.join(1)
+        self.assertFalse(sender.is_alive())
 
 
 if __name__ == "__main__":
