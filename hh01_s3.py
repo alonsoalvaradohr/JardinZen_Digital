@@ -87,6 +87,7 @@ import hashlib
 import math
 import re
 import http.client
+import ipaddress
 import ssl
 import socket
 import threading
@@ -133,6 +134,85 @@ def _verify_manifest(
         )
 
 
+# Reviewed official public evidence origins. Adding a domain is a source-policy
+# change, not a model-provided URL or a claim that arbitrary DNS is public.
+REGISTERED_PUBLIC_HOSTS = frozenset({
+    "docs.python.org", "docs.ollama.com", "docs.github.com", "github.com",
+    "platform.openai.com", "developers.openai.com", "antigravity.google",
+    "arxiv.org", "www.rfc-editor.org", "www.w3.org", "docs.rust-lang.org",
+})
+
+
+def _registered_public_host(host: str) -> bool:
+    return isinstance(host, str) and host in REGISTERED_PUBLIC_HOSTS
+
+
+def _public_ip(raw: str):
+    addr = ipaddress.ip_address(raw)
+    if (not addr.is_global or addr.is_multicast or addr.is_reserved or addr.is_loopback
+        or addr.is_link_local or addr.is_unspecified or getattr(addr, "ipv4_mapped", None) is not None
+        or getattr(addr, "scope_id", None) is not None or getattr(addr, "is_site_local", False)
+        or getattr(addr, "sixtofour", None) is not None or getattr(addr, "teredo", None) is not None
+        or (addr.version == 6 and any(addr in ipaddress.ip_network(n) for n in ("64:ff9b::/96", "64:ff9b:1::/48")))
+        or (addr.version == 4 and any(addr in ipaddress.ip_network(n) for n in ("192.0.0.0/24", "192.88.99.0/24")))):
+        raise SecurityRejectionError("NONPUBLIC_DNS", "A source resolved to a non-public destination.")
+    return addr
+
+
+def _connect_public_https(host, timeout, ctx, guard):
+    """Resolve once, reject mixed public/private answers, connect pinned bytes.
+
+    Stdlib HTTPSConnection still validates the certificate and SNI for the
+    original registered hostname. No second DNS resolution, proxy or redirect.
+    OS DNS/TLS may block; late setup is rejected before HTTP request bytes.
+    """
+    if not _registered_public_host(host):
+        raise SecurityRejectionError("UNREGISTERED_PUBLIC_SOURCE", "Source is not in the reviewed registry.")
+    if ctx.verify_mode != ssl.CERT_REQUIRED or ctx.check_hostname is not True:
+        raise SecurityRejectionError("TLS_VALIDATION_REQUIRED", "TLS hostname validation is required.")
+    guard()
+    records = socket.getaddrinfo(host, 443, socket.AF_UNSPEC, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+    if not 1 <= len(records) <= 64:
+        raise SecurityRejectionError("NONPUBLIC_DNS", "Invalid or empty resolution.")
+    vetted = []
+    for family, kind, proto, _, sockaddr in records:
+        if family not in (socket.AF_INET, socket.AF_INET6) or kind != socket.SOCK_STREAM or proto != socket.IPPROTO_TCP or sockaddr[1] != 443:
+            raise SecurityRejectionError("NONPUBLIC_DNS", "Unexpected DNS socket address.")
+        addr = _public_ip(sockaddr[0])
+        if (family == socket.AF_INET and (addr.version != 4 or len(sockaddr) != 2)) or (family == socket.AF_INET6 and (addr.version != 6 or len(sockaddr) != 4 or sockaddr[2:] != (0,0))):
+            raise SecurityRejectionError("NONPUBLIC_DNS", "Unexpected IP family or scope.")
+        vetted.append((family, kind, proto, sockaddr, addr))
+    family, kind, proto, sockaddr, addr = vetted[0]
+    guard()
+    conn = http.client.HTTPSConnection(host, port=443, timeout=timeout, context=ctx)
+    def pinned(address, requested_timeout, source_address=None):
+        if address != (host, 443) or source_address is not None:
+            raise SecurityRejectionError("DNS_PIN_MISMATCH", "Unexpected connection target.")
+        remaining = guard()
+        raw = socket.socket(family, kind, proto)
+        try:
+            raw.settimeout(min(timeout, remaining))
+            # Numeric sockaddr from the vetted DNS response, no second resolver.
+            raw.connect(sockaddr)
+            if _public_ip(raw.getpeername()[0]) != addr or raw.getpeername()[1] != 443:
+                raise SecurityRejectionError("DNS_PIN_MISMATCH", "Connected peer differs from vetted address.")
+            raw.settimeout(min(timeout, guard()))
+            return raw
+        except BaseException:
+            raw.close()
+            raise
+    conn._create_connection = pinned
+    try:
+        conn.connect()
+        guard()
+        if conn.sock is None or _public_ip(conn.sock.getpeername()[0]) != addr or conn.sock.getpeername()[1] != 443:
+            raise SecurityRejectionError("DNS_PIN_MISMATCH", "TLS peer differs from vetted address.")
+        return conn
+    except BaseException:
+        conn.close()
+        raise
+
+
 def _validate_canonical_https_url(
     url: str,
     allowed_domains: frozenset[str],
@@ -175,6 +255,8 @@ def _validate_canonical_https_url(
             "REDIRECT_OUTSIDE_ALLOWLIST" if is_redirect else "DISALLOWED_SOURCE_DOMAIN",
             f"Domain '{canonical_host}' is not an exact match in allowed_domains.",
         )
+    if parsed.hostname != canonical_host or not _registered_public_host(canonical_host):
+        raise SecurityRejectionError("UNREGISTERED_PUBLIC_SOURCE", "Source is not in the reviewed registry.")
     return canonical_host
 
 
@@ -282,7 +364,7 @@ class HttpsTransport:
                 sock.settimeout(min(self._timeout, remaining))
 
         ctx = ssl.create_default_context()
-        conn = http.client.HTTPSConnection(host, port=443, timeout=self._timeout, context=ctx)
+        conn = _connect_public_https(host, self._timeout, ctx, guard)
         deadline_timer = None
         try:
             guard()
