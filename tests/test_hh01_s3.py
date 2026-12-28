@@ -179,7 +179,7 @@ class TestS3CounterexamplesAndRegressions(unittest.TestCase):
             def request(self,*a,**kw):calls.append(a)
             def getresponse(self):return Response()
             def close(self):pass
-        with patch.object(s3.http.client,"HTTPSConnection",Connection):
+        with patch.object(s3,"_connect_public_https",Connection):
             with self.assertRaises(SecurityRejectionError) as e:
                 HttpsTransport(deadline_seconds=15,monotonic=lambda:mono["t"]).fetch("https://docs.python.org/x")
             self.assertEqual(e.exception.code,"DEADLINE_EXCEEDED")
@@ -188,7 +188,7 @@ class TestS3CounterexamplesAndRegressions(unittest.TestCase):
             def read1(self,n):raise AssertionError("redirect must not be read")
         class RedirectConnection(Connection):
             def getresponse(self):return Redirect()
-        with patch.object(s3.http.client,"HTTPSConnection",RedirectConnection):
+        with patch.object(s3,"_connect_public_https",RedirectConnection):
             before=len(calls)
             with self.assertRaises(SecurityRejectionError) as e:
                 HttpsTransport().fetch("https://docs.python.org/x")
@@ -209,7 +209,7 @@ class TestS3CounterexamplesAndRegressions(unittest.TestCase):
             def request(self,*a,**kw):calls.append(a)
             def getresponse(self):return Response()
             def close(self):pass
-        with patch.object(s3.http.client,"HTTPSConnection",Connection):
+        with patch.object(s3,"_connect_public_https",Connection):
             r=S3WebRetriever(make_manifest(),allow_all,clock=lambda:BASE_NOW)
             for u in ("https://docs.python.org/internal%2Ddraft/secret","https://docs.python.org/internal%252Ddraft/secret"):
                 with self.assertRaises(SecurityRejectionError) as e:r.retrieve(u)
@@ -243,7 +243,7 @@ class TestExistingHH01Bridge(unittest.TestCase):
 
     def test_unregistered_or_rejected_issuer_holds_without_io(self):
         t=self.trace_fixture(); m=make_manifest(stage="S3")
-        with patch.object(s3.http.client,"HTTPSConnection",side_effect=AssertionError("no I/O")):
+        with patch.object(s3,"_connect_public_https",side_effect=AssertionError("no I/O")):
             self.assertEqual(s3.prepare_s3_handoff(t,m,object(),("https://docs.python.org/x",),_clock=lambda:BASE_NOW).status,"HOLD")
             self.assertEqual(s3.prepare_s3_handoff(t,m,object(),("https://docs.python.org/x",),source_authority=lambda *_:False,_clock=lambda:BASE_NOW).status,"HOLD")
         self.assertEqual(t.step,"S3")
@@ -266,7 +266,7 @@ class TestExistingHH01Bridge(unittest.TestCase):
             def request(self,*a,**kw):requests.append(a)
             def getresponse(self):return Response()
             def close(self):pass
-        with patch.object(s3.http.client,"HTTPSConnection",Connection):
+        with patch.object(s3,"_connect_public_https",Connection):
             result=s3.prepare_s3_handoff(t,m,opaque,("https://docs.python.org/x",),source_authority=authority,_clock=lambda:BASE_NOW)
         self.assertEqual(result.status,"S3_PACKET_READY_FOR_REVIEW")
         self.assertEqual(result.packet["next_stage"],"S4")
@@ -282,7 +282,7 @@ class TestExistingHH01Bridge(unittest.TestCase):
 
     def test_invalid_second_url_blocks_all_io(self):
         t=self.trace_fixture();m=make_manifest(stage="S3")
-        with patch.object(s3.http.client,"HTTPSConnection",side_effect=AssertionError("must not attempt first URL")) as conn:
+        with patch.object(s3,"_connect_public_https",side_effect=AssertionError("must not attempt first URL")) as conn:
             result=s3.prepare_s3_handoff(t,m,object(),("https://docs.python.org/x","https://docs.python.org/internal%2Ddraft/secret"),source_authority=lambda *_:True,_clock=lambda:BASE_NOW)
             self.assertEqual(result.status,"HOLD")
             self.assertEqual(result.reason,"EXCLUDED_BEFORE_IO")
@@ -305,7 +305,7 @@ class TestConcreteResponseFraming(unittest.TestCase):
                 resp.begin()
                 return resp
             def close(self): pass
-        with patch.object(s3.http.client,"HTTPSConnection",Connection):
+        with patch.object(s3,"_connect_public_https",Connection):
             return HttpsTransport(max_bytes=max_bytes).fetch("https://docs.python.org/x")
 
     def test_declared_length_exact_and_truncated(self):
@@ -355,7 +355,7 @@ class TestConcreteResponseFraming(unittest.TestCase):
         sender.start()
         start=time.monotonic()
         try:
-            with patch.object(s3.http.client,"HTTPSConnection",Connection):
+            with patch.object(s3,"_connect_public_https",Connection):
                 with self.assertRaises(SecurityRejectionError) as e:
                     HttpsTransport(timeout=.1,deadline_seconds=.15).fetch("https://docs.python.org/x")
             self.assertEqual(e.exception.code,"DEADLINE_EXCEEDED")
@@ -365,6 +365,50 @@ class TestConcreteResponseFraming(unittest.TestCase):
             client.close()
             sender.join(1)
         self.assertFalse(sender.is_alive())
+
+
+class TestPublicDNSPinning(unittest.TestCase):
+    @staticmethod
+    def answer(ip, family=socket.AF_INET):
+        endpoint = (ip,443) if family==socket.AF_INET else (ip,443,0,0)
+        return (family,socket.SOCK_STREAM,socket.IPPROTO_TCP,"",endpoint)
+
+    def test_unregistered_source_before_dns(self):
+        for host in ("localhost","127.0.0.1","intranet.local","unregistered.example","docs.python.org."):
+            with self.subTest(host=host), patch.object(s3.socket,"getaddrinfo") as dns:
+                with self.assertRaises(SecurityRejectionError):
+                    s3._connect_public_https(host,1,s3.ssl.create_default_context(),lambda:1)
+                dns.assert_not_called()
+
+    def test_private_or_mixed_dns_no_socket(self):
+        for bad,family in (("127.0.0.1",socket.AF_INET),("10.0.0.1",socket.AF_INET),("169.254.169.254",socket.AF_INET),("100.64.0.1",socket.AF_INET),("224.0.0.1",socket.AF_INET),("::1",socket.AF_INET6),("fe80::1",socket.AF_INET6),("::ffff:8.8.8.8",socket.AF_INET6)):
+            with self.subTest(bad=bad),patch.object(s3.socket,"getaddrinfo",return_value=[self.answer("8.8.8.8"),self.answer(bad,family)]),patch.object(s3.socket,"socket") as raw:
+                with self.assertRaises(SecurityRejectionError) as error:
+                    s3._connect_public_https("docs.python.org",1,s3.ssl.create_default_context(),lambda:1)
+                self.assertEqual(error.exception.code,"NONPUBLIC_DNS");raw.assert_not_called()
+
+    def test_numeric_peer_pin_and_tls_original_host(self):
+        # Actual stdlib HTTPSConnection.connect, only DNS/socket/TLS mocked;
+        # any second DNS call is an adversarial rebinding signal.
+        from unittest.mock import MagicMock
+        ctx=s3.ssl.create_default_context();raw=MagicMock();raw.getpeername.return_value=("8.8.8.8",443)
+        with patch.object(s3.socket,"getaddrinfo",side_effect=[[self.answer("8.8.8.8")],[self.answer("127.0.0.1")]]) as dns,patch.object(s3.socket,"socket",return_value=raw),patch.object(ctx,"wrap_socket",return_value=raw) as tls:
+            conn=s3._connect_public_https("docs.python.org",1,ctx,lambda:1)
+            self.assertEqual(dns.call_count,1);raw.connect.assert_called_once_with(("8.8.8.8",443))
+            tls.assert_called_once_with(raw,server_hostname="docs.python.org")
+            self.assertIs(conn.sock,raw);conn.close()
+        ctx=s3.ssl.create_default_context();raw=MagicMock();raw.getpeername.return_value=("127.0.0.1",443)
+        with patch.object(s3.socket,"getaddrinfo",return_value=[self.answer("8.8.8.8")]),patch.object(s3.socket,"socket",return_value=raw),patch.object(ctx,"wrap_socket") as tls:
+            with self.assertRaises(SecurityRejectionError):s3._connect_public_https("docs.python.org",1,ctx,lambda:1)
+            tls.assert_not_called();raw.close.assert_called()
+
+    def test_guard_revoked_after_dns_before_connect(self):
+        def guard():
+            if dns.call_count:raise SecurityRejectionError("AUTHORIZATION_REJECTED","fixture revoked")
+            return 1
+        with patch.object(s3.socket,"getaddrinfo",return_value=[self.answer("8.8.8.8")]) as dns,patch.object(s3.socket,"socket") as raw:
+            with self.assertRaises(SecurityRejectionError):s3._connect_public_https("docs.python.org",1,s3.ssl.create_default_context(),guard)
+            raw.assert_not_called()
 
 
 if __name__ == "__main__":
