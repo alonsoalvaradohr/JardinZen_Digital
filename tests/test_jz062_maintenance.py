@@ -88,7 +88,7 @@ class TestBrujulaMaintenance(unittest.TestCase):
 
             def flaky_copy(src, dst, *a, **kw):
                 calls["n"] += 1
-                if str(dst).endswith("brujula_state.py") and calls["n"] == 4:
+                if str(src).endswith("brujula_gate.py") and calls["n"] == 4:
                     raise OSError("Simulated disk write failure mid-promotion")
                 return orig_copy2(src, dst, *a, **kw)
 

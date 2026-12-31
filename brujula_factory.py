@@ -390,13 +390,34 @@ def run_s2_local_search(repo_root: Path, query: str, allowed_paths: List[str], d
                 ["git", "rev-parse", f"HEAD:{rel}"], cwd=str(repo_root),
                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
             )
-            provenance = {
+            base_provenance = {
                 "path": rel,
                 "current_sha256": hashlib.sha256(raw).hexdigest(),
                 "head_blob": head.stdout.strip() if head.returncode == 0 else None,
                 "worktree_status": status.stdout.strip() or "clean",
             }
-            slices.append(provenance)
+            windows: List[tuple[int, int]] = []
+            for term in terms:
+                for idx, line in enumerate(lines):
+                    if term in line.lower():
+                        start = max(0, idx - 3)
+                        end = min(len(lines), start + 18)
+                        if end - start < 18 and start > 0:
+                            start = max(0, end - 18)
+                        if (start, end) not in windows:
+                            windows.append((start, end))
+                        break
+                if len(windows) >= 3:
+                    break
+            if not windows:
+                windows.append((0, min(len(lines), 18)))
+            for start, end in windows:
+                slices.append({
+                    **base_provenance,
+                    "start_line": start + 1,
+                    "end_line": end,
+                    "slice_text": "\n".join(lines[start:end]),
+                })
         except (OSError, subprocess.SubprocessError, ValueError):
             continue
 

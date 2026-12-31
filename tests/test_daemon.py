@@ -74,7 +74,7 @@ class TestVisorDaemonAndDomain(unittest.TestCase):
         if not data.get("exists") and visor_daemon.get_task_status().get("registered") is None:
             self.skipTest("Task Scheduler is not visible to this restricted identity.")
         self.assertTrue(data.get("exists"), "JardinZen_Jardinero debe estar registrada y separada.")
-        self.assertIn("cmd", data.get("action", "").lower())
+        self.assertIn("pythonw.exe", data.get("action", "").lower())
 
     def test_task_registration_and_unregistration(self):
         """Exercise startup-owner wiring without modifying the real registry or scheduler."""

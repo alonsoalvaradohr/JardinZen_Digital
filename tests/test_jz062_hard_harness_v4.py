@@ -55,6 +55,43 @@ class TestBrujulaHardHarnessV4(unittest.TestCase):
         os.environ.pop("BRUJULA_SIMULATE_AGENT_ANCESTOR", None)
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
 
+    def _commit_governed_stage(
+        self,
+        run_id: str,
+        stage: str,
+        provider_family: str,
+        model_id: str,
+        payload: dict,
+        input_fp: str = "test_fp",
+    ) -> dict:
+        run = brujula_state.get_run(run_id)
+        self.assertTrue(
+            brujula_state.claim_stage_dispatch(
+                run_id,
+                stage,
+                input_fp,
+                run["updated_at"],
+                int(run["audit_iter"]),
+                model_id,
+                provider_family=provider_family,
+            )
+        )
+        self.assertTrue(
+            brujula_state.mark_stage_dispatched(
+                run_id, stage, input_fp, run["updated_at"], int(run["audit_iter"])
+            )
+        )
+        return brujula_state.commit_stage_result(
+            run_id,
+            stage,
+            input_fp,
+            run["updated_at"],
+            int(run["audit_iter"]),
+            provider_family,
+            model_id,
+            payload,
+        )
+
     def test_01_state_machine_cannot_skip_stages_or_self_audit(self) -> None:
         run = brujula_state.create_run("JZ-062", str(self.fake_repo), allowed_paths=["allowed_mod.py"])
         rid = run["run_id"]
@@ -76,23 +113,51 @@ class TestBrujulaHardHarnessV4(unittest.TestCase):
         with self.assertRaises(brujula_state.StateTransitionError):
             brujula_state.transition_run(rid, "S5_ADVERSARIAL_AUDIT", actor="test")
 
-        p4 = brujula_state.save_state_packet(rid, "S4_ROADMAP_PROPOSAL", {"steps": []})
+        p4 = self._commit_governed_stage(
+            rid,
+            "S4_ROADMAP_PROPOSAL",
+            "google_gemini",
+            "gemini-test",
+            {"target_files": ["allowed_mod.py"], "steps": [{"file": "allowed_mod.py"}]},
+        )
         brujula_state.transition_run(
             rid,
             "S5_ADVERSARIAL_AUDIT",
             actor="test",
             provider="google_gemini",
+            model="gemini-test",
+            packet_sha256=p4["payload_sha256"],
             roadmap_sha256=p4["payload_sha256"],
             target_files=["allowed_mod.py"],
         )
 
         # Auto-auditoría por la misma familia de proveedor bloqueada
-        brujula_state.save_state_packet(rid, "S5_ADVERSARIAL_AUDIT", {"verdict": "APPROVED"})
+        p5 = self._commit_governed_stage(
+            rid,
+            "S5_ADVERSARIAL_AUDIT",
+            "ollama",
+            "qwen-test",
+            {"verdict": "APPROVED", "severity_max": "NONE"},
+        )
         with self.assertRaises(brujula_state.StateTransitionError):
-            brujula_state.transition_run(rid, "S6_FRUGAL_EXECUTION", actor="test", provider="google_gemini")
+            brujula_state.transition_run(
+                rid,
+                "S6_FRUGAL_EXECUTION",
+                actor="test",
+                provider="google_gemini",
+                model="gemini-test",
+                packet_sha256=p5["payload_sha256"],
+            )
 
         # Proveedor distinto desbloquea S6
-        s6 = brujula_state.transition_run(rid, "S6_FRUGAL_EXECUTION", actor="auditor", provider="openai_gpt")
+        s6 = brujula_state.transition_run(
+            rid,
+            "S6_FRUGAL_EXECUTION",
+            actor="auditor",
+            provider="ollama",
+            model="qwen-test",
+            packet_sha256=p5["payload_sha256"],
+        )
         self.assertEqual(s6["state"], "S6_FRUGAL_EXECUTION")
 
         # S7 -> S8 bloqueado sin aprobación HITL
@@ -132,12 +197,38 @@ class TestBrujulaHardHarnessV4(unittest.TestCase):
         brujula_state.transition_run(rid, "S1_PROBLEM_SPEC", actor="t")
         brujula_state.transition_run(rid, "S2_LOCAL_EVIDENCE", actor="t")
         brujula_state.transition_run(rid, "S4_ROADMAP_PROPOSAL", actor="t", provider="google_gemini")
-        p4 = brujula_state.save_state_packet(rid, "S4_ROADMAP_PROPOSAL", {"steps": []})
-        brujula_state.transition_run(
-            rid, "S5_ADVERSARIAL_AUDIT", actor="t", roadmap_sha256=p4["payload_sha256"], target_files=["allowed_mod.py"]
+        p4 = self._commit_governed_stage(
+            rid,
+            "S4_ROADMAP_PROPOSAL",
+            "google_gemini",
+            "gemini-test",
+            {"target_files": ["allowed_mod.py"], "steps": [{"file": "allowed_mod.py"}]},
         )
-        brujula_state.save_state_packet(rid, "S5_ADVERSARIAL_AUDIT", {"verdict": "APPROVED"})
-        brujula_state.transition_run(rid, "S6_FRUGAL_EXECUTION", actor="aud", provider="openai_gpt")
+        brujula_state.transition_run(
+            rid,
+            "S5_ADVERSARIAL_AUDIT",
+            actor="t",
+            provider="google_gemini",
+            model="gemini-test",
+            packet_sha256=p4["payload_sha256"],
+            roadmap_sha256=p4["payload_sha256"],
+            target_files=["allowed_mod.py"],
+        )
+        p5 = self._commit_governed_stage(
+            rid,
+            "S5_ADVERSARIAL_AUDIT",
+            "ollama",
+            "qwen-test",
+            {"verdict": "APPROVED", "severity_max": "NONE"},
+        )
+        brujula_state.transition_run(
+            rid,
+            "S6_FRUGAL_EXECUTION",
+            actor="aud",
+            provider="ollama",
+            model="qwen-test",
+            packet_sha256=p5["payload_sha256"],
+        )
         brujula_state.register_persistent_scope_grant("JZ-062", str(self.fake_repo), [str(self.fake_repo / "allowed_mod.py")])
 
         # Dentro del alcance aprobado -> allow inmediato sin pedir confirmación

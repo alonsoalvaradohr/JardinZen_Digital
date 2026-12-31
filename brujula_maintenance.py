@@ -85,7 +85,7 @@ def _roots(a: Path, b: Path) -> tuple[Path, Path]:
 
 
 def _inventory(names) -> tuple[str,...]:
-    if not isinstance(names,(tuple,list,dict)) or len(names)!=len(set(names)) or set(names) not in (set(KERNEL_FILES),set(RELEASE_FILES)):
+    if not isinstance(names,(tuple,list,dict)) or not names or len(names)!=len(set(names)) or not set(names)<=set(RELEASE_FILES):
         raise RuntimeError("[BRUJULA MAINTENANCE] Inventario fuera del alcance autorizado.")
     return tuple(n for n in RELEASE_FILES if n in names)
 
@@ -139,9 +139,9 @@ def stage_candidate(repo_root: Path, candidate_dir: Path, files: Optional[List[s
     repo_root,candidate_dir=_roots(repo_root,candidate_dir)
     optional=_plain(repo_root/CODEX_TRANSPORT_FILE)
     target_list=_inventory(files if files is not None else (RELEASE_FILES if include_codex_transport or optional.exists() else KERNEL_FILES))
-    if optional.exists() and CODEX_TRANSPORT_FILE not in target_list:raise RuntimeError("No omitir módulo existente")
-    for rel in KERNEL_FILES:
-        if not _plain(repo_root/rel).is_file():raise FileNotFoundError(rel)
+    if files is None and optional.exists() and CODEX_TRANSPORT_FILE not in target_list:raise RuntimeError("No omitir módulo existente")
+    for rel in target_list:
+        if rel!=CODEX_TRANSPORT_FILE and not _plain(repo_root/rel).is_file():raise FileNotFoundError(rel)
     _new_dir(candidate_dir)
     manifest={}
     for rel in target_list:
@@ -187,7 +187,7 @@ def validate_candidate(candidate_dir: Path) -> Dict[str,Any]:
         except SyntaxError as exc:errors.append(f"SyntaxError en {rel}:{exc.lineno}: {exc.msg}")
         checked+=1
     # Keep the original complete core hash map when optional file is absent, so owner can complete it later.
-    if set(KERNEL_FILES)<=set(manifest):meta["files"]=manifest
+    if set(target_list)<=set(manifest):meta["files"]=manifest
     meta.update(validated=not errors and set(manifest)==set(target_list),validated_at=_utc_stamp(),validation_errors=errors)
     _plain(candidate_dir/"candidate_manifest.json").write_text(json.dumps(meta,indent=2,ensure_ascii=False),encoding="utf-8")
     return {"ok":meta["validated"],"checked":checked,"errors":errors,"candidate_dir":str(candidate_dir)}
@@ -199,9 +199,9 @@ def backup_kernel(repo_root: Path, backup_dir: Path, *, promotion_files: Optiona
     optional=_plain(repo_root/CODEX_TRANSPORT_FILE)
     target_list=_inventory(promotion_files if promotion_files is not None else (RELEASE_FILES if optional.exists() else KERNEL_FILES))
     if promotion_files is not None:_hash_map(promotion_files)
-    if optional.exists() and CODEX_TRANSPORT_FILE not in target_list:raise RuntimeError("No omitir módulo existente")
-    for rel in KERNEL_FILES:
-        if not _plain(repo_root/rel).is_file():raise FileNotFoundError(rel)
+    if promotion_files is None and optional.exists() and CODEX_TRANSPORT_FILE not in target_list:raise RuntimeError("No omitir módulo existente")
+    for rel in target_list:
+        if rel!=CODEX_TRANSPORT_FILE and not _plain(repo_root/rel).is_file():raise FileNotFoundError(rel)
     _new_dir(backup_dir);manifest={};absent=[]
     for rel in target_list:
         src=_plain(repo_root/rel)

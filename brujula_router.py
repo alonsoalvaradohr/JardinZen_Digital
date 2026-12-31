@@ -173,9 +173,14 @@ def collect_ollama_pool(mem_info: Optional[Dict[str, float]] = None, *, discover
     mem = mem_info or get_system_memory_status()
     free_ram = mem.get("free_ram_gb")
     if not discovery_only and (not _nonnegative(free_ram) or free_ram < MIN_FREE_RAM_FOR_LOCAL_LLM_GB):
+        reason = (
+            f"RAM libre {free_ram:.2f} GB < {MIN_FREE_RAM_FOR_LOCAL_LLM_GB:.2f} GB (protegida en ruteo legado)"
+            if _nonnegative(free_ram)
+            else f"RAM libre desconocida (< {MIN_FREE_RAM_FOR_LOCAL_LLM_GB:.2f} GB requerido; protegida en ruteo legado)"
+        )
         return {
             "available": False,
-            "reason": "RAM libre desconocida o protegida en ruteo legado",
+            "reason": reason,
             "installed_models": [],
             "windows": [],
         }

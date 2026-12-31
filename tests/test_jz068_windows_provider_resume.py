@@ -193,7 +193,7 @@ class TestGovernedS4Resume(unittest.TestCase):
                 evidence_file=["services/VisionNode/docs/audit.md"],
             ))
         self.assertEqual(result, 0)
-        drive.assert_called_once_with(run_id, self.repo.resolve())
+        drive.assert_called_once_with(run_id, self.repo.resolve(), refresh_quota=False)
         self.assertEqual(brujula_state.get_run(run_id)["state"], "S4_ROADMAP_PROPOSAL")
         s2 = brujula_state.get_state_packet(run_id, "S2_LOCAL_EVIDENCE")["payload"]
         supplemental = s2["supplemental_evidence"]
@@ -219,26 +219,69 @@ class TestGovernedS4Resume(unittest.TestCase):
 
     def test_resume_s5_retries_timed_out_audit_without_state_advance(self) -> None:
         run_id = self.make_s4_run()
-        roadmap = {"target_files": ["allowed.py"], "steps": [{"file": "allowed.py"}]}
-        proposal = brujula_state.save_state_packet(run_id, "S4_ROADMAP_PROPOSAL", roadmap, input_fingerprint="iter_1")
-        con = brujula_state.connect_factory_db()
-        with con:
-            con.execute("UPDATE factory_runs SET proposer_provider=? WHERE run_id=?", ("openai_gpt", run_id))
-        con.close()
-        brujula_state.transition_run(
-            run_id,
-            "S5_ADVERSARIAL_AUDIT",
-            actor="test_s4",
-            provider="openai_gpt",
-            model="codex-test",
-            packet_sha256=proposal["payload_sha256"],
-            roadmap_sha256=proposal["payload_sha256"],
-            target_files=roadmap["target_files"],
-        )
+        roadmap = {"target_files": ["docs/ticket.md"], "steps": [{"file": "docs/ticket.md"}]}
+        run = brujula_state.get_run(run_id)
+        self.assertTrue(brujula_state.claim_stage_dispatch(
+            run_id, "S4_ROADMAP_PROPOSAL", "iter_1", run["updated_at"], int(run["audit_iter"]), "codex-test", provider_family="openai_gpt"
+        ))
+        self.assertTrue(brujula_state.mark_stage_dispatched(
+            run_id, "S4_ROADMAP_PROPOSAL", "iter_1", run["updated_at"], int(run["audit_iter"])
+        ))
+        dummy_receipt = {
+            "model_id": "codex-test",
+            "provider_family": "openai_gpt",
+            "input_sha256": "iter_1",
+            "status": "SUCCESS",
+            "attempt_count": 1,
+            "tool_events_count": 0,
+        }
+        with mock.patch.object(brujula_state, "_strict_codex_receipt_authorized", return_value=True):
+            proposal = brujula_state.commit_stage_result(
+                run_id,
+                "S4_ROADMAP_PROPOSAL",
+                "iter_1",
+                run["updated_at"],
+                int(run["audit_iter"]),
+                "openai_gpt",
+                "codex-test",
+                roadmap,
+                transport_receipt=dummy_receipt,
+            )
+            con = brujula_state.connect_factory_db()
+            with con:
+                con.execute("UPDATE factory_runs SET proposer_provider=? WHERE run_id=?", ("openai_gpt", run_id))
+            con.close()
+            brujula_state.transition_run(
+                run_id,
+                "S5_ADVERSARIAL_AUDIT",
+                actor="test_s4",
+                provider="openai_gpt",
+                model="codex-test",
+                packet_sha256=proposal["payload_sha256"],
+                roadmap_sha256=proposal["payload_sha256"],
+                target_files=roadmap["target_files"],
+            )
 
-        auditor = {"provider_family": "google_gemini", "model_id": "gemini-test", "cli": "agy", "effort": "low"}
-        with mock.patch.object(brujula_router, "collect_all_quota_pools", return_value={}), \
-             mock.patch.object(brujula_router, "select_model_for_state", return_value={
+        auditor = {
+            "provider_family": "google_gemini",
+            "model_id": "gemini-test",
+            "cli": "ollama",
+            "effort": "low",
+            "context_limit": 30000,
+            "reserved_output_tokens": 2048,
+        }
+        policy = {
+            "run_id": run_id,
+            "resources": {"manual_paused": False},
+            "evidence_consent": {"S4_ROADMAP_PROPOSAL": [], "S5_ADVERSARIAL_AUDIT": []},
+            "budgets": {"S5_ADVERSARIAL_AUDIT": {"max_input_bytes": 24000, "max_total_tokens": 30000, "reserved_output_tokens": 2048}},
+            "dispatch_deadline_utc": "2099-01-01T00:00:00Z",
+        }
+        with mock.patch.object(brujula_router, "load_stage_policy", return_value=policy), \
+             mock.patch.object(brujula_router, "assert_dispatch_time", return_value=None), \
+             mock.patch.object(brujula_router, "external_continue", return_value=True), \
+             mock.patch.object(brujula_factory, "_approved_stage_input", side_effect=lambda v, *a, **kw: v), \
+             mock.patch.object(brujula_factory, "_select_or_wait", return_value={
                  "selected": auditor, "degraded_single_family": False,
              }), \
              mock.patch.object(brujula_factory, "invoke_structured_llm", side_effect=TimeoutError("review timeout")):
