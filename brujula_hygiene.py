@@ -52,6 +52,10 @@ ONTOLOGY_CATEGORIES: Dict[str, str] = {
 }
 
 ROOT_CODE_FILES = {
+    "harness_contract.py",
+    "hh01_cache_a.py",
+    "hh01_s3.py",
+    "hh01_scoped_retrieval.py",
     "backup_manager.py",
     "brain.py",
     "brujula_controller.py",
@@ -109,10 +113,21 @@ GOVERNANCE_LINE_CAPS: Dict[str, int] = {
 }
 
 ROOT_DOC_FILES = {
+    "MASTER.md",
+    "LICENSE",
+    "CITATION.cff",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    ".github/PULL_REQUEST_TEMPLATE.md",
     "README.md",
 }
 
 ROOT_CONFIG_FILES = {
+    ".gitmodules",
+    "config.example.json",
+    "integrations/Brujula-AI-Orchestrator",
+    ".github/ISSUE_TEMPLATE/bug_report.yml",
+    ".github/ISSUE_TEMPLATE/feature_request.yml",
     ".gitignore",
     "config.json",
     "requirements-brain.txt",
