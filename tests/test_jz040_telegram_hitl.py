@@ -363,9 +363,9 @@ class TestJZ040TelegramHITL(unittest.TestCase):
         self.assertTrue(status["ok"])
         self.assertTrue(status["enabled"])
         self.assertEqual(status["allowed_users_count"], 2)
-        # Token preview enmascarado
-        self.assertIn("...", status["bot_token_preview"])
-        self.assertNotIn("ABCdefGHIjklMNOpqrsTUVwxyz", status["bot_token_preview"])
+        # La API expone solo presencia; ni siquiera devuelve un fragmento del token.
+        self.assertTrue(status["bot_token_configured"])
+        self.assertNotIn("bot_token_preview", status)
 
 
 if __name__ == "__main__":

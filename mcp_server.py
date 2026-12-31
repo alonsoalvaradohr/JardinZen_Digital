@@ -31,6 +31,7 @@ import inventario
 import jardinero
 import grafo_simbolico
 import hardware_gates
+import brujula_controller
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "jardinzen-brujula-mcp"
@@ -204,6 +205,10 @@ TOOLS = [
                     "type": "string",
                     "enum": ["write_file", "append_file", "transplant_maceta"],
                     "description": "Tipo de mutación solicitada."
+                },
+                "project": {
+                    "type": "string",
+                    "description": "Clave canónica opcional del proyecto para aplicar la política BRÚJULA por proyecto."
                 },
                 "target_path": {
                     "type": "string",
@@ -446,22 +451,36 @@ TOOLS = [
 ]
 
 
+# Por defecto "content-length" para llamadas directas in-process de suites legacy (JZ-028);
+# en stdio real (`main()`), auto-negocia "ndjson" cuando el cliente envía '{...}\n' (agy, codex, claude).
+_WIRE_FRAMING = "content-length"
+
+
 def send_response(req_id: Any, result: Any = None, error: Any = None) -> None:
     resp: Dict[str, Any] = {"jsonrpc": "2.0", "id": req_id}
     if error is not None:
         resp["error"] = error
     else:
         resp["result"] = result
-    out = json.dumps(resp, ensure_ascii=False)
+    # Garantizar una sola línea compacta sin saltos embebidos (requisito estricto MCP NDJSON)
+    out = json.dumps(resp, ensure_ascii=False, separators=(",", ":"))
     encoded = out.encode("utf-8")
-    header = f"Content-Length: {len(encoded)}\r\n\r\n".encode("ascii")
-    # Si stdout tiene buffer (entorno real de consola/proceso), usar buffer binario para evitar doblar \r en Windows
-    if hasattr(sys.stdout, "buffer"):
-        sys.stdout.buffer.write(header + encoded)
-        sys.stdout.buffer.flush()
+    if _WIRE_FRAMING == "content-length":
+        payload = f"Content-Length: {len(encoded)}\r\n\r\n".encode("ascii") + encoded
+        if hasattr(sys.stdout, "buffer"):
+            sys.stdout.buffer.write(payload)
+            sys.stdout.buffer.flush()
+        else:
+            sys.stdout.write(payload.decode("utf-8"))
+            sys.stdout.flush()
     else:
-        sys.stdout.write(header.decode("ascii") + out)
-        sys.stdout.flush()
+        payload = encoded + b"\n"
+        if hasattr(sys.stdout, "buffer"):
+            sys.stdout.buffer.write(payload)
+            sys.stdout.buffer.flush()
+        else:
+            sys.stdout.write(out + "\n")
+            sys.stdout.flush()
 
 
 def validate_path_security(path_str: str, allowed_roots: List[Path]) -> Tuple[bool, Optional[Path], str]:
@@ -495,18 +514,16 @@ def validate_path_security(path_str: str, allowed_roots: List[Path]) -> Tuple[bo
 
 def _connect_brain_readonly(brain_db: str) -> sqlite3.Connection:
     """
-    Conecta en modo lectura a brain.sqlite3 con timeout y fallback a immutable=1
-    cuando un WAL masivo o contención de bloqueos impide abrir el archivo inmediatamente.
+    Conecta en modo lectura segura (?mode=ro, sin immutable=1 para evitar SQLITE_CORRUPT
+    ante escrituras/purgas) limitando RAM (cache_size <= 16 MB, mmap_size=0).
     """
-    try:
-        con = sqlite3.connect(f"file:{brain_db}?mode=ro", uri=True, timeout=2.0)
-        con.row_factory = sqlite3.Row
-        con.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
-        return con
-    except sqlite3.OperationalError:
-        con = sqlite3.connect(f"file:{brain_db}?immutable=1", uri=True)
-        con.row_factory = sqlite3.Row
-        return con
+    con = sqlite3.connect(f"file:{Path(brain_db).as_posix()}?mode=ro", uri=True, timeout=15.0)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA busy_timeout=15000")
+    con.execute("PRAGMA query_only=ON")
+    con.execute("PRAGMA cache_size=-16000")
+    con.execute("PRAGMA mmap_size=0")
+    return con
 
 
 def handle_get_entity(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -844,6 +861,16 @@ def handle_ingest_change(args: Dict[str, Any]) -> Dict[str, Any]:
 
     if not ticket or not agent_id or not client_name or not operation:
         return {"status": "error", "error": "ticket, agent_id, client_name y operation son obligatorios."}
+
+    project = args.get("project")
+    if project is not None and (not isinstance(project, str) or not project.strip()):
+        return {"status": "error", "error": "project debe ser una clave no vacía cuando se especifica."}
+    try:
+        permission = brujula_controller.status(project=project, repo_root=HERE)["permission"]
+    except Exception as exc:
+        return {"status": "error", "error": f"Controlador JZ-069 no disponible; mutación denegada: {type(exc).__name__}"}
+    if permission["effective"] == "READ_ONLY":
+        return {"status": "error", "error": "Mutación denegada: permiso efectivo READ_ONLY en el controlador JZ-069."}
 
     # Operación: trasplante gobernado desde 00_MACETA hacia JardinZen
     if operation == "transplant_maceta":
@@ -1591,49 +1618,48 @@ def handle_request(req: Dict[str, Any]) -> None:
 
 
 def main() -> None:
-    buffer = b""
+    global _WIRE_FRAMING
     while True:
         line = sys.stdin.buffer.readline()
         if not line:
             break
-        buffer += line
-        if b"\r\n\r\n" in buffer or b"\n\n" in buffer:
-            header_part, rest = buffer.split(b"\n\n" if b"\n\n" in buffer else b"\r\n\r\n", 1)
-            content_length = None
-            for h in header_part.splitlines():
-                if h.lower().startswith(b"content-length:"):
-                    try:
-                        content_length = int(h.split(b":", 1)[1].strip())
-                    except ValueError:
-                        pass
-            if content_length is not None:
-                body = rest
-                while len(body) < content_length:
-                    chunk = sys.stdin.buffer.read(content_length - len(body))
-                    if not chunk:
-                        break
-                    body += chunk
-                buffer = body[content_length:]
-                try:
-                    req = json.loads(body[:content_length].decode("utf-8"))
-                    handle_request(req)
-                except Exception as exc:
-                    send_response(None, error={"code": -32700, "message": str(exc)})
-            else:
-                try:
-                    req = json.loads(header_part.strip().decode("utf-8"))
-                    handle_request(req)
-                except Exception:
-                    pass
-                buffer = rest
-        elif buffer.strip().startswith(b"{") and buffer.strip().endswith(b"}"):
-            # Fallback para framing delimitado por línea simple
+        stripped = line.strip()
+        if not stripped:
+            continue
+
+        # Caso 1: Framing NDJSON estándar MCP (agy, codex, claude envían '{...}\n' por línea)
+        if stripped.startswith(b"{"):
+            _WIRE_FRAMING = "ndjson"
             try:
-                req = json.loads(buffer.strip().decode("utf-8"))
-                buffer = b""
+                req = json.loads(stripped.decode("utf-8"))
                 handle_request(req)
-            except Exception:
-                pass
+            except Exception as exc:
+                send_response(None, error={"code": -32700, "message": str(exc)})
+            continue
+
+        # Caso 2: Framing con cabeceras HTTP/LSP ('Content-Length: N\r\n\r\n')
+        if stripped.lower().startswith(b"content-length:"):
+            _WIRE_FRAMING = "content-length"
+            try:
+                content_length = int(stripped.split(b":", 1)[1].strip())
+            except ValueError:
+                continue
+            # Consumir cabeceras restantes hasta línea vacía
+            while True:
+                hdr_line = sys.stdin.buffer.readline()
+                if not hdr_line or hdr_line in (b"\r\n", b"\n"):
+                    break
+            body = b""
+            while len(body) < content_length:
+                chunk = sys.stdin.buffer.read(content_length - len(body))
+                if not chunk:
+                    break
+                body += chunk
+            try:
+                req = json.loads(body[:content_length].decode("utf-8"))
+                handle_request(req)
+            except Exception as exc:
+                send_response(None, error={"code": -32700, "message": str(exc)})
 
 
 if __name__ == "__main__":

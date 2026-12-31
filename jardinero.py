@@ -704,6 +704,9 @@ def get_contextual_proposal(src, sample, rt, cfg, db=None, is_structural_fallbac
 
         # 3. Consultar Second Brain con brain.search (JZ-024 / JZ-026 / JZ-034)
         brain_hits = []
+        classify_model = cfg.get('classify_model', 'qwen2.5:3b')
+        classifier_enabled = str(classify_model).strip().casefold() not in {'', 'none', 'off', 'disabled'}
+        brain_search_mode = 'hybrid' if classifier_enabled else None
         try:
             import brain
             # Extracción informada de términos clave y encabezados del sample
@@ -744,7 +747,11 @@ def get_contextual_proposal(src, sample, rt, cfg, db=None, is_structural_fallbac
                 query_parts.append(' '.join(informative_words[:6]))
             query_str = ' '.join(query_parts)[:200].strip()
 
-            b_res = brain.search(query_str, limit=4, mode='hybrid')
+            b_res = (
+                brain.search(query_str, limit=4, mode=brain_search_mode)
+                if brain_search_mode
+                else {"status": "ok", "results": []}
+            )
             if b_res.get('status') == 'ok' and b_res.get('results'):
                 for hit in b_res['results']:
                     brain_hits.append({
@@ -759,8 +766,7 @@ def get_contextual_proposal(src, sample, rt, cfg, db=None, is_structural_fallbac
         context_evidence['brain_hits'] = brain_hits
 
         # 4. Clasificación estructurada con Ollama (si disponible) o heurística
-        models = installed_models()
-        classify_model = cfg.get('classify_model', 'qwen2.5:3b')
+        models = installed_models() if classifier_enabled else set()
         if classify_model in models and sample.strip():
             verdict = llm_classify(path, sample, classify_model, context=context_evidence)
         else:

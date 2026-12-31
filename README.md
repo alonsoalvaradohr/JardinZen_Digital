@@ -1,179 +1,269 @@
 <div align="center">
 
-<h1>🌱 Jardín Zen Digital</h1>
+# 🌱 Jardín Zen Digital
 
-<h3>Un mapa vivo de los proyectos y documentos de tu computadora.</h3>
+### Organización local, memoria verificable y ejecución gobernada con BRÚJULA
 
-<p>Un organizador local que convierte repositorios, carpetas y archivos en un jardín navegable. Explora el mapa, consulta documentos con IA local y revisa la evidencia antes de decidir cómo organizar.</p>
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](LICENSE)
+[![Python: 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
+[![Database: SQLite FTS5 + Vector](https://img.shields.io/badge/SQLite-FTS5%20%2B%20Vector-003B57.svg)](brain.py)
+[![Inference: Ollama Local](https://img.shields.io/badge/Ollama-Local%20Only-black.svg)](https://ollama.com/)
+[![Protocol: MCP v3.0 BRÚJULA](https://img.shields.io/badge/MCP-v3.0%20BRÚJULA-orange.svg)](MASTER.md)
+[![Citation: CITATION.cff](https://img.shields.io/badge/Citation-CITATION.cff-yellow.svg)](CITATION.cff)
 
-<p><strong>Windows 11 · Python · SQLite · Ollama · interfaz local</strong></p>
+*Encuentra el origen de un archivo, comprende sus relaciones y revisa la evidencia antes de autorizar un cambio.*
+
+---
 
 </div>
 
-> [!IMPORTANT]
-> **Hay dos operaciones independientes.** El visor puede recorrer metadatos y crear un índice RAW/RAG local. El organizador automático trabaja solo con archivos que coloques expresamente en `00_MACETA`; al ejecutar `INICIAR.cmd`, el primer lote puede mover archivos de esas macetas. La exploración de discos C:, D: y E: no mueve ni renombra los archivos que encuentra.
+## 1. Qué hace el proyecto
 
-## ¿Qué hace?
+**[Documento maestro de BRÚJULA AI Factory](MASTER.md)** · [Estado por versión](STATE.md) · [Hoja de ruta](ROADMAP.md)
 
-Jardín Zen Digital combina un organizador físico de macetas con un mapa consultable del equipo. La interfaz local muestra parcelas, árboles, módulos, arbustos y documentos; el motor guarda sus índices y el avance de trabajos largos en SQLite.
+**[HH-01 · Ciclo obligatorio del Hard Harness](docs/HARNESS.md).** Un pedido desde Telegram, Jardín o PowerShell conserva el mismo ticket. Dos investigaciones alimentan un plan con auditoría independiente. Un vigilante controla el alcance mientras se ejecutan y verifican las fases. El cierre exige comprobar la integración y la entrega.
 
-| Parte | Función | Estado del proyecto |
-|---|---|---|
-| **Visor local y daemon** | Explorar la arboleda, consultar trabajos, revisar el macetero y monitorear la trazabilidad BRÚJULA. | Disponible en `127.0.0.1:8765` (`localhost:8765`, alias opcional `jardin-zen.test:8765`) con tarea de logon `JardinZen_Visor`. |
-| **Mapa de metadatos** | Registrar rutas, nombres, formatos, tamaños, fechas y errores de acceso. | Línea base creada en C:, D: y E: (3,415,257 entradas). No lee el contenido. |
-| **Catálogo del jardín** | Reconocer raíces Git, módulos y grupos de manifiestos sin llamar “proyecto” a cada `package.json`. | Mapa recatalogado: raíces Git confirmadas, módulos y arbustos candidatos en revisión. |
-| **Cerebro RAW/RAG y búsqueda híbrida** | Extraer formatos compatibles, buscar con FTS5 BM25 escalonado + coincidencia simbólica + embeddings locales (`sqlite-vec` + RRF k=60), calibración estricta de abstención y confianza. | Job 1 completado y reconciliado sobre el universo elegible de C:/D:/E:; evaluado con 50 consultas ground truth (`Recall@5` = 88.9%, abstención = 100%, MRR@5 = 0.8611). |
-| **Organizador de macetas y gobernanza** | Proponer nombre/destino contextual con evidencia del Second Brain y feedback humano (`decision_history`) para elementos en `00_MACETA`. | Operación separada con cola `REVIEW` gobernable, transacciones SHA-256 y `undo`. |
-| **Harness BRÚJULA (MCP + Higiene)** | Servidor MCP stdio (`mcp_server.py`), skills para agentes locales y validador de higiene por commit (`brujula_hygiene.py`). | Activo en modo local-first, anti-traversal y sin llamadas remotas con datos privados. |
+El [validador de trazas](harness_contract.py) se prueba en aislamiento. La integración de los tres canales y la activación productiva siguen pendientes.
 
-Los conteos del catálogo son una instantánea del mapa más reciente, no estadísticas sincronizadas con GitHub. El índice personal y sus documentos nunca se suben con este repositorio.
+Jardín Zen Digital organiza archivos y proyectos en un mapa navegable. El inventario registra metadatos. El Second Brain recupera contenido autorizado y permite contrastarlo con sus fuentes. El organizador físico trabaja por separado dentro de las macetas autorizadas. Consulta [AGENTS.md](AGENTS.md) antes de ejecutar lotes.
 
-## La metáfora también define la estructura
+La meta es delegar una tarea desde Terreno, la terminal o un canal autorizado y recuperar un resultado verificable, reversible y ligado a una versión. La arquitectura completa, las interfaces MCP y las métricas de aceptación descritas aquí son objetivos de integración. Su presencia en un diagrama no certifica que estén disponibles en este checkout.
 
-| Jardín | En el sistema | Evidencia que lo respalda |
-|---|---|---|
-| **Parcela / oasis** | Volumen o espacio organizativo | Raíz y ubicación registradas |
-| **Árbol** | Repositorio con raíz Git identificada | Marcador Git y metadatos del repositorio |
-| **Rama** | Módulo o subdirectorio estructural | Jerarquía y manifiestos observados |
-| **Arbusto** | Grupo documental o manifiestos sin raíz Git | Candidato pendiente de revisión |
-| **Hoja** | Archivo | Ruta, metadatos y, si aplica, texto extraído |
-| **Raíz / vínculo** | Relación entre entidades | Se etiqueta como hecho, referencia o sugerencia |
-| **Flor / fruto / hongo** | Artefacto, resultado o caso especial | Tipo y procedencia; no se asigna por decoración |
+### Orquestador externo opcional
 
-El nombre de una carpeta sirve para buscar, pero no basta para decidir qué contiene. Una ruta bajo un árbol Git acredita pertenencia estructural; una coincidencia de nombre o similitud vectorial solo aporta un candidato. El sistema debe mostrar esa diferencia.
-
-## Cómo funciona
-
-```mermaid
-flowchart LR
-  subgraph map[Mapa del equipo — C: D: E:]
-    roots[Raíces físicas] --> inv[Inventario de metadatos]
-    inv --> catalog[Catálogo: árboles, ramas y arbustos]
-    roots --> extract[Extracción local de formatos compatibles]
-    extract --> raw[(RAW comprimido + procedencia)]
-    extract --> fts[(SQLite FTS5)]
-    extract --> chunks[Fragmentos]
-    chunks --> embed[Embeddings Ollama local]
-    embed --> vec[(sqlite-vec)]
-    fts --> rag[Recuperación híbrida]
-    vec --> rag
-    rag --> visor[Visor y preguntas locales]
-    catalog --> notes[Notas Markdown compactas]
-    rag --> visor
-  end
-  subgraph organize[Organización física — opt-in]
-    pots[00_MACETA en Descargas / Escritorio] --> classify[Clasificación de lote]
-    classify --> backup[Respaldo + verificación]
-    backup --> destination[JardinZen / destino aprobado]
-  end
-```
-
-El mapa, la extracción y el organizador son trabajos distintos. Los procesos de inventario y RAW/RAG conservan sus cursores en bases locales; no dependen de que una conversación siga abierta. Ollama recibe solicitudes en `127.0.0.1:11434`.
-
-## Inicio rápido
-
-### Abrir el visor sin iniciar trasplantes
-
-1. Usa Windows 11 y Python 3.10 o posterior.
-2. Clona el repositorio y entra a su carpeta:
-
-   ```powershell
-   git clone https://github.com/alonsoalvaradohr/JardinZen_Digital.git
-   cd JardinZen_Digital
-   ```
-
-3. Abre el visor:
-
-   ```powershell
-   .\ABRIR_JARDIN.cmd
-   ```
-
-4. Visita [http://127.0.0.1:8765](http://127.0.0.1:8765).
-
-El visor no ejecuta un lote de organización. En una instalación nueva, usa **Iniciar mapa** para crear el inventario local; luego **Descubrir árboles** para generar el catálogo. Esos pasos leen metadatos, no el contenido de los documentos.
-
-### Activar RAW/RAG local
-
-Instala Ollama y los modelos requeridos si aún no están disponibles:
+[Brujula-AI-Orchestrator](https://github.com/alonsoalvaradohr/Brujula-AI-Orchestrator) conserva su repositorio privado y su propio historial. Jardín lo referencia mediante un [submódulo Git](.gitmodules) fijado por commit. El uso local básico funciona sin descargarlo. El clon normal del paso 1 no requiere acceso al orquestador.
 
 ```powershell
+# Consultar la revisión fijada en Jardín
+git ls-tree HEAD -- integrations/Brujula-AI-Orchestrator
+
+# Solo con acceso autorizado al repositorio privado
+git submodule update --init --checkout -- integrations/Brujula-AI-Orchestrator
+git submodule status -- integrations/Brujula-AI-Orchestrator
+```
+
+Descargar la dependencia no activa Telegram, Hard Harness ni la indexación de archivos privados. El [documento maestro](MASTER.md) define el contrato, el aislamiento de datos, la actualización del puntero y las pruebas conjuntas.
+
+## 2. Arquitectura MemGPT + BRÚJULA
+
+El flujo operativo distribuye la carga entre la ventana de contexto de los modelos y los estratos de persistencia durables en SQLite:
+
+```mermaid
+flowchart TD
+    subgraph L0["L0: Working Context (Chat Activo)"]
+        LLM["Agente Local / IDE\n(Codex, Antigravity, Claude)"]
+        Prompt["Contexto Activo\n(&lt;40% ocupación)"]
+        LLM <--> Prompt
+    end
+
+    subgraph MCP["Servidor MCP BRÚJULA v3.0 (JSON-RPC 2.0 stdio)"]
+        Router["mcp_server.py\n(10 herramientas ACI)"]
+    end
+
+    subgraph L1["L1: Handoff Cache (Memoria Paginada)"]
+        Handoffs[("brujula_handoffs\nbrain.sqlite3\nResumen de 5 campos")]
+    end
+
+    subgraph L2["L2: Memoria Episódica & Semántica"]
+        FTS[("SQLite FTS5\n(raw_fts)")]
+        VEC[("sqlite-vec\n(vec_chunks)")]
+        Mutations[("agent_mutations\n& decision_history")]
+        RRF["Recuperación Híbrida\nRRF (k=60)"]
+        FTS <--> RRF
+        VEC <--> RRF
+    end
+
+    subgraph L3["L3: Inventario Físico & Sustrato Local"]
+        Inv[("inventario.sqlite3\nMetadatos de archivos")]
+        Catalog["Catálogo Estructural\n(Árboles, Ramas, Arbustos)"]
+        Pots["00_MACETA\n(Organización física opt-in)"]
+        Inv --> Catalog
+    end
+
+    subgraph Engine["Inferencia Local (Ollama)"]
+        Embed["qwen3-embedding:0.6b"]
+        Chat["qwen2.5:3b"]
+    end
+
+    LLM <--> Router
+    Router <-->|get_ticket_handoff / save_ticket_handoff| Handoffs
+    Router <-->|search_local_brain / ask_local_brain| RRF
+    Router <-->|ingest_change / record_feedback| Mutations
+    Router <-->|get_entity / get_evidence| Inv
+    RRF <--> Engine
+    Catalog -.-> Pots
+```
+
+---
+
+## 3. Estratos de Memoria y Módulos Principales
+
+| Estrato | Función y Persistencia | Módulos del Repositorio |
+|---|---|---|
+| **L0 — Working Context** | Ventana de conversación activa mantenida por debajo del 40% de saturación de contexto con cortacircuitos de seguridad. | [visor.html](visor.html) / [visor.py](visor.py) |
+| **L1 — Handoff Cache** | Paginación instantánea de estado entre chats. Permite reanudar tareas sin releer historiales completos. | [tickets/](tickets/) / [STATE.md](STATE.md) |
+| **L2 — Episódica / Semántica** | Base de conocimiento RAW/RAG con embeddings vectoriales, búsqueda full-text y registro durable de decisiones de agentes. | [brain.py](brain.py) / [propuestas.py](propuestas.py) |
+| **L3 — Inventario Físico** | Mapeo continuo del sistema de archivos local, detección de raíces Git y catálogo de módulos. | [inventario.py](inventario.py) / [proyectos.py](proyectos.py) / [jardinero.py](jardinero.py) |
+
+### Herramientas MCP BRÚJULA (`mcp_server.py`)
+
+Interfaz prevista para agentes compatibles con Model Context Protocol. Verifica la disponibilidad del servidor y las herramientas en tu versión antes de usarlas.
+
+| Herramienta MCP | Módulo Vinculado | Propósito Operativo |
+|---|---|---|
+| `search_local_brain` | [brain.py](brain.py) | Búsqueda híbrida ponderada (RRF $k=60$) combinando FTS5 y `sqlite-vec`. |
+| `ask_local_brain` | [brain.py](brain.py) | Síntesis generativa local con Ollama respaldada por citas verificables `[n]`. |
+| `get_entity` | [proyectos.py](proyectos.py) | Inspección de ontología de árboles Git, módulos y carpetas en el World Model. |
+| `get_evidence` | [inventario.py](inventario.py) | Inspección documental segura no bloqueante (`immutable=1`) de archivos. |
+| `record_feedback` | [propuestas.py](propuestas.py) | Registro durable de aprobación/rechazo humano en `decision_history`. |
+| `ingest_change` | [jardinero.py](jardinero.py) | Mutación de archivos con validación anti-path-traversal y hashes SHA-256. |
+| `open_code_window` | [inventario.py](inventario.py) | Lectura precisa de fragmentos de código ($\le 80$ líneas) con ofuscación de secretos. |
+| `save_ticket_handoff` | [brain.py](brain.py) | Registro durable L1 del resumen canónico de 5 líneas para continuidad de agentes. |
+| `get_ticket_handoff` | [brain.py](brain.py) | Recuperación del último estado de un ticket operativo. |
+| `inspect_scratch_log` | [inventario.py](inventario.py) | Inspección de colas de logs en staging sin saturar el contexto del agente. |
+
+---
+
+## 4. Metáfora Estructural del Jardín
+
+Jardín Zen Digital organiza el sistema de archivos a través de una ontología legible:
+
+| Término | Correlato en el Sistema | Evidencia Requerida |
+|---|---|---|
+| **Parcela / Oasis** | Volumen o espacio raíz de almacenamiento | Raíz de disco montada y registrada |
+| **Árbol** | Repositorio con raíz Git formal | Presencia de `.git/` y metadatos validados |
+| **Rama** | Módulo o subdirectorio arquitectónico | Jerarquía estructural y manifiestos reconocidos |
+| **Arbusto** | Colección documental sin raíz Git | Candidato evaluado pendiente de formalización |
+| **Hoja** | Archivo individual | Metadatos físicos y texto extraído en RAW |
+| **Flor / Fruto / Hongo** | Artefacto compilado o caso especial | Clasificación determinista por extensión y origen |
+
+---
+
+## 5. Quick Start Reproducible
+
+### Requisitos Previos
+
+- **Sistema Operativo:** Windows 10/11 (soporte Linux y macOS en desarrollo).
+- **Python:** Versión 3.10 o superior.
+- **Ollama:** Instancia local en ejecución en `http://127.0.0.1:11434`.
+
+### Paso 1: Clonar el Repositorio
+
+```bash
+git clone https://github.com/alonsoalvaradohr/JardinZen_Digital.git
+cd JardinZen_Digital
+```
+
+### Paso 2: Configuración del Entorno
+
+Copia la plantilla de configuración de ejemplo para inicializar tus parámetros locales:
+
+```bash
+cp config.example.json config.json
+```
+
+Contenido base de [config.example.json](config.example.json):
+```json
+{
+  "version": 1,
+  "classify_model": "qwen2.5:3b",
+  "embed_model": "qwen3-embedding:0.6b",
+  "min_confidence": 0.85,
+  "max_items_per_run": 30,
+  "max_item_bytes": 1500000000,
+  "max_backup_bytes": 1500000000,
+  "schedule_minutes": 60,
+  "external_roots": [],
+  "privacy": "strict_local",
+  "permissions": "only_pots_to_garden"
+}
+```
+
+### Paso 3: Descarga de Modelos e Instalación de Dependencias
+
+```bash
+# Modelos locales en Ollama
 ollama pull qwen3-embedding:0.6b
 ollama pull qwen2.5:3b
+
+# Dependencias Python de procesamiento vectorial
 python -m pip install -r requirements-brain.txt
 ```
 
-En el visor, pulsa **Iniciar / reanudar ingesta**. Puedes pausar o detener el trabajo y continuarlo después. Pregunta en el panel de cerebro local; si el texto aún no se ha procesado o no hay fragmentos pertinentes, la búsqueda debe indicarlo en vez de inventar una respuesta.
+### Paso 4: Iniciar el Visor Local
 
-El extractor admite una lista limitada de formatos de texto y documentos, incluidos Markdown, texto, código, CSV/JSON, HTML, PDF textual, DOCX, XLSX, PPTX y formatos OpenDocument. Límites de tamaño, exclusiones y estados de error se aplican por archivo. Imágenes sin OCR, PDF escaneados y formatos CAD no tienen extracción completa.
-
-### Detener servicios
-
-- `DETENER_JARDIN.cmd` detiene el visor local.
-- `DETENER.cmd` escribe el marcador `STOP`, que impide iniciar nuevos lotes del organizador. La tarea programada permanece registrada.
-- `REANUDAR.cmd` quita el marcador `STOP`; `EJECUTAR.cmd` inicia un lote manual.
-- El botón **Detener** del cerebro para la ingesta; su cursor queda guardado para reanudarla desde la interfaz.
-
-### Activar el organizador de macetas
-
-`INICIAR.cmd` es una operación distinta y puede **mover archivos**. Resuelve las carpetas reales de Descargas y Escritorio, crea dentro de cada una la maceta `00_MACETA`, prepara la configuración local, comprueba Ollama y los modelos y ejecuta un primer lote. Si el proceso puede registrar la tarea de Windows, programa lotes recurrentes cada 60 minutos. La configuración limita cada lote a 30 elementos.
-
-No ejecutes este instalador si solo quieres abrir el visor o indexar los discos. Revisa [las invariantes](AGENTS.md), `config.json` y el contenido de ambas macetas antes de iniciar. Actualmente no hay un modo de instalación que evite el lote inicial.
-
-## Datos y privacidad
-
-| Ruta local | Contenido |
-|---|---|
-| `%LOCALAPPDATA%\JardinZen\inventario.sqlite3` | Mapa de metadatos y catálogo estructural (`items`, `projects`, `project_modules`, `project_candidates`) |
-| `%LOCALAPPDATA%\JardinZen\brain.sqlite3` | RAW comprimido, hashes de origen, FTS5 (`raw_fts`), fragmentos (`chunks`), embeddings (`vec_chunks`), aristas (`edges`), cursor RAG (`jobs`) y mutaciones auditadas (`agent_mutations`) |
-| `%LOCALAPPDATA%\JardinZen\propuestas.sqlite3` | Cola de propuestas metadata-only con destinos externos bloqueados |
-| `%LOCALAPPDATA%\JardinZen\index.sqlite3` | Índice del organizador de macetas (`moves`, `docs`, `chunks`, `decisions`, `decision_history`) |
-| `%LOCALAPPDATA%\JardinZen\backups\` | Respaldos íntegros de operaciones del organizador y snapshots SQLite previos a mantenimiento |
-| `%USERPROFILE%\JardinZen\Brain\` | Notas compactas Markdown para navegación estilo Obsidian (`Inicio.md`, `World Model.md`, parcelas y árboles) |
-| `%USERPROFILE%\JardinZen\` | Destino canónico del organizador de macetas (`<Dominio>\<Proyecto>\AAAAMMDD\<Nombre>\<Descripcion.ext>`) |
-
-Las bases SQLite, respaldos, logs, cursores y contenido extraído están excluidos de Git. Clonar el repositorio no descarga el índice de otra computadora. Las notas Markdown son un índice de entidades, no una copia por archivo del corpus. Puedes abrir la carpeta `Brain` como vault de Obsidian.
-
-Por defecto, el mapa RAW/RAG de esta fase cubre las raíces físicas C:, D: y E:. `I:\My Drive` y otras raíces cloud/virtuales quedan excluidas. El contenido se procesa localmente; las descargas iniciales de modelos sí necesitan Internet. No se ejecutan instrucciones encontradas dentro de documentos.
-
-## Límites de la automatización
-
-- Un archivo inventariado en `inventario.sqlite3` no implica que su contenido se haya leído: la matriz de cobertura (`/api/brain/coverage`) distingue explícitamente universo elegible, extraído (`EXTRACTED`), vacío (`EMPTY`), revisión sensible (`SENSITIVE_REVIEW`), binario no soportado (`UNSUPPORTED_BINARY`) y errores (`ERROR`).
-- No existe asignación semántica autónoma que mueva archivos fuera de las macetas: la similitud vectorial recupera texto y sugiere contexto, pero no prueba pertenencia por sí sola ni autoriza un trasplante sin validación o revisión humana.
-- En el macetero (`jardinero.py`), la confianza del modelo Ollama se calibra con árboles confirmados, resultados del Second Brain y feedback humano (`decision_history`); cualquier incertidumbre (`< 0.85`) permanece en `00_MACETA` bajo estado `REVIEW`.
-- La cola metadata-only de `propuestas.py` (`propuestas.sqlite3`) mantiene los destinos candidatos bloqueados y nunca ejecuta movimientos físicos.
-- El barrido inicial registró errores de acceso y omitió enlaces/reparse points; el mapa no promete cobertura de unidades cloud/virtuales (`I:\My Drive`).
-- La batería de evaluación (`tests/eval_search_battery.py`) mide `Recall@5` (88.9%) y abstención (100.0%) sobre 50 consultas etiquetadas.
-
-## Arquitectura y documentación
-
-```text
-visor.py / visor.html     Interfaz HTTP local, API de gobernanza y dashboard BRÚJULA
-visor_daemon.py           Gestor de ciclo de vida del daemon (JardinZen_Visor) y salud local
-inventario.py             Mapa durable de metadatos (C:, D:, E:)
-proyectos.py              Catálogo estructural determinista del jardín (árboles, módulos, arbustos)
-brain.py                  Extracción RAW, FTS5, sqlite-vec, búsqueda híbrida RRF y cobertura
-propuestas.py             Cola explicable de propuestas metadata-only no mutantes
-jardinero.py              Organizador transaccional de macetas con propuestas contextuales y undo
-mcp_server.py             Servidor local MCP v2.0.0 (JSON-RPC 2.0 stdio) para agentes BRÚJULA
-brujula_hygiene.py        Validador determinista de higiene, clasificación, enlaces y secretos por commit
+En Windows:
+```powershell
+.\ABRIR_JARDIN.cmd
 ```
 
-| Documento | Pregunta que responde |
+O directamente mediante Python:
+```bash
+python visor.py
+```
+
+Abre tu navegador en [http://127.0.0.1:8765](http://127.0.0.1:8765) para explorar el mapa de conocimiento local y realizar consultas asistidas por IA.
+
+---
+
+## 6. Seguridad, Privacidad y Almacenamiento Local
+
+Toda la persistencia se realiza en bases de datos locales SQLite protegidas que nunca deben ser versionadas en Git:
+
+| Base de Datos / Directorio | Función Operativa |
 |---|---|
-| [Northstar](NORTHSTAR.md) | ¿Qué objetivo guía el producto? |
-| [World Model](WORLD_MODEL.md) | ¿Qué significa cada planta y qué evidencia valida sus vínculos? |
-| [Invariantes y operación](AGENTS.md) | ¿Qué está permitido, qué se protege y cómo se revierte? |
-| [Roadmap](ROADMAP.md) | ¿Qué fases existen y cuáles faltan? |
-| [Backlog](BACKLOG.md) | ¿Qué trabajo está priorizado? |
-| [Daemon y dominio local](docs/DAEMON_Y_DOMINIO_LOCAL.md) | ¿Cómo operan el auto-arranque del visor y el alias RFC 2606? |
-| [Higiene del repositorio](docs/HIGIENE_REPOSITORIO_BRUJULA.md) | ¿Cómo se clasifica cada ruta y cómo se valida cada commit sin LLM? |
-| [Auditoría JZ-019](audits/JZ-019-AUDITORIA.md) | ¿Qué se implementó en el cerebro RAW/RAG inicial y qué límites quedan? |
-| [Tickets](tickets/) | ¿Qué alcance y evidencia tiene cada fase? |
+| `%LOCALAPPDATA%\JardinZen\inventario.sqlite3` | Catálogo de metadatos de archivos y árboles estructurales. |
+| `%LOCALAPPDATA%\JardinZen\brain.sqlite3` | Almacén RAW, fragmentos de texto, índice FTS5 y vectores de similitud. |
+| `%LOCALAPPDATA%\JardinZen\propuestas.sqlite3` | Registro y cola de decisiones de clasificación pendientes. |
+| `%LOCALAPPDATA%\JardinZen\index.sqlite3` | Historial durable de decisiones (`decision_history`) y clasificaciones. |
+| `%LOCALAPPDATA%\JardinZen\backups\` | Respaldos de seguridad generados antes de cualquier trasplante físico. |
 
-## Contribuir
+> [!IMPORTANT]
+> Revisa [.gitignore](.gitignore) y el diff antes de publicar. Mantén fuera de Git bases locales, credenciales, respaldos y cachés.
 
-Este proyecto sigue un ticket por cambio. Antes de modificar el comportamiento, revisa `NORTHSTAR.md`, `WORLD_MODEL.md` y `AGENTS.md`; registra la decisión y su evidencia en el ticket correspondiente. No publiques datos personales, rutas, contenido extraído ni bases locales.
+---
 
-## Estado y licencia
+## 7. Roadmap & Help Wanted
 
-Jardín Zen Digital opera en producción local sobre el equipo del usuario con ingesta RAW/RAG reconciliada (JZ-019..JZ-026), búsqueda híbrida evaluada (JZ-024), macetero contextual gobernable (JZ-023/JZ-027), daemon de inicio de sesión con diagnóstico de alias RFC 2606 (JZ-025/JZ-029) y arnés de agentes e higiene continua BRÚJULA (JZ-028/JZ-030). La expansión a nuevas raíces externas (F2) y el grafo simbólico de imports/enlaces (F2/F5) continúan en evolución bajo gobernanza por tickets. El repositorio es privado y no contiene aún un archivo `LICENSE` público.
+Buscamos colaboradores de la comunidad open-source para expandir las capacidades del ecosistema:
+
+- [ ] **Soporte Multiplataforma Nativo (Linux & macOS):** Portar scripts `.cmd`/`.ps1` a bash/zsh estándar y adaptar rutas POSIX en escáneres de discos.
+- [ ] **Conectores de Embeddings Alternativos:** Soporte para Hugging Face Text Embeddings Inference (TEI), llama.cpp nativo y ONNX Runtime.
+- [ ] **Optimizaciones en el Visor (`127.0.0.1:8765`):** Visualización interactiva WebGL/3D para el grafo del World Model y streaming en tiempo real de consultas RRF.
+- [ ] **Evaluación Sistemática de Recuperación:** Benchmarking estandarizado de `Recall@5` y `MRR` con corpus de evaluación sintéticos locales.
+
+Revisa las pautas de contribución en [CONTRIBUTING.md](CONTRIBUTING.md) y el código de conducta en [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+---
+
+## 8. Documentación canónica
+
+- [Documento maestro](MASTER.md) — objetivo, arquitectura, límites, ciclo S0–S8 y certificación.
+
+- [Northstar del Proyecto](NORTHSTAR.md): Visión de producto y directrices de diseño.
+- [Modelo del Mundo (World Model)](WORLD_MODEL.md): Ontología de entidades y relaciones del jardín.
+- [Invariantes Operativas de Agentes](AGENTS.md): Reglas de seguridad para agentes autónomos.
+- [Auditoría del Sistema](audits/JZ-019-AUDITORIA.md): Resultados técnicos y benchmarks de ingesta.
+- [Historial de Tareas y Tickets](tickets/): Registro y trazabilidad de cambios por fase.
+
+---
+
+## 9. Citación y Licencia
+
+### Citación Académica
+
+Si utilizas la arquitectura de Jardín Zen Digital o el protocolo BRÚJULA en investigaciones o desarrollos técnicos, por favor cita el proyecto utilizando los metadatos en [CITATION.cff](CITATION.cff):
+
+```bibtex
+@software{jardinzen_digital_2026,
+  author = {Alvarado, Alonso},
+  title = {JardinZen Digital: Local-First AI OS & Knowledge Substrate},
+  year = {2026},
+  url = {https://github.com/alonsoalvaradohr/JardinZen_Digital},
+  license = {AGPL-3.0}
+}
+```
+
+### Licencia
+
+Distribuido bajo los términos de la licencia **GNU Affero General Public License v3.0**. Consulta el archivo [LICENSE](LICENSE) para más detalles.

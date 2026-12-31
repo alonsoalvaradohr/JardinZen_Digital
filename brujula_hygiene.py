@@ -52,22 +52,50 @@ ONTOLOGY_CATEGORIES: Dict[str, str] = {
 }
 
 ROOT_CODE_FILES = {
+    "harness_contract.py",
+    "hh01_cache_a.py",
+    "hh01_s3.py",
+    "hh01_scoped_retrieval.py",
+    "backup_manager.py",
     "brain.py",
+    "brujula_controller.py",
+    "brujula_factory.py",
+    "brujula_gate.py",
+    "brujula_gateway.py",
+    "brujula_maintenance.py",
+    "brujula_router.py",
+    "brujula_state.py",
     "brujula_telegram.py",
+    "jz_handoff.py",
+    "codex_isolated_transport.py",
+    "codex_quota.py",
+    "ollama_calibration.py",
+    "ollama_lifecycle.py",
+    "ollama_model_control.py",
+    "quota_status.py",
+    "scoped_ingest.py",
+    "testbench_ingress.py",
     "eval_search_battery.py",
     "grafo_simbolico.py",
     "hardware_gates.py",
     "inventario.py",
     "jardinero.py",
+    "jardinero_runner.py",
     "propuestas.py",
     "proyectos.py",
+    "resource_manager.py",
+    "terreno_graph.py",
     "visor.py",
     "visor_daemon.py",
+    "visor_watchdog.py",
+    "win_process.py",
 }
 
 ROOT_GOVERNANCE_FILES = {
     "AGENTS.md",
     "BACKLOG.md",
+    "CLAUDE.md",
+    "GEMINI.md",
     "NORTHSTAR.md",
     "ROADMAP.md",
     "STATE.md",
@@ -75,12 +103,31 @@ ROOT_GOVERNANCE_FILES = {
     "WORLD_MODEL.md",
 }
 
+GOVERNANCE_LINE_CAPS: Dict[str, int] = {
+    "AGENTS.md": 45,
+    "CLAUDE.md": 15,
+    "GEMINI.md": 15,
+    "STATE.md": 35,
+    "BACKLOG.md": 65,
+    "TASKS.md": 45,
+}
+
 ROOT_DOC_FILES = {
+    "MASTER.md",
+    "LICENSE",
+    "CITATION.cff",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    ".github/PULL_REQUEST_TEMPLATE.md",
     "README.md",
-    "PROMPT_DESPLIEGUE_VISOR.md",
 }
 
 ROOT_CONFIG_FILES = {
+    ".gitmodules",
+    "config.example.json",
+    "integrations/Brujula-AI-Orchestrator",
+    ".github/ISSUE_TEMPLATE/bug_report.yml",
+    ".github/ISSUE_TEMPLATE/feature_request.yml",
     ".gitignore",
     "config.json",
     "requirements-brain.txt",
@@ -135,7 +182,7 @@ def classify_path(rel_path: str) -> str:
 
     if norm in ROOT_CODE_FILES:
         return "producto/codigo"
-    if norm == "visor.html":
+    if norm == "visor.html" or norm.startswith("static/"):
         return "interfaz"
     if norm == "mcp_server.py":
         return "tooling/mcp"
@@ -211,7 +258,7 @@ def check_forbidden_files(files: List[str]) -> List[Dict[str, str]]:
                 "rule": "forbidden_extension",
                 "message": f"Extensión prohibida en Git ({suffix}): {rel}",
             })
-        elif rel.startswith("backups/") or rel.startswith("logs/") or rel.startswith("tmp/"):
+        elif rel.startswith("backups/") or rel.startswith("logs/") or rel.startswith("tmp/") or rel.startswith("scratch/"):
             issues.append({
                 "path": rel,
                 "rule": "forbidden_directory",
@@ -284,13 +331,20 @@ def check_markdown_links(repo_root: Path, files: List[str]) -> List[Dict[str, An
                 resolved_rel = (full.parent / target_path).resolve()
                 resolved_root = (repo_root / target_path).resolve()
                 if not resolved_rel.exists() and not resolved_root.exists():
-                    broken.append({
-                        "file": rel,
-                        "line": line_no,
-                        "target": target,
-                        "rule": "broken_markdown_link",
-                        "message": f"Enlace Markdown roto en {rel}:{line_no} -> '{target}'",
-                    })
+                    # Permitir resolución histórica hacia tickets/archived/ en auditorías selladas por SHA-256
+                    archived_ok = False
+                    if rel.startswith("audits/") and "tickets/active/" in target_path:
+                        alt_target = target_path.replace("tickets/active/", "tickets/archived/")
+                        if (full.parent / alt_target).resolve().exists() or (repo_root / alt_target).resolve().exists():
+                            archived_ok = True
+                    if not archived_ok:
+                        broken.append({
+                            "file": rel,
+                            "line": line_no,
+                            "target": target,
+                            "rule": "broken_markdown_link",
+                            "message": f"Enlace Markdown roto en {rel}:{line_no} -> '{target}'",
+                        })
     return broken
 
 
@@ -475,14 +529,22 @@ def check_markdown_governance(repo_root: Path, files: List[str]) -> List[Dict[st
             })
             continue
 
-        # 1. Documentos rectores en raíz
+        # 1. Documentos rectores en raíz y topes de densidad anti-bloat (BRÚJULA v4.0)
         if rel in ROOT_GOVERNANCE_FILES:
-            has_h1 = any(line.lstrip("\ufeff").startswith("# ") for line in stripped.splitlines())
+            lines_list = stripped.splitlines()
+            has_h1 = any(line.lstrip("\ufeff").startswith("# ") for line in lines_list)
             if not has_h1:
                 issues.append({
                     "file": rel,
                     "rule": "missing_h1_governance",
                     "message": f"Documento rector CRAIA sin encabezado principal '# ': {rel}",
+                })
+            max_lines = GOVERNANCE_LINE_CAPS.get(rel)
+            if max_lines is not None and len(lines_list) > max_lines:
+                issues.append({
+                    "file": rel,
+                    "rule": "governance_line_cap_exceeded",
+                    "message": f"Documento rector {rel} excede tope de concisión ({len(lines_list)} > {max_lines} líneas).",
                 })
 
         # 2. Afirmaciones obsoletas conocidas en documentos de gobernanza
@@ -778,19 +840,21 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--omit-catalog", action="store_true", help="Omite la lista detallada del catálogo en la salida JSON.")
     parser.add_argument("--install-hook", action="store_true", help="Configura git core.hooksPath hacia .githooks.")
     parser.add_argument("--sync-repo-index", action="store_true", help="Sincroniza incrementalmente el repositorio en inventario.sqlite3.")
+    parser.add_argument("--repo-root", type=str, default=str(HERE), help="Ruta raíz del repositorio a auditar.")
     args = parser.parse_args(argv)
+    target_root = Path(args.repo_root).resolve()
 
     if args.install_hook:
-        res = install_git_hook(HERE)
+        res = install_git_hook(target_root)
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res.get("status") == "ok" else 1
 
     if args.sync_repo_index:
-        res = sync_repo_to_local_inventory(HERE)
+        res = sync_repo_to_local_inventory(target_root)
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res.get("status") in ("ok", "skipped") else 1
 
-    report = run_hygiene_audit(HERE, staged_only=args.staged)
+    report = run_hygiene_audit(target_root, staged_only=args.staged)
     if args.omit_catalog:
         report.pop("catalog", None)
 

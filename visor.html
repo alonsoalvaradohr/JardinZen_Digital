@@ -8,12 +8,46 @@
 </style><style>
 .inventory-card{background:#fbfaf5;border:1px solid #dce2d4;border-radius:15px;padding:18px 20px;margin:0 0 18px;box-shadow:0 4px 18px #263c280a}.inventory-top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}.inventory-top h2{font:500 21px Georgia,serif;margin:5px 0}.inventory-note{font-size:11px;line-height:1.55;color:#788278;max-width:800px;margin:6px 0}.inventory-actions{display:flex;gap:7px;flex-wrap:wrap}.inventory-actions button{border:1px solid #d6ddcf;background:#f5f6ed;padding:8px 11px;border-radius:8px;font-size:11px;cursor:pointer}.inventory-actions button.primary{background:#284b37;color:#f4f5e9;border-color:#284b37}.inventory-actions button:disabled{opacity:.48;cursor:default}.inventory-progress{height:7px;background:#e8ecdf;border-radius:10px;overflow:hidden;margin:13px 0 9px}.inventory-progress i{display:block;width:0;height:100%;background:linear-gradient(90deg,#789969,#c3d876);border-radius:10px;transition:width .4s}.inventory-facts{display:flex;gap:8px 18px;flex-wrap:wrap;color:#788278;font:10px Consolas}.inventory-facts b{color:#405340;font-weight:500}.inventory-status{font:10px Consolas;color:#62705f}.inventory-alert{color:#9b694d}.inventory-roots{margin-top:8px;color:#899187;font:9px Consolas;overflow-wrap:anywhere}
 @media(max-width:700px){.inventory-top{display:block}.inventory-actions{margin-top:10px}.inventory-card{padding:15px}}
-</style><style>.project-discovery{margin:-3px 0 18px;background:#eef1e7;border:1px solid #dce2d3;border-radius:13px;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:14px}.project-discovery p{margin:4px 0 0;color:#798378;font-size:10px}.project-discovery button{border:1px solid #cbd7c2;background:#f9faf3;color:#3e5740;padding:8px 11px;border-radius:8px;cursor:pointer;font-size:11px;white-space:nowrap}.project-discovery button:disabled{opacity:.5;cursor:default}.project-discovery-state{font:10px Consolas;color:#63765c;margin-top:5px}.branch-list{margin-top:14px;border-top:1px solid #e5e8dd;padding-top:12px}.branch-list h3{font:500 15px Georgia,serif;margin:0 0 8px}.branch-list ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;max-height:180px;overflow:auto}.branch-list li{display:grid;grid-template-columns:1fr auto;gap:12px;padding:6px 8px;background:#f1f3e9;border-radius:7px;font-size:10px}.branch-list small{color:#849080;font:9px Consolas}.project-svg{overflow:visible}.project-svg .branch{fill:none;stroke:#80674a;stroke-width:5;stroke-linecap:round}.project-svg .leaf{fill:#83a56b;stroke:#edf1dc;stroke-width:1}.project-svg .bud{fill:#e2b577;stroke:#fbf5df;stroke-width:1.4}@media(max-width:700px){.project-discovery{align-items:flex-start;flex-direction:column}.project-discovery button{align-self:flex-end}}</style><style>.oasis{position:relative;display:flex;flex:0 0 auto;flex-direction:column;align-self:stretch;min-width:150px;max-width:none;padding:25px 8px 2px;border:1px solid #d1dac7;border-radius:44% 46% 18px 18px/24px 23px 14px 14px;background:linear-gradient(180deg,#edf0e3b8,#dce5cf8f);box-shadow:inset 0 -10px 20px #91ab7520}.oasis-label{position:absolute;top:6px;left:12px;right:12px;color:#52664c;font:10px Consolas;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.oasis-label small{display:block;color:#87917d;font-size:8px;margin-top:2px}.oasis-plants{height:100%;display:flex;align-items:flex-end;justify-content:center;gap:1px}.oasis .tree{flex:0 0 116px;min-width:105px;width:116px;touch-action:none;cursor:grab}.oasis .tree.dragging{cursor:grabbing;z-index:8}.oasis .tree svg{height:88%}.oasis .tree-label{font-size:9px;max-width:110px}.oasis .tree-count{display:block;margin:3px 0 0}@media(max-width:700px){.oasis{min-width:125px}.oasis .tree{flex-basis:92px;width:92px;min-width:85px}.oasis .tree-label{max-width:88px}}</style><style>.brain-card{margin:14px 0;background:linear-gradient(135deg,#f4f5ec,#edf1e6);border:1px solid #dce3d5;border-radius:14px;padding:18px}.brain-card h2{font:500 22px Georgia,serif;margin:4px 0 8px}.brain-tools{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.brain-tools button{border:1px solid #cbd7c2;background:#f9faf3;color:#3e5740;padding:8px 11px;border-radius:8px;cursor:pointer;font-size:11px}.brain-tools button:disabled{opacity:.45;cursor:default}.brain-query{display:flex;gap:8px;margin:12px 0}.brain-query input{flex:1;min-width:100px;border:1px solid #d8ddcf;border-radius:8px;padding:10px;background:#fffdf7;font:inherit;font-size:12px}.brain-query button{border:0;border-radius:8px;background:#546c4c;color:white;padding:8px 14px;cursor:pointer}.brain-answer{white-space:pre-wrap;line-height:1.55;color:#435440;font:13px/1.55 Georgia,serif}.brain-results{display:grid;gap:8px;margin-top:12px;max-height:340px;overflow:auto}.brain-result{padding:10px 12px;background:#fbfcf7;border:1px solid #e1e6da;border-radius:9px}.brain-result b{font-size:11px}.brain-result small{display:block;color:#788371;font:10px Consolas;overflow-wrap:anywhere;margin:4px 0}.brain-result p{font-size:11px;color:#596352;white-space:pre-wrap;margin:5px 0}.brain-note{font-size:10px;color:#7c8678;line-height:1.5}</style></head>
+</style><style>.project-discovery{margin:-3px 0 18px;background:#eef1e7;border:1px solid #dce2d3;border-radius:13px;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:14px}.project-discovery p{margin:4px 0 0;color:#798378;font-size:10px}.project-discovery button{border:1px solid #cbd7c2;background:#f9faf3;color:#3e5740;padding:8px 11px;border-radius:8px;cursor:pointer;font-size:11px;white-space:nowrap}.project-discovery button:disabled{opacity:.5;cursor:default}.project-discovery-state{font:10px Consolas;color:#63765c;margin-top:5px}.branch-list{margin-top:14px;border-top:1px solid #e5e8dd;padding-top:12px}.branch-list h3{font:500 15px Georgia,serif;margin:0 0 8px}.branch-list ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;max-height:180px;overflow:auto}.branch-list li{display:grid;grid-template-columns:1fr auto;gap:12px;padding:6px 8px;background:#f1f3e9;border-radius:7px;font-size:10px}.branch-list small{color:#849080;font:9px Consolas}.project-svg{overflow:visible}.project-svg .branch{fill:none;stroke:#80674a;stroke-width:5;stroke-linecap:round}.project-svg .leaf{fill:#83a56b;stroke:#edf1dc;stroke-width:1}.project-svg .bud{fill:#e2b577;stroke:#fbf5df;stroke-width:1.4}@media(max-width:700px){.project-discovery{align-items:flex-start;flex-direction:column}.project-discovery button{align-self:flex-end}}</style><style>.oasis{position:relative;display:flex;flex:0 0 auto;flex-direction:column;align-self:stretch;min-width:150px;max-width:none;padding:25px 8px 2px;border:1px solid #d1dac7;border-radius:44% 46% 18px 18px/24px 23px 14px 14px;background:linear-gradient(180deg,#edf0e3b8,#dce5cf8f);box-shadow:inset 0 -10px 20px #91ab7520}.oasis-label{position:absolute;top:6px;left:12px;right:12px;color:#52664c;font:10px Consolas;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.oasis-label small{display:block;color:#87917d;font-size:8px;margin-top:2px}.oasis-plants{height:100%;display:flex;align-items:flex-end;justify-content:center;gap:1px}.oasis .tree{flex:0 0 116px;min-width:105px;width:116px;touch-action:none;cursor:grab}.oasis .tree.dragging{cursor:grabbing;z-index:8}.oasis .tree svg{height:88%}.oasis .tree-label{font-size:9px;max-width:110px}.oasis .tree-count{display:block;margin:3px 0 0}@media(max-width:700px){.oasis{min-width:125px}.oasis .tree{flex-basis:92px;width:92px;min-width:85px}.oasis .tree-label{max-width:88px}}</style><style>.brain-card{margin:14px 0;background:linear-gradient(135deg,#f4f5ec,#edf1e6);border:1px solid #dce3d5;border-radius:14px;padding:18px}.brain-card h2{font:500 22px Georgia,serif;margin:4px 0 8px}.brain-tools{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.brain-tools button{border:1px solid #cbd7c2;background:#f9faf3;color:#3e5740;padding:8px 11px;border-radius:8px;cursor:pointer;font-size:11px}.brain-tools button:disabled{opacity:.45;cursor:default}.brain-query{display:flex;gap:8px;margin:12px 0}.brain-query input{flex:1;min-width:100px;border:1px solid #d8ddcf;border-radius:8px;padding:10px;background:#fffdf7;font:inherit;font-size:12px}.brain-query button{border:0;border-radius:8px;background:#546c4c;color:white;padding:8px 14px;cursor:pointer}.brain-answer{white-space:pre-wrap;line-height:1.55;color:#435440;font:13px/1.55 Georgia,serif}.brain-results{display:grid;gap:8px;margin-top:12px;max-height:340px;overflow:auto}.brain-result{padding:10px 12px;background:#fbfcf7;border:1px solid #e1e6da;border-radius:9px}.brain-result b{font-size:11px}.brain-result small{display:block;color:#788371;font:10px Consolas;overflow-wrap:anywhere;margin:4px 0}.brain-result p{font-size:11px;color:#596352;white-space:pre-wrap;margin:5px 0}.brain-note{font-size:10px;color:#7c8678;line-height:1.5}</style><style>.vine-shell{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(260px,.85fr);gap:14px;margin:14px 0}.vine-stage{background:radial-gradient(ellipse at 50% 85%,#e2ead5 0%,#f0f2e6 55%,#f6f5ec 100%);border:1px solid #d5dccb;border-radius:14px;overflow:hidden;position:relative;display:flex;flex-direction:column}.vine-toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;background:#eef1e5;border-bottom:1px solid var(--line)}.vine-toolbar button{border:1px solid #cbd5c2;background:var(--paper);color:#2b4132;padding:6px 10px;border-radius:7px;font-size:11px;cursor:pointer}.vine-toolbar button.active-tool{background:#163a2d;color:#f4f5e9;border-color:#163a2d}.vine-toolbar button:hover{border-color:#8da47d}.vine-legend{display:flex;flex-wrap:wrap;gap:8px;padding:7px 12px;background:#f7f7ee;border-bottom:1px solid #e4e7db;font:10px Consolas;color:#556354}.vine-legend span{display:inline-flex;align-items:center;gap:5px}.vine-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}.vine-cy{width:100%;height:500px;position:relative}.vine-inspector{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;max-height:595px;overflow:auto}.vine-inspector h4{font:500 16px Georgia,serif;margin:0;color:var(--forest)}.vine-kv{display:grid;gap:6px;font-size:11px}.vine-kv-row{padding:6px 8px;background:#f3f4eb;border-radius:7px;border:1px solid #e4e7dc}.vine-kv-row b{display:block;font:10px Consolas;color:#627060;text-transform:uppercase;margin-bottom:2px}.wf-studio{margin-top:14px;padding:14px;background:#f4f5ec;border:1px solid #dce2d4;border-radius:12px}.wf-studio h4{font:500 16px Georgia,serif;margin:0 0 8px;color:var(--forest)}.wf-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wf-studio input,.wf-studio select,.wf-studio textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--paper);font:11px Consolas;color:var(--ink)}.wf-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.wf-out{margin-top:10px;padding:10px;background:#fbfcf6;border:1px solid #dfe4d7;border-radius:8px;font:11px/1.45 Consolas;white-space:pre-wrap;max-height:190px;overflow:auto}@media(max-width:1050px){.vine-shell{grid-template-columns:1fr}.wf-grid{grid-template-columns:1fr}}</style><script src="/static/cytoscape.min.js"></script><style id="terreno-dashboard-style">
+#terreno .td-top{display:grid;gap:8px;margin:10px 0 12px}#terreno .td-health{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:linear-gradient(125deg,#193c2e,#294c36);color:#f8f7ee;padding:16px 18px;border-radius:14px}#terreno .td-health h4{font-size:18px;margin:0 0 5px;color:inherit}#terreno .td-health p{margin:0;color:#e3e9dc;font-size:12px;line-height:1.45}#terreno .td-health-status{padding:7px 10px;border-radius:9px;background:#eef1df;color:#294631;font-weight:700}#terreno .td-alerts{display:flex;gap:8px;flex-wrap:wrap}#terreno .td-alert{background:#f7eadb;border:1px solid #e4c6a4;color:#754c23;padding:6px 10px;border-radius:8px;font-size:11px;line-height:1.4}#terreno .td-alert.good{background:#e4eee2;border-color:#c7d7bf;color:#315b35}
+#terreno .td-section{margin:12px 0 8px;display:flex;justify-content:space-between;align-items:end;gap:8px;flex-wrap:wrap}#terreno .td-section h4{font:500 20px Georgia,serif;color:#26382b;margin:0}#terreno .td-section small{color:var(--muted);font-size:11px}
+#terreno .td-control-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}#terreno .td-control-grid>.pot{border:1px solid #d7ddcd;background:#fbfcf8;padding:10px;min-width:0}#terreno .td-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#terreno .td-card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}#terreno .td-card h5{font-size:13px;color:#27432d;margin:0 0 10px}#terreno .td-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}#terreno .td-metric{padding:10px;background:#f2f3e9;border-radius:9px;min-width:0}#terreno .td-metric b{display:block;font-size:20px;font-family:Georgia,serif;color:#26382b;overflow-wrap:anywhere}#terreno .td-metric small,#terreno .td-note{display:block;color:var(--muted);font-size:11px;line-height:1.5;margin-top:4px}
+#terreno .td-model{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #e3e6d9;font-size:12px;overflow-wrap:anywhere}#terreno .td-status{font-size:11px;font-weight:700;white-space:nowrap;padding:4px 7px;border-radius:7px;background:#edf0e3;color:#3b5c3a}#terreno .td-status.pending{background:#f7eadb;color:#80562d}#terreno .td-table{display:grid;gap:6px;max-height:320px;overflow:auto}#terreno .td-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.6fr);gap:8px;background:#f7f8f1;border:1px solid #e3e6d9;padding:9px 10px;border-radius:8px;overflow-wrap:anywhere}#terreno .td-row b{font-size:12px;color:#304633}#terreno .td-row small{display:block;font-size:10px;color:var(--muted);margin-top:3px}
+#terreno .td-details{border:1px solid var(--line);border-radius:12px;margin-top:14px;padding:12px;background:var(--paper)}#terreno .td-details>summary{font-weight:600;color:#304633;cursor:pointer;padding:4px}#terreno .td-details[open]>summary{margin-bottom:10px}#terreno .td-control-grid button:disabled,#terreno button[aria-disabled=true]{opacity:.55;cursor:not-allowed}#terreno #terreno-project{min-width:0!important;max-width:100%}#terreno .td-chip{display:inline-block;font:10px Consolas,monospace;padding:5px 8px;border-radius:8px;background:#eef0e3;color:#43543b}
+@media(max-width:1100px){#terreno .td-control-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){#terreno .td-control-grid,#terreno .td-grid{grid-template-columns:1fr}#terreno .td-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#terreno .td-health{padding:14px}#terreno .td-card{padding:12px}#terreno .td-row{grid-template-columns:minmax(0,1fr)}}
+#terreno button[role="switch"]{display:flex!important;align-items:center;justify-content:space-between;gap:10px;text-align:left}
+#terreno button[role="switch"]::after{content:"";display:inline-block;flex:0 0 42px;height:23px;border-radius:20px;background:radial-gradient(circle at 11px 11.5px,#fff 0 7px,transparent 8px),#81947c;border:1px solid rgba(255,255,255,.36)}
+#terreno button[role="switch"][aria-checked="true"]::after{background:radial-gradient(circle at 31px 11.5px,#fff 0 7px,transparent 8px),#478454}
+#terreno .td-model-choice{display:flex;gap:9px;flex-wrap:wrap;align-items:end;margin:10px 0}
+#terreno .td-model-choice select{width:100%;max-width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+#terreno .td-quota{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:700px){#terreno .td-quota{grid-template-columns:1fr}}
+
+#terreno .td-quota article{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+#terreno .td-quota-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#terreno .td-quota-head h5{margin:0}
+#terreno .td-quota-bars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+#terreno .td-quota-window{min-width:0;background:#f2f3e9;border-radius:8px;padding:7px}
+#terreno .td-qtop{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px}
+#terreno .td-qtrack{background:#dce3d6;border-radius:8px;height:8px;overflow:hidden;margin:8px 0}
+#terreno .td-qfill{height:100%;background:#4f7655;border-radius:8px}
+#terreno .td-qtrack.unverified{background:repeating-linear-gradient(135deg,#d7d7cd 0 5px,#ecece5 5px 10px)}
+#terreno .td-qfill.stale{background:#9b987d}
+#terreno .td-chip.alert{background:#f7e6d8;color:#80562d}
+#terreno .td-chip.unknown{background:#e9e8e1;color:#65695f}
+#terreno .td-plant-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#terreno .td-plant-grid .td-metric b{font-size:18px}
+#terreno .td-plant-state{font-size:12px;margin:6px 0;color:var(--muted);overflow-wrap:anywhere}
+#terreno button[role="switch"]:focus-visible{outline:3px solid #478454;outline-offset:3px}
+@media(max-width:700px){#terreno .td-plant-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#terreno .td-quota-bars{grid-template-columns:1fr}}
+</style>
+</head>
 <body>
 <div class="shell">
  <aside class="sidebar">
   <div class="brand"><div class="brandmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21V10M12 13C6 13 4 9 4 5c5 0 8 2 8 7Zm0-3c0-5 3-8 8-8 0 5-2 8-8 8Z"/><path d="M7 21h10"/></svg></div><div><div class="brand-name">Jardín</div><div class="brand-sub">SISTEMA VIVO · 01</div></div></div>
-  <div class="side-label">EXPLORAR</div><nav class="nav"><button class="active" data-target="garden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/></svg>El jardín</button><button data-target="pots"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 9h14l-1.5 11h-11zM4 6h16v3H4zM12 6V3m0 0C8 3 8 1 8 1c3 0 4 1 4 2Zm0 0c0-2 2-3 4-3 0 2-1 3-4 3Z"/></svg>Las macetas <span class="badge" id="nav-pots">—</span></button><button data-target="forest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 22V8m0 6-5-4m5 1 5-5M7 10l-2-3m12-1 2-3"/><circle cx="12" cy="6" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="4" r="2"/></svg>Arboleda <span class="badge" id="nav-trees">—</span></button><button data-target="brujula"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>Arnés BRÚJULA <span class="badge" id="nav-brujula">—</span></button><button data-target="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4v5h5M20 20v-5h-5"/><path d="M5 9a8 8 0 0 1 14-3l1 3M19 15a8 8 0 0 1-14 3l-1-3"/></svg>Bitácora</button></nav>
+  <div class="side-label">EXPLORAR</div><nav class="nav"><button class="active" data-target="garden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/></svg>El jardín</button><button data-target="pots"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 9h14l-1.5 11h-11zM4 6h16v3H4zM12 6V3m0 0C8 3 8 1 8 1c3 0 4 1 4 2Zm0 0c0-2 2-3 4-3 0 2-1 3-4 3Z"/></svg>Las macetas <span class="badge" id="nav-pots">—</span></button><button data-target="forest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 22V8m0 6-5-4m5 1 5-5M7 10l-2-3m12-1 2-3"/><circle cx="12" cy="6" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="4" r="2"/></svg>Arboleda <span class="badge" id="nav-trees">—</span></button><button data-target="brujula"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>Arnés BRÚJULA <span class="badge" id="nav-brujula">—</span></button><button data-target="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4v5h5M20 20v-5h-5"/><path d="M5 9a8 8 0 0 1 14-3l1 3M19 15a8 8 0 0 1-14 3l-1-3"/></svg>Bitácora</button><button data-target="factory-operations">Operaci&#243;n</button><button data-target="wiki">Wiki</button></nav>
   <div class="side-bottom"><div class="side-label">SISTEMA</div><div class="side-health"><div class="health-title"><span class="dot" id="side-ollama-dot"></span><span id="side-health-text">Comprobando el jardín…</span></div><div class="health-model" id="side-model">Ollama local</div></div><div class="sidebar-foot">Un jardín que crece con tus ideas.<br>Los datos permanecen en este equipo.</div></div>
  </aside>
  <main class="main">
@@ -31,7 +65,115 @@
    <div class="lower-grid"><article class="panel" id="pots"><div class="panel-head"><div><div class="section-kicker">PUNTO DE ENTRADA</div><h3>Las macetas</h3></div><button class="see-all" data-scroll="pots-list">VER ENTRADAS ↗</button></div><div class="pots" id="pots-list"></div></article><article class="panel" id="activity"><div class="panel-head"><div><div class="section-kicker">LO QUE HA FLORECIDO</div><h3>Últimos movimientos</h3></div><button class="see-all" id="show-history">VER TODO ↓</button></div><div class="activity" id="activity-list"></div></article></div>
    <div class="lower-panels"><article class="panel" style="grid-column: 1 / -1;"><div class="panel-head"><div><div class="section-kicker">GOBERNANZA Y REVISIÓN · JZ-023</div><h3 id="review-panel-title">Bandeja de revisión de macetas</h3></div><div style="display:flex;gap:8px;align-items:center;"><span id="review-count-badge" style="background:#e8ece5;padding:4px 10px;border-radius:12px;font:11px Consolas;color:var(--forest)">0 elementos</span><button class="see-all" id="btn-refresh-reviews" style="cursor:pointer">ACTUALIZAR BANDEJA ↻</button></div></div><div id="review-filter-bar" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 14px 0;font-size:11px;"></div><div class="review-table-container" style="overflow-x:auto;max-height:480px;border:1px solid var(--line);border-radius:8px;background:var(--paper)"><table style="width:100%;border-collapse:collapse;font-size:11px;text-align:left"><thead style="background:#edebe2;position:sticky;top:0;z-index:2"><tr><th style="padding:8px 10px;border-bottom:1px solid var(--line)">Origen / Maceta</th><th style="padding:8px 10px;border-bottom:1px solid var(--line)">Categoría</th><th style="padding:8px 10px;border-bottom:1px solid var(--line)">Motivo y Evidencia</th><th style="padding:8px 10px;border-bottom:1px solid var(--line)">Propuesta / Confianza</th><th style="padding:8px 10px;border-bottom:1px solid var(--line)">Acciones de Gobernanza</th></tr></thead><tbody id="review-tbody"><tr><td colspan="5" style="padding:16px;text-align:center;color:var(--muted)">Cargando cola de revisión…</td></tr></tbody></table></div><div id="skipped-pots-section" style="margin-top:14px;padding:10px;background:#f9f8f4;border:1px dashed var(--line);border-radius:6px;font-size:10px;color:var(--muted)"></div></article><article class="panel" id="brujula" style="grid-column: 1 / -1;"><div class="panel-head"><div><div class="section-kicker">ARNÉS BRÚJULA · JZ-028 / JZ-029</div><h3 id="brujula-heading">Trazabilidad duradera de agentes locales</h3></div><div style="display:flex;gap:8px;align-items:center;"><span id="brujula-badge" style="background:#e8ece5;padding:4px 10px;border-radius:12px;font:11px Consolas;color:var(--forest)">Cargando trazabilidad…</span><button class="see-all" id="btn-refresh-brujula" style="cursor:pointer">ACTUALIZAR TRAZAS ↻</button></div></div><p style="font-size:11px;color:var(--muted);margin-top:-6px;margin-bottom:14px;">Auditoría inmutable de mutaciones de archivos (<code>agent_mutations</code> en brain.sqlite3), decisiones registradas (<code>decision_history</code> en index.sqlite3) y resúmenes de 5 líneas de memoria paginada (<code>brujula_handoffs</code> en brain.sqlite3) por agentes locales (Codex, Antigravity, Claude) bajo gobernanza CRAIA.</p><div style="border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--paper);margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h4 style="font:500 14px Georgia,serif;margin:0;color:#26382b;">Handoffs de 5 Líneas y Memoria Paginada (brujula_handoffs)</h4><span id="brujula-handoffs-count" style="font:10px Consolas;color:var(--muted);">Cargando…</span></div><div id="brujula-handoffs-list" style="display:grid;gap:8px;max-height:360px;overflow-y:auto;font-size:11px;"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;"><div style="border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--paper);"><h4 style="font:500 14px Georgia,serif;margin:0 0 8px;color:#26382b;">Mutaciones Físicas Seguras (agent_mutations)</h4><div id="brujula-mutations-list" style="display:grid;gap:6px;max-height:300px;overflow-y:auto;font-size:11px;"></div></div><div style="border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--paper);"><h4 style="font:500 14px Georgia,serif;margin:0 0 8px;color:#26382b;">Historial de Decisiones (decision_history)</h4><div id="brujula-decisions-list" style="display:grid;gap:6px;max-height:300px;overflow-y:auto;font-size:11px;"></div></div></div><div style="border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--paper);margin-top:14px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h4 style="font:500 14px Georgia,serif;margin:0;color:#26382b;">Pasarela Remota Telegram HITL (brujula_telegram.py · JZ-040)</h4><span id="telegram-status-badge" style="font:10px Consolas;padding:2px 8px;border-radius:4px;background:#e8ece5;color:var(--forest)">Consultando estado…</span></div><div id="telegram-status-body" style="font-size:11px;color:var(--muted);line-height:1.45;">Cargando configuración de la pasarela…</div></div></article><article class="panel" style="grid-column: 1 / -1;"><div class="panel-head"><div><div class="section-kicker">ESTADO DEL ECOSISTEMA & DAEMON (JZ-029)</div><h3 id="health-heading">Todo en su sitio</h3></div><div style="display:flex;gap:8px;align-items:center;"><span id="alias-badge" style="font:10px Consolas;padding:4px 10px;border-radius:12px;background:#f0ede5;">Verificando alias…</span></div></div><div class="status-strip" id="status-strip"></div><div id="alias-instructions" style="margin-top:12px;padding:10px 14px;background:#f9f8f4;border:1px solid #dce2d4;border-radius:8px;font-size:11px;display:none;"></div></article></div>
   </section>
- </main>
+  <section id="terreno" style="display:none;margin-top:18px;">
+   <article class="panel" style="padding:clamp(16px,2vw,24px);">
+    <div class="panel-head"><div><div class="section-kicker">GARDENSE · OBSERVABILIDAD Y CONTROL</div><h3>TERRENO</h3><div class="activity-sub" style="max-width:none;white-space:normal">Estado observado del harness, recursos locales, colas y corridas persistidas.</div></div><button class="see-all" id="terreno-refresh">ACTUALIZAR ↻</button></div>
+    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:14px 0;padding:12px;background:#f1f2e9;border:1px solid var(--line);border-radius:10px">
+     <label style="display:grid;gap:5px;font-size:10px;color:var(--muted)">Proyecto del catálogo<select id="terreno-project" style="min-width:300px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--paper)"><option value="">Global</option></select></label>
+     <button class="quiet-btn" id="terreno-project-load">Cargar proyecto</button><span id="terreno-controller-revision" class="stamp"></span>
+    </div>
+    <div class="td-top"><div id="terreno-health-summary" class="td-health" role="status" aria-live="polite"><div><h4>Conectando con Jardín…</h4><p>Consultando estados reales.</p></div></div><div id="terreno-health-alerts" class="td-alerts"></div></div>
+    <div class="td-section"><div><h4>Control de operación</h4><small>Estado solicitado frente a efectivo. Las acciones verifican el sistema.</small></div></div>
+    <div id="terreno-controller" class="td-control-grid"></div>
+    <details class="td-details"><summary>Permisos y estado técnico del arnés</summary><div id="terreno-controller-advanced" class="td-grid"></div></details>
+    <div class="td-section"><div><h4>Cuotas de IA</h4><small>Fracción restante real; no equivale a tokens.</small></div><button class="quiet-btn" id="td-refresh-quotas" type="button">Actualizar cuotas</button></div>
+    <div id="td-quotas" class="td-card"><span class="td-note">Sin lectura de cuota todavía.</span></div>
+    <div class="td-section"><div><h4>Modelos y recursos</h4><small>Instalado, residente y trabajo registrado son estados distintos.</small></div></div>
+    <div class="td-grid"><article class="td-card"><h5>Modelos y ejecución</h5><div id="td-models"><span class="td-note">Consultando…</span></div><div id="td-local-model-control"></div></article><article class="td-card"><h5>Recursos medidos</h5><div id="td-resource-metrics" class="td-metrics"></div><div id="td-resource-note" class="td-note"></div></article></div>
+    <div class="td-section"><div><h4>Factor de planta</h4><small>Producción observada y capacidad calibrada son magnitudes distintas.</small></div></div>
+    <div id="td-plant" class="td-card" aria-live="polite"><span class="td-note">Sin observación.</span></div>
+    <div class="td-section"><div><h4>Operación y continuidad</h4><small>Cola, recibos y próxima acción; sin abrir contenido de las tareas.</small></div><button class="quiet-btn" id="td-open-ops" type="button">Ver Operación</button></div>
+    <div class="td-grid"><article class="td-card"><h5>Cola de despacho</h5><div id="td-queue-summary" class="td-alerts"></div><div id="td-jobs" class="td-table"></div></article><article class="td-card"><h5>Recibos y recuperación</h5><div id="td-receipts" class="td-table"></div><div id="td-recovery" class="td-note"></div></article></div>
+    <div class="td-section"><div><h4>Actividad reciente</h4><small>Identificadores, estados y fecha observada.</small></div></div>
+    <div id="td-timeline" class="td-table"></div>
+    <details class="td-details" id="terreno-graph-details"><summary>Enredadera e inspector · configuración avanzada</summary>
+    <div class="vine-shell">
+     <div class="vine-stage">
+      <div class="vine-toolbar">
+       <button id="cy-zoom-in" title="Acercar">＋ Zoom</button>
+       <button id="cy-zoom-out" title="Alejar">－ Zoom</button>
+       <button id="cy-fit" title="Encuadrar enredadera">⊞ Ajustar</button>
+       <button id="cy-mode-connect" title="Haz clic en origen y luego en destino">☍ Conectar</button>
+       <button id="cy-mode-disconnect" title="Haz clic en un enlace para desconectar">✂ Desconectar</button>
+       <button id="cy-save-layout" title="Guardar coordenadas actuales">💾 Guardar lienzo</button>
+       <button id="cy-unload-idle" disabled aria-disabled="true" style="opacity:.5;cursor:not-allowed" title="Descarga bloqueada: no se ha acreditado un modelo propio e inactivo.">Liberar VRAM ociosa · no disponible</button>
+       <button id="cy-rollback" title="Revertir última edición del lienzo o workflow">↩ Rollback</button>
+       <span id="cy-status-pill" class="stamp" style="margin-left:auto">Enredadera viva · Cytoscape.js</span>
+      </div>
+      <div class="vine-legend">
+       <span><i style="background:#7c5e3c"></i>Raíces (Brain/Wiki/RAG/Proyectos)</span>
+       <span><i style="background:#4d8b8c"></i>Riego (Recursos/Energía)</span>
+       <span><i style="background:#163a2d"></i>Tronco (BRÚJULA)</span>
+       <span><i style="background:#5e7a4b"></i>Ramas (Workflows)</span>
+       <span><i style="background:#83a56b"></i>Hojas (Agentes)</span>
+       <span><i style="background:#e6aa5d"></i>Semillas (Tareas)</span>
+       <span><i style="background:#d68263"></i>Frutos (Entregables)</span>
+      </div>
+      <div id="terreno-cy" class="vine-cy" aria-label="Lienzo interactivo de la enredadera BRÚJULA"></div>
+     </div>
+     <aside class="vine-inspector">
+      <div class="section-kicker">INSPECTOR LATERAL</div>
+      <h4 id="cy-insp-title">Selecciona un nodo o enlace</h4>
+      <div id="cy-insp-layer" class="stamp" style="padding:0">Haz clic en cualquier elemento de la enredadera para inspeccionar su estado en vivo, permisos, dependencias y consumo.</div>
+      <div id="cy-insp-body" class="vine-kv"></div>
+      <div id="cy-insp-deps" class="vine-kv"></div>
+     </aside>
+    </div>
+    <div class="wf-studio">
+     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div><div class="section-kicker">ESTUDIO DE RAMAS · WORKFLOWS</div><h4>Edición, simulación, validación, aplicación y rollback</h4></div>
+      <span id="wf-rev-badge" class="stamp">Rev 1</span>
+     </div>
+     <div class="wf-grid">
+      <label style="font-size:10px;color:var(--muted)">Workflow<select id="wf-select"></select></label>
+      <label style="font-size:10px;color:var(--muted)">Clase de presupuesto<select id="wf-task-class"><option value="control_plane">control_plane (siempre disponible)</option><option value="read_only_audit">read_only_audit (0.5 GB)</option><option value="light_task">light_task (1.8 GB)</option><option value="local_llm">local_llm (2.6 GB + AC)</option><option value="heavy_batch">heavy_batch (3.5 GB + AC)</option></select></label>
+      <label style="font-size:10px;color:var(--muted)">ID / Nombre<div style="display:grid;grid-template-columns:1fr 1.6fr;gap:6px"><input id="wf-id" placeholder="wf-mi-flujo"><input id="wf-name" placeholder="Nombre del workflow"></div></label>
+      <label style="font-size:10px;color:var(--muted)">Pasos (nodos separados por coma)<input id="wf-steps" placeholder="root-projects, trunk-brujula, leaf-codex, fruit-pdf"></label>
+     </div>
+     <div style="display:flex;gap:14px;align-items:center;margin-top:8px;flex-wrap:wrap;font-size:11px">
+      <label><input type="checkbox" id="wf-enabled" checked> Habilitado</label>
+      <label><input type="checkbox" id="wf-requires-hard"> Requiere Hard Harness (bloqueado mientras JZ-062 siga suspendido)</label>
+     </div>
+     <div class="wf-actions">
+      <button class="quiet-btn" id="wf-validate">✓ Validar</button>
+      <button class="quiet-btn" id="wf-simulate">▶ Simular</button>
+      <button class="quiet-btn" id="wf-apply" style="background:#163a2d;color:#f4f5e9;border-color:#163a2d">★ Aplicar</button>
+      <button class="quiet-btn" id="wf-rollback">↩ Rollback</button>
+     </div>
+     <div id="wf-output" class="wf-out">Selecciona una rama para validar, simular contra los presupuestos de recursos o aplicar cambios versionados.</div>
+    </div>
+    </details>
+    <details class="td-details"><summary>Diagnóstico técnico completo</summary>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px">
+     <article class="pot"><h4>Proveedores instalados</h4><div id="terreno-providers" class="activity"></div></article>
+     <article class="pot"><h4>Recursos observados</h4><div id="terreno-resources" class="activity"></div></article>
+     <article class="pot"><h4>Colas locales</h4><div id="terreno-queues" class="activity"></div></article>
+     <article class="pot"><h4>Tickets activos</h4><div id="terreno-tickets" class="activity"></div></article>
+    </div>
+    <article class="pot" style="margin-top:12px"><h4>Corridas persistidas · máquina S0–S8</h4><div id="terreno-runs" class="activity"></div></article>
+    <article class="pot" style="margin-top:12px"><h4>Recuperación y logs observados</h4><div id="terreno-recovery" class="activity-sub" style="max-width:none;white-space:normal"></div><div id="terreno-logs" class="activity"></div></article>
+    </details>
+    <div id="terreno-message" class="activity-sub" style="max-width:none;white-space:normal;margin-top:10px"></div>
+   </article>
+  </section>
+ 
+<section id="factory-operations" class="panel" style="margin-top:18px">
+ <div class="panel-head"><div><div class="section-kicker">SUPERVISOR PERSISTENTE</div><h3>Colas y entregas Telegram</h3></div><button class="quiet-btn" id="ops-refresh">Actualizar</button></div>
+ <div class="pot" id="ops-supervisor-status">Consultando heartbeat y leases...</div>
+ <div class="top-actions" style="justify-content:flex-start;margin:12px 0">
+  <button class="quiet-btn" id="ops-pause">Pausar ejecucion</button><button class="quiet-btn" id="ops-resume">Reanudar ejecucion</button><button class="quiet-btn" id="ops-recover">Recuperar leases vencidos</button><button class="quiet-btn" id="ops-certify">Iniciar certificacion 8h</button>
+ </div>
+ <h3>Corridas recientes</h3><div id="ops-jobs" class="activity"></div>
+ <h3 style="margin-top:20px">Recibos de entrega</h3><div id="ops-deliveries" class="activity"></div>
+ <p class="activity-sub">La aceptacion API de Telegram aparece separada de la recepcion humana; esta ultima requiere confirmacion del destinatario.</p>
+</section>
+<section id="wiki" class="panel" style="margin-top:18px">
+ <div class="panel-head"><div><div class="section-kicker">CONOCIMIENTO LOCAL</div><h3>Wiki, documentos y tickets</h3></div><button class="quiet-btn" id="wiki-refresh">Actualizar</button></div>
+ <p class="activity-sub">Navega Markdown local de docs y tickets. El texto se muestra como dato inerte; no se ejecuta.</p>
+ <div class="top-actions" style="justify-content:flex-start"><input id="wiki-filter" type="search" placeholder="Filtrar documentos" style="padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--paper);min-width:260px"><select id="wiki-files" style="padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--paper);min-width:300px"></select><button class="quiet-btn" id="wiki-open">Abrir</button></div>
+ <div id="wiki-source" class="activity-sub" style="margin:10px 0"></div><pre id="wiki-content" style="white-space:pre-wrap;overflow:auto;max-height:560px;background:#f0f1e8;border:1px solid var(--line);border-radius:10px;padding:15px;font:12px/1.55 Consolas,monospace">Selecciona un documento.</pre>
+</section>
+</main>
 </div>
 <div class="modal" id="modal"><div class="modal-card"><button class="modal-close" id="modal-close">Cerrar ×</button><div class="eyebrow">FICHA DEL PROYECTO</div><h2 id="modal-title"></h2><p id="modal-description"></p><div class="detail-stat" id="modal-stats"></div><div class="branch-list" id="modal-branches"></div></div></div><div class="toast" id="toast">Vista actualizada</div>
 <script>
@@ -45,7 +187,7 @@ async function openProject(t){$('#modal-title').textContent=t.name;$('#modal-des
 function renderProjectDiscovery(g={}){const state=g.status||'not_started',busy=['indexando','analizando','agrupando_marcadores','consolidando_arboles','validando_arboles','resumiendo_mapa'].includes(state),done=state==='complete';const msgs={not_started:'Pendiente de sembrar árboles',indexando:'Preparando índice de nombres…',analizando:`${fmt(g.projects)} raíces candidatas · buscando marcadores`,agrupando_marcadores:`${fmt(g.markers)} señales · agrupando rutas y marcadores`,consolidando_arboles:`${fmt(g.projects)} raíces Git · separando árboles y arbustos`,validando_arboles:`Validando identidad Git ${fmt(g.projects)} · sin abrir código`,resumiendo_mapa:`Contando ${fmt(g.items_scanned)} elementos del mapa en una sola pasada…`,complete:`${fmt(g.projects)} árboles · ${fmt(g.modules)} ramas/módulos · ${fmt(g.shrubs||0)} arbustos en revisión`,interrupted:'Detección interrumpida · se puede reanudar',error:'La detección requiere atención'};$('#project-state').textContent=msgs[state]||state;$('#project-note').textContent=state==='complete'?`${fmt(g.markers)} marcadores revisados. Árboles por raíz Git canónica; manifiestos sueltos quedan en arbustos y no cuentan como proyectos.`:state==='analizando'?`${fmt(g.markers)} marcadores de proyecto localizados. Sin leer contenido ni inferir dependencias.`:state==='resumiendo_mapa'?`Agregación estructural del inventario; ${fmt(g.projects)} raíces candidatas. Sin leer contenido.`:g.error||'Árbol = raíz Git independiente; copias con el mismo remoto se agrupan. Manifiestos sueltos quedan como arbustos en revisión.';$('#project-discover').disabled=busy||g.status==='complete_with_errors';$('#project-discover').textContent=done?'Actualizar árboles':state==='interrupted'?'Reanudar detección':'Descubrir árboles'}
 function renderRun(r={},events=[]){const active=r.status==='running',stageNames={starting:'Preparando el lote',reconciling:'Reconciliando el índice',checking_item:'Revisando el elemento',hashing:'Calculando SHA-256',extracting_text:'Extrayendo texto local',classifying_local_ai:'Clasificando con IA local',backing_up_and_transplanting:'Respaldando y trasplantando',indexed_with_embeddings:'Trasplantado e indexado con vectores',indexed_without_embeddings:'Trasplantado e indexado sin vectores',review_no_text:'En observación: sin texto extraíble',review_classification:'En observación: confianza insuficiente',item_error:'Error en el elemento',finished:'Lote finalizado',classifier_unavailable:'Bloqueado: modelo de clasificación no disponible'};const eventNames={RUN_START:'Inicio',ITEM_START:'Evaluando',ITEM_EXTRACTED:'Texto extraído',ITEM_CLASSIFIED:'Clasificado',ITEM_SKIPPED:'Omitido',ITEM_REVIEW:'Revisión humana',ITEM_ERROR:'Error',MOVE_ERROR:'Error de movimiento',MOVED:'Trasplantado',RUN_COMPLETE:'Lote cerrado'};const label=r.status==='complete'?'Lote completado':r.status==='complete_with_errors'?'Lote terminado con errores':r.status==='blocked'?'Lote bloqueado':active?'Jardinero trabajando':'Último lote';$('#run-title').textContent=label;$('#run-stage').textContent=stageNames[r.stage]||r.stage||'La próxima ejecución mostrará el archivo y la etapa.';$('#run-current').textContent=r.item?'Elemento: '+baseName(r.item):'';$('#run-live').textContent=active?'EN CURSO':r.status==='complete_with_errors'?'REVISAR ERRORES':r.status==='complete'?'COMPLETADO':'EN ESPERA';$('#run-bar').style.width=(r.status==='complete'||r.status==='complete_with_errors'?100:(Number(r.max_items)?Math.min(100,Math.round(Number(r.items_examined||0)*100/Number(r.max_items))):0))+'%';$('#run-facts').textContent=r.run_id?`ID ${r.run_id} · ${fmt(r.items_examined)} de ${fmt(r.max_items)} elementos evaluados · ${fmt(r.moved)} trasplantados · ${fmt(r.review)} en observación · ${fmt(r.skipped)} omitidos · ${fmt(r.error)} errores · actualizado ${niceDate(r.updated_at)}`:'';$('#run-events').innerHTML=events.length?events.slice(-6).reverse().map(e=>`<div class="run-event"><span>${esc(eventNames[e.event]||e.event)} · ${esc(niceDate(e.time))}</span><b title="${esc(e.source||'')}">${esc(e.source?baseName(e.source):e.project||'')}</b><small title="${esc(e.error||e.reason||'')}">${esc(e.error||e.reason||(e.confidence!==undefined?'confianza '+Number(e.confidence).toFixed(2):e.domain||''))}</small></div>`).join(''):'<div class="mini-empty">Los eventos por archivo aparecerán en la próxima ejecución.</div>'}
 function renderInventory(s={}){const state=s.status||'not_started',running=state==='running',paused=state==='paused',done=state.startsWith('complete');const doneDirs=Number(s.directories_done||0),pending=Number(s.directories_pending||0),pct=done?100:(doneDirs+pending?Math.min(99,Math.round(doneDirs*100/(doneDirs+pending))):0);$('#inventory-state').textContent=({not_started:'Aún no iniciado',running:'Recorriendo · avance guardado automáticamente',paused:'Pausado · listo para reanudar',stopped:'Detenido · listo para reanudar',interrupted:'Interrumpido · listo para reanudar',complete:'Mapa completado',complete_with_errors:'Mapa completado con rutas inaccesibles',error:'Error al consultar el inventario'})[state]||state;$('#inventory-state').classList.toggle('inventory-alert',state==='complete_with_errors'||state==='error');$('#inventory-items').textContent=fmt(s.items);$('#inventory-dirs').textContent=fmt(doneDirs);$('#inventory-pending').textContent=fmt(pending);$('#inventory-errors').textContent=fmt(s.errors);$('#inventory-skipped').textContent=fmt(s.skipped_reparse);$('#inventory-excluded').textContent=fmt(s.directories_excluded);$('#inventory-bar').style.width=pct+'%';$('#inventory-roots').textContent=(s.roots?.length?'Unidades incluidas: '+s.roots.join(' · '):'Inventario local')+(s.note?' · '+s.note:'')+'. Base en %LOCALAPPDATA%\\JardinZen\\inventario.sqlite3. El creador original no se infiere del propietario actual.';$('#inventory-start').disabled=running||paused||done;$('#inventory-start').textContent=state==='not_started'?'Iniciar mapa':state==='stopped'||state==='interrupted'?'Reanudar mapa':done?'Mapa creado':'Iniciar mapa';$('#inventory-pause').disabled=!running;$('#inventory-pause').textContent=paused?'Continuar':'Pausar';$('#inventory-stop').disabled=!(running||paused)}
-function render(d){data=d;renderInventory(d.inventory);renderProjectDiscovery(d.garden);renderRun(d.run||{},d.run_events||[]);const today=new Date();$('#today-label').textContent=today.toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'long'}).toLocaleUpperCase('es-CR')+' · VISTA DE TU ESPACIO';const gardenReady=d.garden?.status==='complete',trees=gardenReady?(d.garden.items||[]):(d.forest||[]),tots=d.totals||{},all=d.moves||[],pots=d.pots||[];$('#m-trees').textContent=fmt(gardenReady?d.garden.projects:(d.garden?.status==='analizando'?d.garden.projects:trees.length));$('#m-docs').textContent=fmt(d.inventory?.items||tots.documents);$('#forest-note').textContent=gardenReady?'Cada árbol es un repositorio detectado; ramas = carpetas y módulos reconocidos.':(['indexando','analizando','resumiendo_mapa'].includes(d.garden?.status)?'La arboleda del disco está germinando; el gráfico aparecerá al completar la detección.':'El paisaje actual muestra los proyectos del índice de Jardinero.');$('#m-pots').textContent=fmt(tots.pot_items);$('#m-reviews').textContent=fmt(tots.reviews);$('#nav-pots').textContent=fmt(tots.pot_items);$('#nav-trees').textContent=fmt(trees.length);$('#growth-copy').textContent=Number(tots.pot_items)?'NUEVAS SEMILLAS EN LAS MACETAS':'JARDÍN EN CALMA';$('#last-update').textContent='ACTUALIZADO '+new Date().toLocaleTimeString('es-CR',{hour:'2-digit',minute:'2-digit'});$('#side-health-text').textContent=d.health?.ollama?.online?'Sistema local en línea':'IA local desconectada';$('#side-model').textContent=(d.health?.ollama?.models||[]).includes('qwen2.5:3b')?'Qwen local · listo':'Ollama local';$('#side-ollama-dot').classList.toggle('off',!d.health?.ollama?.online);$('#error-banner').textContent=d.error||'';$('#error-banner').classList.toggle('show',!!d.error);
+function render(d){data=d;renderInventory(d.inventory);renderProjectDiscovery(d.garden);renderRun(d.run||{},d.run_events||[]);const today=new Date();$('#today-label').textContent=today.toLocaleDateString('es-CR',{weekday:'long',day:'numeric',month:'long'}).toLocaleUpperCase('es-CR')+' · VISTA DE TU ESPACIO';const gardenReady=d.garden?.status==='complete',trees=gardenReady?(d.garden.items||[]):(d.forest||[]),tots=d.totals||{},all=d.moves||[],pots=d.pots||[];$('#m-trees').textContent=fmt(gardenReady?d.garden.projects:(d.garden?.status==='analizando'?d.garden.projects:trees.length));$('#m-docs').textContent=fmt(d.inventory?.items||tots.documents);$('#forest-note').textContent=gardenReady?'Cada árbol es un repositorio detectado; ramas = carpetas y módulos reconocidos.':(['indexando','analizando','resumiendo_mapa'].includes(d.garden?.status)?'La arboleda del disco está germinando; el gráfico aparecerá al completar la detección.':'El paisaje actual muestra los proyectos del índice de Jardinero.');$('#m-pots').textContent=fmt(tots.pot_items);$('#m-reviews').textContent=fmt(tots.reviews);$('#nav-pots').textContent=fmt(tots.pot_items);$('#nav-trees').textContent=fmt(trees.length);$('#growth-copy').textContent=Number(tots.pot_items)?'NUEVAS SEMILLAS EN LAS MACETAS':'JARDÍN EN CALMA';$('#last-update').textContent='ACTUALIZADO '+new Date().toLocaleTimeString('es-CR',{hour:'2-digit',minute:'2-digit'});$('#side-health-text').textContent=d.health?.ollama?.online?'Sistema local en línea':'IA local desconectada';$('#side-model').textContent=(d.health?.ollama?.online===true&&Array.isArray(d.health?.ollama?.models)&&d.health.ollama.models.includes('qwen2.5:3b'))?'Qwen instalado · residencia sin verificar':'Ollama local';$('#side-ollama-dot').classList.toggle('off',!d.health?.ollama?.online);$('#error-banner').textContent=d.error||'';$('#error-banner').classList.toggle('show',!!d.error);
 const row=$('#tree-row');row.innerHTML='';if(!trees.length){row.innerHTML='<div class="empty-tree">Aún no hay árboles. Cuando los documentos echen raíces,<br>aparecerán aquí como proyectos vivos.</div>'}else if(trees.length>7)row.style.justifyContent='flex-start';else row.style.justifyContent='space-evenly';if(gardenReady){const groups=new Map();trees.forEach(t=>{const k=t.plot||t.volume;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t)});for(const [plot,items] of groups){const oasis=document.createElement('div');oasis.className='oasis';oasis.innerHTML=`<div class="oasis-label">${esc(baseName(plot))}<small>${esc(plot)}</small></div><div class="oasis-plants"></div>`;const plants=oasis.querySelector('.oasis-plants');items.forEach((t,i)=>{const el=document.createElement('div');el.className='tree';el.title=`${t.name} · ${fmt(t.files)} archivos · ${fmt(t.branches)} carpetas principales`;el.innerHTML=projectSvg(i,t)+`<div class="tree-label">${esc(t.name)}<span class="tree-count">${fmt(t.files)} hojas · ${fmt(t.branches)} ramas</span></div>`;wirePlantDrag(el,t.path);el.onclick=()=>{if(el.dataset.dragged)return;openProject(t)};plants.appendChild(el)});row.appendChild(oasis)}}else{trees.forEach((t,i)=>{let el=document.createElement('div');el.className='tree';el.title=`${t.project} · ${t.documents} documento(s)`;el.innerHTML=treeSvg(i,t.domain,t.documents)+`<div class="tree-label">${esc(t.project)}<span class="tree-count">${fmt(t.documents)} hojas</span></div>`;el.onclick=()=>openTree(t);row.appendChild(el)})}$('#garden-caption').textContent=gardenReady?`${fmt(trees.length)} ÁRBOLES · ${fmt(d.garden.modules)} MÓDULOS · agrupados por carpeta; arrastra para reordenar la vista`:`${fmt(tots.documents)} DOCUMENTOS EN EL ÍNDICE ACTUAL`;
 $('#pots-list').innerHTML=pots.length?pots.map(p=>`<div class="pot"><div class="pot-top"><div class="pot-art"><svg viewBox="0 0 32 36" fill="none"><path d="M16 19V6m0 8C9 14 8 10 8 7c5 0 8 2 8 7Zm0-3c0-5 3-7 8-7 0 4-2 7-8 7Z" stroke="#607e55" stroke-width="1.8"/><path d="m8 20 2 12h12l2-12H8Z" fill="#bd8c62"/><path d="M7 19h18v3H7z" fill="#a87851"/></svg></div><div><h4>${esc(p.label)}</h4><div class="pot-path" title="${esc(p.path)}">${esc(p.path)}</div></div></div><div class="pot-number">${fmt(p.count)} <span style="font:10px 'DM Sans';color:#899187">elementos</span></div><div class="pot-foot">${p.exists?'Entrada física conectada':'Carpeta aún no creada'}</div></div>`).join(''):'<div class="mini-empty">No se encontró runtime.json. Inicia Jardinero para enlazar las macetas.</div>';
 const acts=$('#activity-list');acts.innerHTML=all.length?all.slice(0,6).map(m=>`<div class="activity-row"><div class="activity-icon">↗</div><div><div class="activity-title">${esc(baseName(m.src))}</div><div class="activity-sub">${esc(baseName(m.dest))}</div></div><div class="activity-time">${esc(niceDate(m.created_at))}</div></div>`).join(''):'<div class="mini-empty">Cuando algo florezca, su movimiento aparecerá aquí.</div>';
@@ -88,7 +230,7 @@ renderBrujula(d.brujula);
 async function toggleBrainCoverage(){const p=$('#brain-coverage-panel');if(!p)return;if(p.style.display==='block'){p.style.display='none';return;}p.style.display='block';p.innerHTML='Cargando matriz de cobertura reconciliada…';try{const r=await fetch('/api/brain/coverage',{cache:'no-store'});const d=await r.json();if(!r.ok||d.status==='error')throw new Error(d.error||`HTTP ${r.status}`);let h=`<div style="font-weight:600;margin-bottom:8px;color:#3e5740;">Matriz de Cobertura y Conciliación (JZ-026 · Build ${esc(d.build)})</div>`;h+=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:12px;">`;h+=`<div style="background:#f4f5ec;padding:8px;border-radius:6px;border:1px solid #dce3d5;"><b>Universo Elegible (C:, D:, E:)</b><br>${fmt(d.eligible_files)} archivos inventariados</div>`;h+=`<div style="background:#f4f5ec;padding:8px;border-radius:6px;border:1px solid #dce3d5;"><b>Fuera de Alcance (Cloud/Virtual G:, I:)</b><br>${fmt(d.cloud_out_of_scope_files)} archivos omitidos</div>`;h+=`<div style="background:#f4f5ec;padding:8px;border-radius:6px;border:1px solid #dce3d5;"><b>Job 1 Cerrado Terminalmente</b><br>${fmt(d.job?.scanned)} escaneados · ${fmt(d.job?.embedded)} chunks en vec_chunks</div></div>`;h+=`<div style="font-weight:600;margin:10px 0 4px;font-size:10px;text-transform:uppercase;color:#798378;">Cobertura por Volumen Físico</div><table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:12px;"><thead style="background:#edebe2;"><tr><th style="padding:4px 6px;">Raíz</th><th style="padding:4px 6px;">Total Archivos</th><th style="padding:4px 6px;">EXTRACTED</th><th style="padding:4px 6px;">EMPTY</th><th style="padding:4px 6px;">SENSITIVE</th><th style="padding:4px 6px;">UNSUPPORTED</th><th style="padding:4px 6px;">ERROR</th></tr></thead><tbody>`;for(const rk of ['C:\\','D:\\','E:\\']){const rf=d.roots?.[rk]?.files||0,rb=d.brain_by_root?.[rk]||{};h+=`<tr><td style="padding:4px 6px;font-weight:600;">${rk}</td><td style="padding:4px 6px;">${fmt(rf)}</td><td style="padding:4px 6px;color:#2e7d32;">${fmt(rb.EXTRACTED||0)}</td><td style="padding:4px 6px;">${fmt(rb.EMPTY||0)}</td><td style="padding:4px 6px;color:#f57c00;">${fmt(rb.SENSITIVE_REVIEW||0)}</td><td style="padding:4px 6px;color:#757575;">${fmt(rb.UNSUPPORTED_BINARY||0)}</td><td style="padding:4px 6px;color:#d32f2f;">${fmt(rb.ERROR||0)}</td></tr>`;}h+=`</tbody></table>`;h+=`<div style="font-weight:600;margin:10px 0 4px;font-size:10px;text-transform:uppercase;color:#798378;">Top 15 Formatos en el Cerebro</div><table style="width:100%;border-collapse:collapse;font-size:10px;"><thead style="background:#edebe2;"><tr><th style="padding:4px 6px;">Ext</th><th style="padding:4px 6px;">Total</th><th style="padding:4px 6px;">Extraído</th><th style="padding:4px 6px;">Vacío</th><th style="padding:4px 6px;">Sensible</th><th style="padding:4px 6px;">No Soportado</th><th style="padding:4px 6px;">Error</th></tr></thead><tbody>`;for(const f of (d.formats||[]).slice(0,15)){h+=`<tr><td style="padding:3px 6px;font-family:Consolas;">${esc(f.ext)}</td><td style="padding:3px 6px;">${fmt(f.total)}</td><td style="padding:3px 6px;color:#2e7d32;">${fmt(f.extracted)}</td><td style="padding:3px 6px;">${fmt(f.empty)}</td><td style="padding:3px 6px;color:#f57c00;">${fmt(f.sensitive)}</td><td style="padding:3px 6px;color:#757575;">${fmt(f.unsupported)}</td><td style="padding:3px 6px;color:#d32f2f;">${fmt(f.error)}</td></tr>`;}h+=`</tbody></table>`;p.innerHTML=h;}catch(e){p.innerHTML=`<span style="color:#d32f2f;">Error al cargar matriz: ${esc(e.message)}</span>`;}}
 async function toggleRepoMapPanel(){const p=$('#brain-repomap-panel');if(!p)return;p.style.display=p.style.display==='block'?'none':'block';}
 async function computeRepoMapView(){const proj=$('#repomap-project')?.value.trim();if(!proj)return;const q=$('#repomap-query')?.value.trim()||'';const resDiv=$('#repomap-results');if(!resDiv)return;resDiv.innerHTML='Calculando Personalized PageRank sobre el grafo simbólico…';try{const r=await fetch('/api/brain/repomap?project='+encodeURIComponent(proj)+'&q='+encodeURIComponent(q)+'&top_k=10',{cache:'no-store'});const d=await r.json();if(!r.ok||d.status==='error')throw new Error(d.error||`HTTP ${r.status}`);const rm=d.repomap||{};let h=`<div style="margin-bottom:8px;color:#3e5740;"><b>RepoMap:</b> ${esc(rm.project_path||proj)} · ${rm.total_project_nodes||0} nodos · ${rm.elapsed_ms||0} ms</div>`;if(!(rm.ranked_files||[]).length){h+='<div class="mini-empty">No se encontraron archivos en el grafo para esta consulta.</div>';}else{h+=`<table style="width:100%;border-collapse:collapse;font-size:10px;"><thead style="background:#edebe2;"><tr><th style="padding:4px 6px;">#</th><th style="padding:4px 6px;">Archivo</th><th style="padding:4px 6px;">PageRank</th><th style="padding:4px 6px;">In-Degree</th><th style="padding:4px 6px;">Símbolos</th></tr></thead><tbody>`;rm.ranked_files.forEach((f,idx)=>{const syms=(f.key_symbols||[]).slice(0,4).map(s=>`<span style="background:#e4ecd9;padding:1px 4px;border-radius:3px;margin-right:3px;">${esc(s.symbol_name)}</span>`).join('');h+=`<tr><td style="padding:3px 6px;">${idx+1}</td><td style="padding:3px 6px;font-family:Consolas;" title="${esc(f.path)}">${esc(baseName(f.path))}</td><td style="padding:3px 6px;color:#2e7d32;">${(f.pagerank_score||0).toFixed(4)}</td><td style="padding:3px 6px;">${f.in_degree||0}</td><td style="padding:3px 6px;">${syms}</td></tr>`;});h+=`</tbody></table>`;}resDiv.innerHTML=h;}catch(e){resDiv.innerHTML=`<span style="color:#d32f2f;">Error: ${esc(e.message)}</span>`;}}
-async function refreshBrain(){try{const [r,h]=await Promise.all([fetch('/api/brain/status',{cache:'no-store'}),fetch('/api/brain/history',{cache:'no-store'})]);if(!r.ok||!h.ok)throw new Error(`HTTP ${r.status}/${h.status}`);const d=await r.json(),hist=await h.json(),active=['running','paused','draining_embeddings'].includes(d.status),isDone=d.status==='complete';const doneLabel=isDone?(d.scanned>=d.total_items&&d.pending_embeddings===0?'Recorrido y RAG completados':'Cierre verificado'):d.status;$('#brain-status').textContent=`Job ${d.job_id||'—'} · ${doneLabel} / ${d.phase||'—'} · ${fmt(d.scanned||0)} / ${fmt(d.total_items||0)} archivos · ${fmt(d.extracted_total||0)} RAW · ${fmt(d.embedded||0)} / ${fmt(d.chunks||0)} vectores · pendientes ${fmt(d.pending_embeddings||0)} · omitidos ${fmt(d.skipped||0)} · errores ${fmt(d.errors_total||0)} · reintentos ${fmt(d.retries||0)} · Ollama ${d.ollama?.backend||'unknown'} · VRAM ${fmt(Math.round((d.ollama?.vram_bytes||0)/1048576))} MB · ${d.embed_model||''} · actualizado ${d.updated_at||'—'}`;if(d.error)$('#brain-status').textContent+=' · '+d.error;$('#brain-start').disabled=active||isDone;$('#brain-start').textContent=d.status==='error'?`Reanudar job ${d.job_id} con incidencias`:d.status==='stopped'||d.status==='interrupted'?`Continuar job ${d.job_id} desde cursor`:isDone?'Recorrido y RAG completos':'Iniciar / reanudar job';$('#brain-pause').disabled=!['running','draining_embeddings'].includes(d.status);$('#brain-stop').disabled=!['running','paused','draining_embeddings'].includes(d.status);$('#brain-history').innerHTML=(hist.jobs||[]).map(j=>{const resumable=['error','stopped','paused','interrupted'].includes(j.status)&&!j.superseded_by;const canonical=j.id===hist.canonical_job_id;return `<div class="activity-row"><div class="activity-icon">${canonical?'●':'○'}</div><div><div class="activity-title">Job ${j.id} · ${esc(j.status)} · ${esc(j.phase||'scan')} · ${fmt(j.scanned)} / ${fmt(j.total_items)}</div><div class="activity-sub">${esc(j.cursor||'sin cursor')} · ${esc(j.updated_at||'')}</div>${j.error?`<div class="activity-sub">${esc(j.error)}</div>`:''}</div>${resumable?`<button data-brain-resume="${j.id}">Reanudar</button>`:''}</div>`}).join('')||'<div class="mini-empty">Todavía no hay jobs.</div>';$('#brain-history').querySelectorAll('[data-brain-resume]').forEach(b=>b.onclick=()=>brainAction('resume',Number(b.dataset.brainResume)))}catch(e){$('#brain-status').textContent=`No se pudo consultar la ingesta: ${e.message}`}}async function brainAction(action,jobId=null){const buttons=['#brain-start','#brain-pause','#brain-stop'];buttons.forEach(x=>$(x).disabled=true);$('#brain-status').textContent='Guardando checkpoint local…';try{const options={method:'POST'};let route=action;if(action==='resume'){route='resume';options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(jobId===null?{}:{job_id:jobId})}const r=await fetch('/api/brain/'+route,options);const d=await r.json();if(!r.ok||d.status==='error')throw new Error(d.error||`HTTP ${r.status}`);await refreshBrain()}catch(e){$('#brain-status').textContent=`No se pudo ${action}: ${e.message}`}finally{await refreshBrain()}}
+async function refreshBrain(){try{const [r,h]=await Promise.all([fetch('/api/brain/status',{cache:'no-store'}),fetch('/api/brain/history',{cache:'no-store'})]);if(!r.ok||!h.ok)throw new Error(`HTTP ${r.status}/${h.status}`);const d=await r.json(),hist=await h.json(),active=['running','paused','draining_embeddings'].includes(d.status),isDone=d.status==='complete';const doneLabel=isDone?(d.scanned>=d.total_items&&d.pending_embeddings===0?'Recorrido y RAG completados':'Cierre verificado'):d.status;$('#brain-status').textContent=`Job ${d.job_id||'—'} · ${doneLabel} / ${d.phase||'—'} · ${fmt(d.scanned||0)} / ${fmt(d.total_items||0)} archivos · ${fmt(d.extracted_total||0)} RAW · ${fmt(d.embedded||0)} / ${fmt(d.chunks||0)} vectores · pendientes ${fmt(d.pending_embeddings||0)} · omitidos ${fmt(d.skipped||0)} · errores ${fmt(d.errors_total||0)} · reintentos ${fmt(d.retries||0)} · Ollama ${d.ollama?.backend||'unknown'} · VRAM ${fmt(Math.round((d.ollama?.vram_bytes||0)/1048576))} MB · ${d.embed_model||''} · actualizado ${d.updated_at||'—'}`;if(d.error)$('#brain-status').textContent+=' · '+d.error;$('#brain-start').disabled=active||isDone;$('#brain-start').textContent=d.status==='error'?`Reanudar job ${d.job_id} con incidencias`:d.status==='stopped'||d.status==='interrupted'?`Continuar job ${d.job_id} desde cursor`:isDone?'Recorrido y RAG completos':'Iniciar / reanudar job';$('#brain-pause').disabled=!['running','draining_embeddings'].includes(d.status);$('#brain-stop').disabled=!['running','paused','draining_embeddings'].includes(d.status);$('#brain-history').innerHTML=(hist.jobs||[]).map(j=>{const resumable=['error','stopped','paused','interrupted'].includes(j.status)&&!j.superseded_by;const canonical=j.id===hist.canonical_job_id;return `<div class="activity-row"><div class="activity-icon">${canonical?'●':'○'}</div><div><div class="activity-title">Job ${j.id} · ${esc(j.status)} · ${esc(j.phase||'scan')} · ${fmt(j.scanned)} / ${fmt(j.total_items)}</div><div class="activity-sub">${esc(j.cursor||'sin cursor')} · ${esc(j.updated_at||'')}</div>${j.error?`<div class="activity-sub">${esc(j.error)}</div>`:''}</div>${resumable?`<button data-brain-resume="${j.id}">Reanudar</button>`:''}</div>`}).join('')||'<div class="mini-empty">Todavía no hay jobs.</div>';$('#brain-history').querySelectorAll('[data-brain-resume]').forEach(b=>b.onclick=()=>brainAction('resume',Number(b.dataset.brainResume)))}catch(e){$('#brain-status').textContent=`No se pudo consultar la ingesta: ${e.message}`}}async function brainAction(action,jobId=null){const buttons=['#brain-start','#brain-pause','#brain-stop'];buttons.forEach(x=>$(x).disabled=true);$('#brain-status').textContent='Guardando checkpoint local…';try{const options={method:'POST',headers:{'Content-Type':'application/json'},body:'{}'};let route=action;if(action==='resume'){route='resume';options.body=JSON.stringify(jobId===null?{}:{job_id:jobId})}const r=await fetch('/api/brain/'+route,options);const d=await r.json();if(!r.ok||d.status==='error')throw new Error(d.error||`HTTP ${r.status}`);await refreshBrain()}catch(e){$('#brain-status').textContent=`No se pudo ${action}: ${e.message}`}finally{await refreshBrain()}}
 async function brainSearch(){
   const q=$('#brain-question').value.trim();
   if(!q)return;
@@ -136,9 +278,9 @@ async function refresh(show=false){try{let r=await fetch('/api/overview',{cache:
 async function refreshReviewPanel(){try{const r=await fetch('/api/reviews/queue',{cache:'no-store'});if(!r.ok)throw new Error(`HTTP ${r.status}`);renderReviewQueue(await r.json())}catch(e){$('#review-count-badge').textContent='No disponible';$('#review-tbody').innerHTML=`<tr><td colspan="5" style="padding:16px;text-align:center;color:#b54938">No se pudo cargar la bandeja: ${esc(e.message)}. Reintenta con “Actualizar bandeja”.</td></tr>`}}
 async function refreshBrujulaPanel(){try{const [rHist, rHand, rTg] = await Promise.all([fetch('/api/brujula/history?limit=50',{cache:'no-store'}), fetch('/api/brujula/handoffs?limit=50',{cache:'no-store'}), fetch('/api/telegram/status',{cache:'no-store'})]);if(!rHist.ok)throw new Error(`HTTP ${rHist.status}`);const histData = await rHist.json();const handData = rHand.ok ? await rHand.json() : {handoffs:[]};const tgData = rTg.ok ? await rTg.json() : null;renderBrujula(histData, handData, tgData)}catch(e){$('#brujula-badge').textContent='Error al consultar BRÚJULA';$('#brujula-mutations-list').innerHTML=`<div class="mini-empty" style="color:#b54938">No se pudo leer la trazabilidad: ${esc(e.message)}.</div>`;$('#brujula-decisions-list').innerHTML='';$('#brujula-handoffs-list').innerHTML=''}}
 async function refreshProposals(){try{const r=await fetch('/api/proposals/status',{cache:'no-store'});if(!r.ok)throw new Error(`HTTP ${r.status} en /api/proposals/status`);const d=await r.json();const blocked=(d.counts?.REVIEW_BLOCKED||0)+(d.counts?.REVIEW_BLOCKED_EXTERNAL_ROOT||0);const conflict=d.counts?.REVIEW_CONFLICT||0;$('#proposal-summary').textContent=d.status==='not_started'?'Sin trabajo · requiere mapa de metadatos existente.':d.status==='error'?`Error: ${d.error||'no se pudo iniciar'}`:`Trabajo ${d.job_id} · ${d.status} · ${fmt(d.processed)} / ${fmt(d.total)} · revisión: ${fmt(d.counts?.REVIEW||0)} · bloqueado raíz: ${fmt(blocked)} · conflicto: ${fmt(conflict)} · ${d.updated_at||''}`;$('#proposal-list').innerHTML=(d.proposals||[]).map(p=>`<div class="activity-row"><div class="activity-icon">◌</div><div><div class="activity-title">${esc(p.name)} · <span class="badge" style="font-size:11px;padding:2px 6px;border-radius:4px;background:#f3f4f6;color:#1f2937">${esc(p.state)}</span> ${p.signal_tier?`<span style="font-size:10px;color:#0d5e38">[${esc(p.signal_tier)}]</span>`:''} ${p.group_state?`<span style="font-size:10px;color:#4b5563">(${esc(p.group_state)})</span>`:''}</div><div class="activity-sub" title="${esc(p.source)}">${esc(p.project||'Proyecto sin resolver')} ${p.confidence?`· conf: ${(p.confidence*100).toFixed(0)}%`:''} · ${esc(p.source)}</div><div class="activity-sub">Destino propuesto: ${esc(p.proposed_destination||'sin destino verificable')} ${p.sha256?`· SHA: ${esc(p.sha256.slice(0,10))}…`:''}</div>${p.conflict_detail?`<div class="activity-sub" style="color:#b54938">Conflicto: ${esc(p.conflict_detail)}</div>`:''}</div></div>`).join('')||'<div class="mini-empty">Las propuestas por archivo aparecerán aquí.</div>';$('#proposal-next').disabled=d.status!=='running';$('#proposal-start').disabled=d.status==='running'}catch(e){$('#proposal-summary').textContent=`No se pudo leer la cola (${e.message}). Reinicia el visor con ABRIR_JARDIN.cmd.`}}
-async function proposalAction(route){const start=$('#proposal-start'),next=$('#proposal-next'),button=route==='start'?start:next,label=button.textContent;start.disabled=true;next.disabled=true;button.textContent='Procesando…';$('#proposal-summary').textContent='Enviando solicitud al servidor local…';try{const r=await fetch('/api/proposals/'+route,{method:'POST'});const body=await r.text();if(!r.ok)throw new Error(`HTTP ${r.status}: ${body.slice(0,180)}`);const d=JSON.parse(body);if(d.error||d.status==='error')throw new Error(d.error||'Error de la tubería');await refreshProposals()}catch(e){$('#proposal-summary').textContent=`La solicitud falló: ${e.message}. No se movió ningún archivo.`}finally{button.textContent=label;await refreshProposals()}}
-async function inventoryAction(action){const b=$('#inventory-'+(action==='start'?'start':action));if(b)b.disabled=true;try{await fetch('/api/inventory/'+action,{method:'POST'});await refresh()}catch(e){$('#inventory-state').textContent='No se pudo ejecutar la acción.'}finally{if(b)b.disabled=false}}
-$('#project-discover').addEventListener('click',async()=>{const b=$('#project-discover');b.disabled=true;try{await fetch('/api/projects/discover',{method:'POST'});await refresh()}catch(e){$('#project-state').textContent='No se pudo iniciar la detección.'}finally{b.disabled=false}});$('#inventory-start').addEventListener('click',()=>inventoryAction('start'));$('#inventory-pause').addEventListener('click',()=>inventoryAction($('#inventory-pause').textContent==='Continuar'?'resume':'pause'));$('#inventory-stop').addEventListener('click',()=>inventoryAction('stop'));$('#proposal-start').addEventListener('click',()=>proposalAction('start'));$('#proposal-next').addEventListener('click',()=>proposalAction('next'));refreshProposals();setInterval(refreshProposals,15000);$('#brain-start').onclick=()=>brainAction('start');$('#brain-pause').onclick=()=>brainAction('pause');$('#brain-stop').onclick=()=>brainAction('stop');$('#brain-ask').onclick=brainAsk;$('#brain-search-btn').onclick=brainSearch;$('#brain-coverage-btn').onclick=toggleBrainCoverage;$('#brain-repomap-btn').onclick=toggleRepoMapPanel;$('#repomap-compute-btn').onclick=computeRepoMapView;$('#repomap-query').addEventListener('keydown',e=>{if(e.key==='Enter')computeRepoMapView()});$('#brain-question').addEventListener('keydown',e=>{if(e.key==='Enter')brainSearch()});refreshBrain();setInterval(refreshBrain,15000);
+async function proposalAction(route){const start=$('#proposal-start'),next=$('#proposal-next'),button=route==='start'?start:next,label=button.textContent;start.disabled=true;next.disabled=true;button.textContent='Procesando…';$('#proposal-summary').textContent='Enviando solicitud al servidor local…';try{const r=await fetch('/api/proposals/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const body=await r.text();if(!r.ok)throw new Error(`HTTP ${r.status}: ${body.slice(0,180)}`);const d=JSON.parse(body);if(d.error||d.status==='error')throw new Error(d.error||'Error de la tubería');await refreshProposals()}catch(e){$('#proposal-summary').textContent=`La solicitud falló: ${e.message}. No se movió ningún archivo.`}finally{button.textContent=label;await refreshProposals()}}
+async function inventoryAction(action){const b=$('#inventory-'+(action==='start'?'start':action));if(b)b.disabled=true;try{await fetch('/api/inventory/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});await refresh()}catch(e){$('#inventory-state').textContent='No se pudo ejecutar la acción.'}finally{if(b)b.disabled=false}}
+$('#project-discover').addEventListener('click',async()=>{const b=$('#project-discover');b.disabled=true;try{await fetch('/api/projects/discover',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});await refresh()}catch(e){$('#project-state').textContent='No se pudo iniciar la detección.'}finally{b.disabled=false}});$('#inventory-start').addEventListener('click',()=>inventoryAction('start'));$('#inventory-pause').addEventListener('click',()=>inventoryAction($('#inventory-pause').textContent==='Continuar'?'resume':'pause'));$('#inventory-stop').addEventListener('click',()=>inventoryAction('stop'));$('#proposal-start').addEventListener('click',()=>proposalAction('start'));$('#proposal-next').addEventListener('click',()=>proposalAction('next'));refreshProposals();setInterval(refreshProposals,15000);$('#brain-start').onclick=()=>brainAction('start');$('#brain-pause').onclick=()=>brainAction('pause');$('#brain-stop').onclick=()=>brainAction('stop');$('#brain-ask').onclick=brainAsk;$('#brain-search-btn').onclick=brainSearch;$('#brain-coverage-btn').onclick=toggleBrainCoverage;$('#brain-repomap-btn').onclick=toggleRepoMapPanel;$('#repomap-compute-btn').onclick=computeRepoMapView;$('#repomap-query').addEventListener('keydown',e=>{if(e.key==='Enter')computeRepoMapView()});$('#brain-question').addEventListener('keydown',e=>{if(e.key==='Enter')brainSearch()});refreshBrain();setInterval(refreshBrain,15000);
 $('#refresh').onclick=()=>refresh(true);$('#modal-close').onclick=()=>$('#modal').classList.remove('open');$('#modal').onclick=e=>{if(e.target.id==='modal')$('#modal').classList.remove('open')};document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('#crumb-view').textContent=b.textContent.trim();let id=b.dataset.target;if(id==='garden')window.scrollTo({top:0,behavior:'smooth'});else document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'center'})});document.querySelectorAll('[data-scroll]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.scroll).scrollIntoView({behavior:'smooth',block:'center'}));let currentReviewFilter = 'all';
 let cachedReviewData = null;
 
@@ -376,5 +518,645 @@ function renderBrujula(b, handData, tgData) {
 $('#btn-refresh-brujula').onclick = () => refreshBrujulaPanel();
 $('#btn-refresh-reviews').onclick = () => refreshReviewPanel();
 $('#show-history').onclick=()=>{if(!data)return;let rest=(data.moves||[]).slice(6);$('#activity-list').innerHTML=(data.moves||[]).map(m=>`<div class="activity-row"><div class="activity-icon">↗</div><div><div class="activity-title">${esc(baseName(m.src))}</div><div class="activity-sub">${esc(baseName(m.dest))}</div></div><div class="activity-time">${esc(niceDate(m.created_at))}</div></div>`).join('')||'<div class="mini-empty">Sin movimientos todavía.</div>';$('#show-history').textContent='HISTORIAL COMPLETO';if(!rest.length)$('#show-history').disabled=true};refresh();refreshReviewPanel();refreshBrujulaPanel();setInterval(()=>refresh(),15000);setInterval(refreshReviewPanel,30000);setInterval(refreshBrujulaPanel,30000);
+</script>
+<script>
+(() => {
+  const nav = document.querySelector('.nav');
+  const terrenoButton = document.createElement('button');
+  terrenoButton.dataset.target = 'terreno';
+  terrenoButton.textContent = 'Terreno';
+  nav.appendChild(terrenoButton);
+  document.querySelectorAll('.nav button').forEach(button => button.addEventListener('click', () => {
+    const isTerreno = button.dataset.target === 'terreno';
+    document.querySelectorAll('.nav button').forEach(item => item.classList.remove('active'));
+    button.classList.add('active');
+    $('#crumb-view').textContent = button.textContent.trim();
+    document.querySelector('#garden').style.display = isTerreno ? 'none' : '';
+    document.querySelector('#terreno').style.display = isTerreno ? 'block' : 'none';
+    if (isTerreno) { document.querySelector('#terreno').scrollIntoView({behavior:'smooth',block:'start'}); refreshTerreno(); }
+  }));
+
+  let terrenoScope = 'global';
+  const stateLabel = value => value ? 'ON' : 'OFF';
+  const row = (label, value) => `<div class="activity-row"><div></div><div><div class="activity-title">${esc(label)}</div><div class="activity-sub" style="max-width:none">${esc(String(value ?? '—'))}</div></div></div>`;
+  async function saveTerreno(payload) {
+    const response = await fetch('/api/terreno/controller', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    const data = await response.json();
+    if (!response.ok || data.status !== 'ok') throw new Error(data.error || `HTTP ${response.status}`);
+    const requested=data.controller?.requested, toggles=data.controller?.toggles;
+    for(const k of ['soft_enabled','hard_enabled']) if(typeof payload[k]==='boolean'&&requested?.[k]!==payload[k]) throw new Error('Solicitud no confirmada por el controlador.');
+    for(const k of ['ollama_enabled','design_3d_mode','harness_paused']) if(typeof payload[k]==='boolean'&&toggles?.[k]!==payload[k]) throw new Error('Toggle no confirmado por el controlador.');
+    await refreshTerreno();
+  }
+  function renderController(c, dispatch, resources, lifecycle) {
+    const scope = terrenoScope;
+    const scopeName = scope === 'global' ? 'Control global' : `Proyecto · ${$('#terreno-project').value.trim()}`;
+    const stateBadge = (on, text) => `<span style="display:inline-block;padding:3px 8px;border-radius:12px;background:${on?'#e3efe4':'#f2e7de'};color:${on?'#245d39':'#8b4b30'};font:11px Consolas">${esc(text)}</span>`;
+    const switchStyle='display:flex;flex-direction:column;gap:10px;justify-content:space-between;min-height:124px';
+    const actionStyle='display:block;width:100%;min-height:44px;padding:10px 12px;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer';
+    const known=typeof dispatch?.stop_active==='boolean';
+    const master= `<div class="pot" style="${switchStyle}"><div><b>Arnés global · despacho</b><div style="margin-top:8px">${stateBadge(known&&!dispatch.stop_active,known?(dispatch.stop_active?'Despacho pausado':'Despacho habilitado'):'SIN LECTURA')}</div><small style="display:block;color:var(--muted);margin-top:8px">Nuevos trabajos. Conserva Soft y Hard; no termina tareas activas.</small></div><button type="button" class="quiet-btn" style="${actionStyle}" id="terreno-global-dispatch" role="switch" aria-checked="${known&&!dispatch.stop_active}" data-action="${known&&dispatch.stop_active?'resume':'pause'}" ${known?'':'disabled'}>${known?(dispatch.stop_active?'Reanudar despacho':'Pausar despacho'):'Despacho no disponible'}</button></div>`;
+    const toggles = c?.toggles || {};
+    const harnessPaused = typeof toggles.harness_paused === 'boolean' ? toggles.harness_paused : null;
+    const harnessActive = harnessPaused === null ? null : !harnessPaused;
+    const harnessCard = `<div class="pot" style="${switchStyle}"><div><b>Harness · ejecución</b><div style="margin-top:8px;font-size:14px;font-weight:600">${stateBadge(harnessActive===true,harnessActive===null?'SIN LECTURA':(harnessActive?'ACTIVO':'PAUSADO'))}</div><small style="display:block;color:var(--muted);margin-top:6px">Estado persistente en controlador (${esc(scopeName)}). Pausar detiene ejecución local sin borrar estado.</small></div><button type="button" class="primary" style="${actionStyle}" role="switch" aria-checked="${harnessActive===true}" ${harnessPaused===null?'disabled':''} data-terreno-toggle="harness_paused" data-requested="${harnessPaused===false}" id="terreno-toggle-harness">${harnessPaused?'Reanudar Harness':'Pausar Harness'}</button></div>`;
+    const switches = [['soft_enabled','Soft Harness','soft'],['hard_enabled','Hard Harness','hard']].map(([key,label,availability]) => {
+      const rKnown=typeof c?.requested?.[key]==='boolean',eKnown=typeof c?.effective?.[key]==='boolean';
+      const requested=rKnown?c.requested[key]:null,effective=eKnown?c.effective[key]:null;
+      const blocked=requested===true&&effective===false;
+      return `<div class="pot" style="${switchStyle}"><div><b>${label}</b><div style="margin-top:8px;font-size:14px;font-weight:600">Efectivo: ${stateBadge(effective===true,eKnown?(effective?'ON · ACTIVO':'OFF · INACTIVO'):'SIN LECTURA')}</div><small style="display:block;margin-top:6px">Solicitud: ${stateBadge(requested===true,rKnown?(requested?'ON':'OFF'):'SIN LECTURA')} · ${esc(scopeName)}</small><small style="display:block;color:var(--muted);margin-top:6px">${blocked?esc((c.blocked_reasons||[]).join(' · ')||'Activación no demostrada'):(eKnown?(effective?'Configuración efectiva':'Desactivado'):'Estado efectivo no verificado')}${known&&dispatch.stop_active?' · despacho global pausado':''}</small></div><button type="button" class="primary" style="${actionStyle}" role="switch" aria-checked="${requested===true}" ${rKnown&&eKnown?'':'disabled'} data-terreno-toggle="${key}" data-requested="${requested===false}" aria-label="${requested?'Desactivar':'Activar'} solicitud de ${label}">${requested?'Desactivar solicitud':'Activar solicitud'}</button></div>`;
+    }).join('');
+    const ollamaPolicy = typeof toggles.ollama_enabled === 'boolean' ? toggles.ollama_enabled : null;
+    const design3d = typeof toggles.design_3d_mode === 'boolean' ? toggles.design_3d_mode : null;
+    const elig = resources?.ollama_eligibility;
+    const ollamaPolicyCard = `<div class="pot" style="${switchStyle}"><div><b>Ollama local · política</b><div style="margin-top:8px;font-size:14px;font-weight:600">${stateBadge(ollamaPolicy===true,ollamaPolicy===null?'SIN LECTURA':(ollamaPolicy?'ON · HABILITADO':'OFF · DESHABILITADO'))}</div><small style="display:block;color:var(--muted);margin-top:6px">Elegibilidad real: ${elig?esc((elig.allowed?'ELEGIBLE':'BLOQUEADO')+' ('+elig.reason+')'):'sin lectura'}</small></div><button type="button" class="primary" style="${actionStyle}" role="switch" aria-checked="${ollamaPolicy===true}" ${ollamaPolicy===null?'disabled':''} data-terreno-toggle="ollama_enabled" data-requested="${ollamaPolicy===false}" id="terreno-toggle-ollama-policy">${ollamaPolicy?'Desactivar Ollama local':'Activar Ollama local'}</button></div>`;
+    const design3dCard = `<div class="pot" style="${switchStyle}"><div><b>Modo Diseño 3D</b><div style="margin-top:8px;font-size:14px;font-weight:600">${stateBadge(design3d===true,design3d===null?'SIN LECTURA':(design3d?'ON · RECURSOS LIBERADOS':'OFF · NORMAL'))}</div><small style="display:block;color:var(--muted);margin-top:6px">Al activar ON descarga Ollama local y pausa ejecución local para CAD/Fusion 360.</small></div><button type="button" class="primary" style="${actionStyle}" role="switch" aria-checked="${design3d===true}" ${design3d===null?'disabled':''} data-terreno-toggle="design_3d_mode" data-requested="${design3d===false}" id="terreno-toggle-design3d">${design3d?'Desactivar Modo Diseño 3D':'Activar Modo Diseño 3D'}</button></div>`;
+    const ol=resources?.manager?.ollama, gpu=resources?.gpu, online=ol?.online===true||gpu?.online===true;
+    const offline=ol?.online===false&&gpu?.online===false, verified=online||offline;
+    const loaded=knownResidentCount(lifecycle);
+    const active=resources?.manager?.concurrency?.active_count;
+    const unloadReason=loaded===0?'Sin modelos residentes: nada que descargar.':loaded===null?'Residencia no verificada.':active>0?'Trabajo activo: descarga bloqueada.':'La inactividad y propiedad de los modelos aún no se acreditan.';
+    const lifecycleKnown=lifecycle?.status==='ok';
+    const managed=lifecycleKnown&&lifecycle.owned===true;
+    const allowed=lifecycleKnown&&(lifecycle.online===true?lifecycle.can_stop===true:lifecycle.online===false&&lifecycle.can_start===true);
+    const olState=lifecycleKnown?lifecycle.online:online;
+    const controlReason=lifecycleKnown?lifecycle.reason:'Control del servidor no disponible; conserva estado actual.';
+    const ollamaDesired=typeof lifecycle?.requested==='boolean'?lifecycle.requested:null;
+    const ollamaAction=olState?'stop':'start';
+    const cancelDesired=lifecycleKnown&&lifecycle.requested===true&&olState===false&&lifecycle.can_start===true;
+    const ollamaLabel=olState?'Apagar Ollama':'Encender Ollama';
+    const ollamaStatus=lifecycleKnown?(olState?'ENCENDIDO':(lifecycle.can_start?'APAGADO · LISTO PARA ENCENDER':'APAGADO')):(verified?(olState?'ENCENDIDO':'APAGADO'):'SIN LECTURA');
+    const ollama=`<div class="pot" style="${switchStyle}"><div><b>Ollama · servidor</b><div style="margin-top:8px;font-size:14px;font-weight:600">${stateBadge(olState,ollamaStatus)}</div><small style="display:block;color:var(--muted);margin-top:6px">${managed?'Gestionado por Jardín':(olState?'Servidor no gestionado':'Sin servidor activo')} · Modelos residentes: ${loaded??'?'}</small><small style="display:block;color:var(--muted);margin-top:6px">${esc(controlReason)}</small><small style="display:block;margin-top:5px">Solicitud persistente: ${typeof lifecycle?.requested==='boolean'?(lifecycle.requested?'ON':'OFF'):'pendiente de activar'}${lifecycle?.boot_reason?' · '+esc(lifecycle.boot_reason):''}</small><small style="display:block;color:var(--muted);margin-top:5px">Descarga: ${esc(unloadReason)}</small></div><button type="button" class="primary" id="terreno-ollama-control" role="switch" aria-checked="${ollamaDesired===null?'mixed':ollamaDesired}" data-action="${ollamaAction}" style="${actionStyle}" ${allowed?'':'disabled'} title="${esc(controlReason)}">${ollamaLabel}</button>${cancelDesired?'<button type="button" class="quiet-btn" id="terreno-ollama-cancel">Mantener apagado al reiniciar</button>':''}</div>`;
+    const permissions = `<label class="pot" style="display:grid;gap:8px"><b>Permiso solicitado</b><select id="terreno-permission" style="padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--paper)"><option value="READ_ONLY">READ_ONLY</option><option value="HARD_LOCAL">HARD_LOCAL</option><option value="HARD_FACTORY">HARD_FACTORY</option></select><small style="color:var(--muted)">Efectivo: ${esc(c.permission.effective)}${c.permission.blocked?' · bloqueado':''}</small></label>`;
+    const effective = `<div class="pot"><b>${esc(c.requested_mode)} → ${esc(c.effective_mode)}</b><div class="activity-sub" style="max-width:none;white-space:normal;margin-top:8px">${c.blocked_reasons.map(esc).join('<br>') || 'Sin bloqueos observados'}</div><small style="display:block;margin-top:8px;color:var(--muted)">Hard activable: ${stateLabel(c.activation_allowed.hard)} · Hard global suspendido: ${stateLabel(c.hard_activation_suspended)}</small></div>`;
+    $('#terreno-controller').innerHTML = master + harnessCard + switches + ollamaPolicyCard + design3dCard + ollama;
+    $('#terreno-controller-advanced').innerHTML = permissions + effective;
+    $('#terreno-controller-revision').textContent = `Revisión ${c.revision} · ${c.scope}`;
+    $('#terreno-permission').value = c.permission.requested;
+    const ollamaToggle=$('#terreno-ollama-control');
+    ollamaToggle.onclick=async()=>{ollamaToggle.disabled=true;let message='';let requested=false;const action=ollamaToggle.dataset.action;
+      const pollReady=async()=>{
+        const deadline=Date.now()+35000;
+        let last=null;
+        while(Date.now()<deadline){
+          const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),8000);
+          try{
+            const check=await fetch('/api/ollama/lifecycle',{cache:'no-store',signal:controller.signal});
+            if(check.ok){last=await check.json();if(last.status==='ok'){
+              if(action==='start'&&last.online===true&&last.owned===true)return {done:true,text:'Servidor ENCENDIDO y gestionado. Modelos residentes: '+(last.resident??'sin lectura')+'.'};
+              if(action==='stop'&&last.online===false&&last.owned!==true&&last.can_start===true)return {done:true,text:'Servidor APAGADO y puerto libre.'};
+              if(action==='start'&&last.online===true)$('#terreno-message').textContent='Servidor en línea; comprobando identidad gestionada…';
+            }}
+          }catch(e){}finally{clearTimeout(timer);}
+          await new Promise(resolve=>setTimeout(resolve,3000));
+        }
+        if(last?.online===true)return {done:false,text:'Servidor ENCENDIDO; identidad gestionada pendiente de confirmar. No se iniciará otra instancia.'};
+        return {done:false,text:action==='start'?'Arranque sin confirmar; no repitas Encender. Actualiza Terreno para observar el estado real.':'Apagado aún no confirmado; actualiza Terreno.'};
+      };
+      try{
+        if(!allowed||!lifecycle.operator_nonce)throw new Error('Control no disponible.');
+        if(!confirm(action==='start'?'Iniciar el servidor Ollama local gestionado por Jardín?':'Detener únicamente el servidor propio, tras la pausa global?'))return;
+        requested=true;$('#terreno-message').textContent=action==='start'?'Iniciando Ollama; esperando el puerto real…':'Deteniendo servidor propio; verificando puerto…';
+        ollamaToggle.textContent=action==='start'?'Iniciando…':'Apagando…';
+        const response=await fetch('/api/ollama/lifecycle',{method:'POST',headers:{'Content-Type':'application/json','X-Jardin-Operator':lifecycle.operator_nonce},body:JSON.stringify({action,confirm:true})});
+        const result=await response.json();
+        if(response.status===403){requested=false;throw new Error(result.reason||'Autorización local vencida. Actualiza y vuelve a intentar.');}
+        if(response.ok&&(result.status==='ok'||result.status==='pending') || action==='start'&&response.status===409&&String(result.reason||'').includes('Arranque no verificado')){
+          const observed=await pollReady();message=observed.text;
+        }else{requested=false;throw new Error(result.reason||'Control no confirmado');}
+      }catch(error){
+        if(requested){const observed=await pollReady();message=observed.text;}else{message=error.message;}
+      }finally{await refreshTerreno();if(message)$('#terreno-message').textContent=message;}};
+    const cancelToggle=$('#terreno-ollama-cancel');
+    if(cancelToggle)cancelToggle.onclick=()=>{ollamaToggle.dataset.action='stop';ollamaToggle.click();};
+    const globalToggle=$('#terreno-global-dispatch');
+    globalToggle.onclick=async()=>{globalToggle.disabled=true;let message='';try{
+      const action=globalToggle.dataset.action;
+      if(!confirm(action==='pause'?'¿Pausar nuevos despachos?':'¿Reanudar despachos elegibles?'))return;
+      globalToggle.textContent='Aplicando...';
+      globalToggle.setAttribute('aria-busy','true');
+      const response=await fetch('/api/orchestrator/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});
+      const value=await response.json();
+      if(!response.ok||value.status!=='ok')throw new Error(value.error||`HTTP ${response.status}`);
+      const verification=await fetch('/api/telegram/status',{cache:'no-store'});
+      const observed=await verification.json();
+      if(!verification.ok||typeof observed.stop_active!=='boolean'||observed.stop_active!==(action==='pause'))throw new Error('Cambio solicitado; STOP no verificado.');
+    }catch(error){message=error.message;}finally{await refreshTerreno();if(message)$('#terreno-message').textContent=message;}};
+    const toggleLabels = {
+      harness_paused: 'Harness (activo/pausado)',
+      soft_enabled: 'Soft Harness',
+      hard_enabled: 'Hard Harness',
+      ollama_enabled: 'Ollama local',
+      design_3d_mode: 'Modo Diseño 3D',
+    };
+    document.querySelectorAll('[data-terreno-toggle]').forEach(input => input.onclick = () => {
+      const toggleKey = input.dataset.terrenoToggle;
+      if(input.disabled||!confirm('¿Cambiar '+(toggleLabels[toggleKey]||toggleKey)+'? El efecto se aplica inmediatamente en el controlador.'))return;
+      input.disabled=true;input.textContent='Aplicando...';input.setAttribute('aria-busy','true');
+      const payload = {scope, [toggleKey]:input.dataset.requested==='true'};
+      if (scope === 'project') payload.project = $('#terreno-project').value.trim();
+      saveTerreno(payload).catch(error => { $('#terreno-message').textContent = error.message; refreshTerreno(); });
+    });
+    $('#terreno-permission').onchange = event => {
+      const payload = {scope, permission_mode:event.target.value};
+      if (scope === 'project') payload.project = $('#terreno-project').value.trim();
+      saveTerreno(payload).catch(error => { $('#terreno-message').textContent = error.message; refreshTerreno(); });
+    };
+  }
+  function knownResidentCount(lifecycle){
+    return lifecycle?.status==='ok'&&lifecycle.online===true&&Number.isInteger(lifecycle.resident)&&lifecycle.resident>=0?lifecycle.resident:null;
+  }
+  function verifiedModelInventory(ol,lifecycle){
+    const online=lifecycle?.status==='ok'&&typeof lifecycle.online==='boolean'?lifecycle.online:(typeof ol?.online==='boolean'?ol.online:null);
+    // Resource manager returns [] on failures. An absent/empty catalog is not evidence of non-installation.
+    const installed=online===true&&ol?.online===true&&Array.isArray(ol.installed)&&ol.installed.length>0&&ol.installed.every(x=>typeof x==='string'&&x.length>0)?ol.installed:null;
+    const count=knownResidentCount(lifecycle),raw=Array.isArray(ol?.resident)?ol.resident:null;
+    const values=raw?.map(x=>typeof x==='string'?x:x?.name);
+    // Distinct snapshots may disagree; show unknown rather than misreporting zero.
+    const resident=online===true&&count!==null&&raw&&raw.length===count&&values.every(x=>typeof x==='string'&&x.length>0)?raw:null;
+    return {online,installed,resident,names:resident?new Set(values):null};
+  }
+  function localModelStatus(installed,names,admitted){
+    if(!Array.isArray(installed))return 'Ollama local \u00b7 sin lectura';
+    if(!installed.includes('qwen2.5:3b'))return 'Ollama local \u00b7 Qwen no instalado';
+    if(!names)return 'Qwen instalado \u00b7 residencia sin verificar';
+    if(!names.has('qwen2.5:3b'))return 'Qwen instalado \u00b7 sin cargar';
+    return admitted===false?'Qwen residente \u00b7 guard bloquea':'Qwen residente \u00b7 admisi\u00f3n sin certificar';
+  }
+  function renderTerrenoDashboard(data,dispatch,lifecycle,operation,latency){
+    const h=operation?.status==='ok'?operation.health:null,m=data?.resources?.manager||{},mem=m.memory||{},gpu=m.gpu||{},cpu=m.cpu||{},ol=m.ollama||{},q=h?.queue&&typeof h.queue==='object'?h.queue:null;
+    const blocked=q?Number(q.BLOCKED||0):null,pressure=m.pressure_mode||'SIN LECTURA',hardSuspended=data.controller?.hard_activation_suspended===true,running=h?.supervisor==='RUNNING',stopKnown=typeof dispatch?.stop_active==='boolean';
+    const degraded=hardSuspended||pressure==='CRITICAL'||pressure==='PRESSURE'||blocked>0;
+    const summary=running?(stopKnown&&dispatch.stop_active?'Despacho pausado':degraded?'Control activo · atención requerida':'Control activo'):'Supervisor no confirmado';
+    $('#terreno-health-summary').innerHTML=`<div><h4>${esc(summary)}</h4><p>Supervisor: ${esc(h?.supervisor||'sin lectura')} · Receptores: ${esc(h?.receiver_count??'—')} · Arnés efectivo: ${esc(data.controller?.effective_mode||'sin lectura')}</p><p>Última consulta: ${esc(new Date().toLocaleTimeString('es-CR'))} · ${Number.isFinite(latency)?Math.round(latency)+' ms consulta del panel':'latencia desconocida'} · Heartbeat: ${esc(h?.heartbeat_at||'sin lectura')}</p></div><span class="td-health-status">${running?'RECEPTOR EN LÍNEA':'ESTADO INCIERTO'}</span>`;
+    const alerts=[];if(hardSuspended)alerts.push('P0 · Hard efectivo OFF: suspensión JZ-062.');if(pressure==='CRITICAL'||pressure==='PRESSURE')alerts.push(`P0 · Presión RAM ${pressure}; tareas pesadas diferidas por política vigente.`);if(blocked>0)alerts.push(`P0 · ${blocked} trabajo(s) bloqueado(s); revisar Operación.`);if(!running)alerts.push('Supervisor sin verificación.');if(!stopKnown)alerts.push('STOP no disponible; no accionar despacho.');
+    $('#terreno-health-alerts').innerHTML=alerts.length?alerts.map(a=>`<span class="td-alert">${esc(a)}</span>`).join(''):'<span class="td-alert good">Sin incidencias en los datos observados.</span>';
+    const {installed,resident,names,online}=verifiedModelInventory(ol,lifecycle);
+    $('#side-model').textContent=localModelStatus(installed,names,h?.local_llm_allowed);
+    const localJobs=m.concurrency?.active_tasks&&typeof m.concurrency.active_tasks==='object'?Object.values(m.concurrency.active_tasks).filter(v=>v==='local_llm').length:null;
+    $('#td-models').innerHTML=`<div class="td-alerts"><span class="td-chip">Servidor ${typeof online==='boolean'?(online?'ENCENDIDO':'APAGADO'):'SIN LECTURA'}</span><span class="td-chip">Instalados ${installed?.length??'—'}</span><span class="td-chip">Residentes ${resident?.length??'—'}</span><span class="td-chip">LLM local registrado ${localJobs??'—'}</span></div><p class="td-note">${h?.local_llm_allowed===false?'Modelo local no admitido por guard vigente.':'Una conexión activa no demuestra inferencia.'} Tasa de tokens no instrumentada.</p>${installed?installed.map(name=>`<div class="td-model"><span>${esc(name)}</span><span class="td-status ${names?.has(name)?'':'pending'}">${names?(names.has(name)?'RESIDENTE':'INSTALADO'):'SIN LECTURA'}</span></div>`).join(''):'<div class="td-note">Inventario no disponible.</div>'}`;
+    const metric=(label,value,note)=>`<div class="td-metric"><small>${esc(label)}</small><b>${esc(value)}</b><small>${esc(note)}</small></div>`,num=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
+    const rf=num(mem.free_gb),rt=num(mem.total_gb),vf=num(gpu.vram_free_mb),vt=num(gpu.vram_total_mb),gl=num(gpu.utilization_pct),cl=num(cpu.utilization_pct);
+    $('#td-resource-metrics').innerHTML=metric('RAM libre',rf!==null?rf.toFixed(2)+' GB':'—',rt!==null?'de '+rt.toFixed(2)+' GB':'sin lectura')+metric('VRAM libre',vf!==null?Math.round(vf)+' MB':'—',vt!==null?'de '+Math.round(vt)+' MB':'sin lectura')+metric('GPU',gl!==null?gl+' %':'—',gpu.source||'fuente desconocida')+metric('CPU',cl!==null?cl+' %':'—',cpu.count?cpu.count+' hilos':'sin lectura')+metric('Presión',pressure,'política vigente')+metric('Trabajos',m.concurrency?.active_count??'—','registrados, no procesos totales');
+    $('#td-resource-note').textContent=`Fuente: Resource Manager / ${gpu.source||'GPU sin lectura'}. Muestra: ${m.measured_at||'sin fecha'}. Porcentaje informativo; la admisión depende del presupuesto y reglas vigentes.`;
+    $('#td-queue-summary').innerHTML=q?Object.entries(q).map(([k,v])=>`<span class="td-chip">${esc(k)} · ${esc(v)}</span>`).join(''):'<span class="td-note">Cola no disponible.</span>';
+    const next=s=>s==='BLOCKED'?'Revisar motivo/recursos en Operación; no reintentar automáticamente.':s==='RETRY'?'Revisar reintento y política.':s==='RUNNING'?'Esperar y verificar heartbeat.':s==='COMPLETE'?'Consultar recibo y evidencia.':'Consultar estado en Operación.';
+    const jobs=Array.isArray(operation?.jobs)?operation.jobs:null,receipts=Array.isArray(operation?.deliveries)?operation.deliveries:null;
+    $('#td-jobs').innerHTML=jobs?jobs.slice(0,10).map(j=>`<div class="td-row"><div><b>${esc(j.run_id||'sin ID')}</b><small>${esc(j.kind||'tipo no disponible')} · intento ${esc(j.attempts??'—')} · ${esc(j.updated_at||'sin fecha')}</small><small>${esc(next(j.state))}</small></div><span class="td-status ${j.state==='COMPLETE'?'':'pending'}">${esc(j.state||'SIN ESTADO')}</span></div>`).join('')||'<span class="td-note">No hay corridas registradas.</span>':'<span class="td-note">Estado no disponible.</span>';
+    $('#td-receipts').innerHTML=receipts?receipts.slice(0,8).map(x=>`<div class="td-row"><div><b>${esc(x.run_id||'sin ID')}</b><small>${Object.entries(x.channels||{}).map(([ch,c])=>esc(ch)+': '+esc(c?.state||'sin estado')+(c?.api_accepted?' · API aceptó':'')).join(' · ')||'Sin recibos de canal'}</small><small>Recepción humana: ${esc(x.human_reception||'NO VERIFICADA')}</small></div><span class="td-status">RECIBO</span></div>`).join('')||'<span class="td-note">Sin recibos disponibles.</span>':'<span class="td-note">Recibos no disponibles.</span>';
+    $('#td-recovery').textContent=`Recuperación: ${data.recovery?.status||'sin lectura'}. ${data.recovery?.reason?'Hay una condición de recuperación; revisar diagnóstico.':'Consultar Operación antes de recuperar leases.'}`;
+    const safeEvent=v=>typeof v==='string'&&/^[a-zA-Z0-9_:.-]{1,64}$/.test(v)?v:'evento registrado';
+    const timeline=(Array.isArray(data.runs?.items)?data.runs.items:[]).slice(0,6).map(x=>({title:x.run_id||'corrida',sub:x.updated_at||'sin fecha',state:x.state||'desconocido'})).concat((Array.isArray(data.logs)?data.logs:[]).slice(0,4).map(e=>({title:safeEvent(e.event),sub:e.time||'sin fecha',state:'evento'})));
+    $('#td-timeline').innerHTML=timeline.map(x=>`<div class="td-row"><div><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></div><span class="td-status pending">${esc(x.state)}</span></div>`).join('')||'<span class="td-note">Sin actividad observada.</span>';
+  }
+  function renderLocalModel(modelState,data){
+    const container=$('#td-local-model-control'),known=modelState?.status==='ok',installed=known&&Array.isArray(modelState.installed)?modelState.installed:(Array.isArray(data?.resources?.manager?.ollama?.installed)?data.resources.manager.ollama.installed:[]);
+    const requested=known&&typeof modelState.requested==='boolean'?modelState.requested:null,effective=known&&typeof modelState.effective==='boolean'?modelState.effective:null,selected=known&&installed.includes(modelState.model)?modelState.model:(installed[0]||''),can=known&&requested!==null&&effective!==null&&modelState.can_request===true&&installed.length>0;
+    const calibration=modelState?.calibration;
+    const reason=known?(modelState.reason||'Solicitud no registrada.'):'Actualización del control de modelo pendiente de activar backend; no se cargará ningún modelo.';
+    container.innerHTML=`<div class="td-section"><div><h4 style="font-size:16px">Modelo local · solicitud</h4><small>Separado del servidor Ollama.</small></div></div><div class="td-alerts"><span class="td-chip">Solicitado: ${requested===true?'ON':requested===false?'OFF':'SIN LECTURA'}</span><span class="td-chip">Residente efectivo: ${effective===true?'ON':effective===false?'OFF':'SIN LECTURA'}</span></div><div class="td-model-choice"><label style="flex:1;min-width:0;font-size:11px;color:var(--muted)">Modelo instalado<select id="td-model-select" ${can&&!effective?'':'disabled'}>${installed.map(n=>`<option value="${esc(n)}" ${n===selected?'selected':''}>${esc(n)}</option>`).join('')}</select></label><button id="td-model-toggle" type="button" class="primary" role="switch" aria-checked="${requested===null?'mixed':requested}" style="min-height:44px;padding:8px 12px" ${can?'':'disabled'}>${requested===true?'Desactivar solicitud':requested===false?'Solicitar carga':'Control sin lectura'}</button>${requested&&!effective&&can?'<button id="td-model-retry" type="button" class="quiet-btn">Reintentar carga</button>':''}</div><p class="td-note">${esc(reason)} Sin carga automática al iniciar. Residencia ociosa de hasta 5 min si se autoriza.</p>${calibration?`<p class="td-note">Calibración: ${esc(calibration.status||'sin lectura')} · ${esc(calibration.reason||'pendiente')}${Number.isInteger(calibration.context_limit)&&Number.isInteger(calibration.reserved_output_tokens)?' · contexto '+esc(calibration.context_limit)+' / salida '+esc(calibration.reserved_output_tokens):''}${Number.isFinite(calibration.next_check_at)?' · próxima comprobación: '+esc(new Date(calibration.next_check_at*1000).toLocaleTimeString('es-CR')):''}</p>${calibration.can_rearm&&calibration.rearm_nonce?'<button id="td-calibration-rearm" class="primary" type="button" style="min-height:44px">Solicitar nueva calibración</button>':''}`:''}`;
+    const send=async on=>{const button=$('#td-model-toggle');button.disabled=true;const model=$('#td-model-select').value;let msg='';try{
+      if(!can||!modelState.operator_nonce)throw new Error('Control no disponible.');
+      if(!confirm((on?'Solicitar carga de ':'Solicitar descarga de ')+model+'? Las guardas pueden dejarla pendiente.'))return;
+      const res=await fetch('/api/ollama/model',{method:'POST',headers:{'Content-Type':'application/json','X-Jardin-Operator':modelState.operator_nonce},body:JSON.stringify({requested:on,model,confirm:true})});
+      const value=await res.json();msg=value.reason||(res.ok?'Estado de residencia verificado.':'Estado no confirmado.');
+    }catch(e){msg=e.message;}finally{await refreshTerreno();if(msg)$('#terreno-message').textContent=msg;}};
+    $('#td-model-toggle').onclick=()=>send(!requested);
+    const retry=$('#td-model-retry');if(retry)retry.onclick=()=>send(true);
+    const rearm=$('#td-calibration-rearm');if(rearm)rearm.onclick=async()=>{
+      const input=prompt('Ventana de calibración en minutos (1–120). El modelo solo se cargará si admite los recursos.','60');
+      if(input===null)return;const minutes=Number(input);
+      if(!Number.isInteger(minutes)||minutes<1||minutes>120){$('#terreno-message').textContent='Duración inválida.';return;}
+      if(!confirm('¿Autorizar nueva calibración local durante '+minutes+' minutos, sin modificar las guardas?'))return;
+      rearm.disabled=true;let msg='';
+      try{msg=await submitConfirmedCalibration(minutes,calibration.model);}
+      catch(e){msg=e.message;}finally{await refreshTerreno();$('#terreno-message').textContent=msg;}
+    };
+  }
+  // Handoff AGY #10: dual-window bars, explicit stale/unknown state, actual provider adapter.
+  let lastQuotaSnapshot=null;
+  function renderQuotas(q){
+    lastQuotaSnapshot=q;
+    const labels={codex:'Codex CLI (cuenta configurada)',gemini:'Antigravity · Gemini',claude_gpt:'Antigravity · Claude/GPT'};
+    const expected={codex:'Codex app-server account/rateLimits/read',gemini:'agy usage --json',claude_gpt:'agy usage --json'};
+    const timestamp=x=>typeof x==='string'&&x.length<=64&&Number.isFinite(Date.parse(x))?x:null;
+    const fraction=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1;
+    const groups={...(q?.groups||{}),codex:q?.codex_windows};
+    const cards=Object.entries(labels).map(([k,label])=>{
+      const normalized=q?.quota_telemetry?.[k],source=normalized?.source??(k==='codex'?q?.codex_source:q?.source),sourceKnown=source===expected[k];
+      const measured=timestamp(normalized?.observed_at??(k==='codex'?q?.codex_measured_at:q?.measured_at));
+      const age=measured?(Date.now()-Date.parse(measured))/1000:null;
+      const stale=!sourceKnown||age===null||age<0||age>600||(normalized?normalized.freshness!=='FRESH':(k==='codex'?q?.codex_stale:q?.stale)!==false);
+      const windows=normalized?.windows??groups?.[k];
+      const win=(v,title)=>{
+        const n=v?.remaining_fraction,valid=fraction(n),pct=valid?n*100:null,reset=timestamp(v?.reset_at),resetFuture=reset!==null&&Date.parse(reset)>Date.now();
+        const text=valid?(stale?'Última: ':'')+pct.toFixed(1)+' %':'Sin lectura';
+        const track=valid&&!stale?`<div class="td-qtrack" role="progressbar" aria-label="Cuota ${esc(title)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct.toFixed(1)}"><div class="td-qfill" style="width:${pct}%"></div></div>`:`<div class="td-qtrack unverified" aria-label="Sin cuota vigente">${valid?`<div class="td-qfill stale" style="width:${pct}%"></div>`:''}</div>`;
+        return `<div class="td-quota-window"><div class="td-qtop"><b>${esc(title)}</b><span>${esc(text)}</span></div>${track}<small class="td-note">Reinicio: ${esc(resetFuture?new Date(reset).toLocaleString('es-CR'):reset?'fecha vencida; nueva lectura necesaria':'sin fecha verificada')}</small></div>`;
+      };
+      const both=windows&&['short','weekly'].every(x=>fraction(windows[x]?.remaining_fraction));
+      const resetBoth=both&&['short','weekly'].every(x=>{const t=timestamp(windows[x]?.reset_at);return t!==null&&Date.parse(t)>Date.now();});
+      const badge=stale?(measured?'DESACTUALIZADA':'SIN LECTURA'):!both?'INCOMPLETA':!resetBoth?'LECTURA · REINICIO NO VERIFICADO':'LECTURA VIGENTE';
+      return `<article><div class="td-quota-head"><h5>${esc(label)}</h5><span class="td-chip ${stale||!both||!resetBoth?'unknown':''}">${esc(badge)}</span></div><div class="td-quota-bars">${win(windows?.short,'5 horas')}${win(windows?.weekly,'7 días')}</div><small class="td-note">Fuente: ${esc(sourceKnown?source:'sin fuente autenticada')} · Muestra: ${esc(measured?new Date(measured).toLocaleString('es-CR'):'sin lectura')}${age!==null&&age>=0?' · antigüedad '+Math.round(age)+' s':''} · No implica elegibilidad ni tokens.</small></article>`;
+    });
+    $('#td-quotas').innerHTML=`<div class="td-quota">${cards.join('')}</div><p class="td-note">${esc(q?.reason||'Sin lectura verificada. Actualiza cuotas para consultar los proveedores.')} · ${esc(q?.codex||'Codex sin fuente verificada')}. Ollama: presupuesto RAM/VRAM, no cuota externa. Nube: capacidad y autorización de ejecución independientes de RAM local; sin recibo remoto vigente en esta vista.</p>`;
+  }
+  function renderPlant(p){
+    const panel=$('#td-plant');if(!panel)return;
+    if(p?.version!==1||p.status!=='OBSERVED_UNCALIBRATED'||!p.current){panel.innerHTML='<h5>Factor no medido</h5><p class="td-note">Sin observación vigente. No se presupone capacidad, actividad ni cero producción.</p>';return;}
+    const c=p.current,known=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0,fmtCount=n=>known(n)?String(n):'Sin dato',seconds=n=>known(n)?Math.round(n)+' s':'Sin medir';
+    const labels={WAIT_HELD:'Trabajos retenidos',IDLE_NO_DEMAND:'Sin demanda',IDLE_QUEUE_DUE_UNVERIFIED:'Cola pendiente de admisión',ACTIVE_UNVERIFIED:'Trabajo activo sin aceptación',ACTIVE_STALLED_UNVERIFIED:'Trabajo estancado sin aceptación',PAUSED:'Despacho pausado'};
+    const metric=(label,value,note)=>`<div class="td-metric"><small>${esc(label)}</small><b>${esc(value)}</b><small>${esc(note)}</small></div>`;
+    const sampled=p.sampled_seconds||{};
+    const elapsed=Object.entries({WAIT_HELD:'Espera retenida',IDLE_NO_DEMAND:'Sin demanda',IDLE_QUEUE_DUE_UNVERIFIED:'Cola sin admisión verificada',ACTIVE_UNVERIFIED:'Actividad no aceptada',ACTIVE_STALLED_UNVERIFIED:'Estancamiento',PAUSED:'Pausa'}).filter(([k])=>known(sampled[k])).map(([k,label])=>label+': '+seconds(sampled[k]));
+    panel.innerHTML=`<div class="td-quota-head"><h5>Factor no medido</h5><span class="td-chip unknown">CAPACIDAD SIN CALIBRAR</span></div><p class="td-plant-state">${esc(labels[c.category]||'Estado no verificado')} · caché ${esc(seconds(p.cache_age_seconds))}</p><div class="td-plant-grid">${metric('Cola pendiente',fmtCount(c.queue_due),'admisión de proveedor sin verificar')}${metric('Retenidas',fmtCount(c.held),'recursos '+fmtCount(c.wait_resource)+' · cuota '+fmtCount(c.wait_quota))}${metric('Intentos observados',fmtCount(p.observed_attempts),'no equivalen a trabajo aceptado')}${metric('Entregas completas',fmtCount(p.delivered_complete_units),'recepción API, no aceptación humana')}${metric('Tiempo de intentos',seconds(p.closed_attempt_wall_seconds),'pared observada, no tiempo útil')}${metric('Sin observación',seconds(p.unobserved_seconds),'ventana '+seconds(p.window_seconds))}${metric('Tiempo útil','Sin medir','falta evidencia calibrada')}${metric('Ocio elegible','Sin medir','local y remoto no verificados')}</div><p class="td-note">Muestreo: ${esc(elapsed.join(' · ')||'intervalos aún insuficientes')}. No es porcentaje de CPU ni de latidos.</p>`;
+  }
+  let tdRefreshFlight=null,tdRefreshPending=false,tdPlantPoll=false,tdPlantSeq=0;
+  let tdQuotaSeq=0,tdManualQuotaPending=false;
+  const tdQuotaAccept=seq=>seq!==null&&seq===tdQuotaSeq;
+  async function submitConfirmedCalibration(minutes,expectedModel){
+    // The two blocking dialogs may outlive the server's 60-second capability.
+    // Obtain a fresh browser-bound grant only after explicit confirmation.
+    const fresh=await fetchTerrenoJson('/api/ollama/model',8000);
+    const m=fresh?.data,c=m?.calibration;
+    if(!fresh?.ok||m?.requested!==true||m?.model!==expectedModel||c?.model!==expectedModel||c?.can_rearm!==true||typeof c.rearm_nonce!=='string'||!c.rearm_nonce)
+      return 'No se registró la calibración: el estado cambió o no hay autorización vigente. Revisa el estado.';
+    const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),15000);
+    try{
+      const r=await fetch('/api/ollama/calibration/rearm',{method:'POST',cache:'no-store',signal:ac.signal,headers:{'Content-Type':'application/json','X-Jardin-Operator':c.rearm_nonce},body:JSON.stringify({expires_at:Math.floor(Date.now()/1000)+minutes*60,confirm:true})});
+      const result=await r.json();
+      if(r.ok&&result?.status==='ok'&&typeof result.session_id==='string'&&result.session_id)return 'Calibración registrada. Se ejecutará únicamente cuando los recursos lo permitan.';
+      const reasons={manual_off_stop_or_active_work:'El sistema está pausado, hay trabajo activo o el modelo dejó de estar solicitado.',profile_exists_or_unknown:'Ya existe evidencia de calibración; se conserva.',compare_and_swap_changed:'El estado cambió mientras se verificaba la solicitud.',deadline_outside_session_window:'La duración solicitada no es válida.',previous_session_not_clean_expired:'La sesión anterior aún no permite una nueva calibración.'};
+      return 'No se registró la calibración: '+(r.status===403?'la autorización local fue rechazada.':(reasons[result?.reason]||result?.reason||'el sistema no confirmó la solicitud.'));
+    }catch(e){return 'No se pudo confirmar la solicitud. Revisa el estado; no se repetirá automáticamente.';}
+    finally{clearTimeout(timer);}
+  }
+  async function fetchTerrenoJson(path,timeout=8000){
+    const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),timeout);
+    try{const response=await fetch(path,{cache:'no-store',signal:ac.signal});
+      return {ok:response.ok,status:response.status,data:await response.json()};
+    }catch(e){return {ok:false,status:null,data:null};}
+    finally{clearTimeout(timer);}
+  }
+  function refreshTerreno(){
+    tdRefreshPending=true;
+    if(!tdRefreshFlight)tdRefreshFlight=(async()=>{while(tdRefreshPending){tdRefreshPending=false;await refreshTerrenoNow();}})().finally(()=>{tdRefreshFlight=null;});
+    return tdRefreshFlight;
+  }
+  // Cache-only refresh: separate from controls so no nonce replacement or duplicate POST.
+  async function pollTerrenoPlant(){
+    if(tdPlantPoll||tdRefreshFlight||document.visibilityState!=='visible'||$('#terreno')?.style.display!=='block')return;
+    tdPlantPoll=true;const seq=++tdPlantSeq;
+    try{const ac=new AbortController();const timer=setTimeout(()=>ac.abort(),5000);
+      try{const res=await fetch('/api/orchestrator/status',{cache:'no-store',signal:ac.signal});const data=res.ok?await res.json():null;
+        if(seq===tdPlantSeq&&!tdRefreshFlight)renderPlant(data?.health?.production);
+      }finally{clearTimeout(timer);}
+    }catch(e){if(seq===tdPlantSeq&&!tdRefreshFlight)renderPlant(null);}
+    finally{tdPlantPoll=false;}
+    if(!tdRefreshFlight&&!tdManualQuotaPending)renderQuotas(lastQuotaSnapshot);
+  }
+  setInterval(pollTerrenoPlant,30000);
+  async function refreshTerrenoNow() {
+    ++tdPlantSeq;
+    const project = terrenoScope === 'project' ? $('#terreno-project').value.trim() : '';
+    const query = project ? `?project=${encodeURIComponent(project)}` : '';
+    const quotaSeq=tdManualQuotaPending?null:++tdQuotaSeq;
+    try {
+      const startedAt=performance.now();
+      const [response,dispatchResponse,lifecycleResponse,operationResponse,modelResponse,quotaResponse] = await Promise.all([
+        fetchTerrenoJson('/api/terreno/status'+query),fetchTerrenoJson('/api/telegram/status',5000),
+        fetchTerrenoJson('/api/ollama/lifecycle',8000),fetchTerrenoJson('/api/orchestrator/status',5000),
+        fetchTerrenoJson('/api/ollama/model',8000),quotaSeq===null?Promise.resolve(null):fetchTerrenoJson('/api/quotas/status',8000)]);
+      const data=response.data;
+      if(!response.ok||data?.status!=='ok')throw new Error(data?.error||'Lectura no confirmada dentro del plazo.');
+      if((terrenoScope==='project'?$('#terreno-project').value.trim():'')!==project){tdRefreshPending=true;return;}
+      const projectSelect = $('#terreno-project');
+      const selectedProject = project;
+      projectSelect.innerHTML = '<option value="">Global</option>' + (data.projects?.items || []).map(item=>`<option value="${esc(item.path)}">${esc(item.name)} · ${esc(item.kind)}</option>`).join('');
+      projectSelect.value = selectedProject;
+      const dispatch=dispatchResponse?.ok?dispatchResponse.data:null;
+      const lifecycle=lifecycleResponse?.ok?lifecycleResponse.data:null;
+      renderController(data.controller,dispatch,data.resources,lifecycle);
+      const operation=operationResponse?.ok?operationResponse.data:null;
+      renderTerrenoDashboard(data,dispatch,lifecycle,operation,performance.now()-startedAt);
+      renderPlant(operation?.health?.production);
+      renderLocalModel(modelResponse?.ok?modelResponse.data:null,data);
+      if(tdQuotaAccept(quotaSeq)&&!tdManualQuotaPending)renderQuotas(quotaResponse?.ok?quotaResponse.data:null);
+      $('#terreno-providers').innerHTML = Object.entries(data.providers).map(([name,provider])=>row(name,provider.status)).join('');
+      const memory = data.resources.memory;
+      const gpu = data.resources.gpu;
+      const gpuState = gpu.online ? `${gpu.backend}${gpu.loaded ? ` · VRAM ${fmt(Math.round(gpu.vram_bytes/1048576))} MB · libre ${fmt(Math.round(gpu.vram_free_bytes/1048576))} MB` : ' · sin modelos cargados'}` : 'sin lectura local';
+      const ports = data.resources.com_ports;
+      const power = data.resources.power || {};
+      const powerLabel = power.status==='ok' ? (power.power_source==='battery' ? `Bateria ${power.battery_percent ?? '?'}%` : power.power_source==='AC' ? 'Corriente AC' : 'Fuente desconocida') : 'Sin lectura';
+      const rm = data.resources.manager || {};
+      const resourceLines = [
+        row('CPU / Carga', `${data.resources.cpu_count} hilos · ${rm.cpu?.utilization_pct ?? '—'}%`),
+        row('RAM libre / Presión', memory.available ? `${fmt(Math.round(memory.free_bytes/1048576))} / ${fmt(Math.round(memory.total_bytes/1048576))} MB · ${rm.pressure_mode || '—'}` : 'sin lectura'),
+        row('GPU / VRAM (Ollama)', gpuState),
+        row('Energía del equipo', powerLabel),
+        row('Trabajo interactivo', rm.workload?.interactive_heavy_active ? `Prioritario (${(rm.workload.detected_apps||[]).join(', ')})` : 'Normal · control plane activo'),
+        row('Puertos COM (nativo)', `${ports.total_ports} · ${ports.status}`)
+      ];
+      $('#terreno-resources').innerHTML = resourceLines.join('');
+      if ($("#terreno-graph-details")?.open && window.refreshTerrenoCanvas) window.refreshTerrenoCanvas(project);
+      $('#terreno-queues').innerHTML = Object.entries(data.queues).map(([name,item])=>row(name, Object.entries(item).map(([k,v])=>`${k}: ${v}`).join(' · '))).join('');
+      $('#terreno-tickets').innerHTML = data.tickets.length ? data.tickets.map(ticket=>row(ticket,'abierto')).join('') : '<div class="mini-empty">No hay fichas activas.</div>';
+      const runs = data.runs.items || [];
+      $('#terreno-runs').innerHTML = runs.length ? runs.map(run=>row(`${run.ticket} · ${run.run_id}`,`${run.state} · actualizado ${run.updated_at} · HIL ${run.hitl_approved?'aprobado':'pendiente/no registrado'}`)).join('') : `<div class="mini-empty">${esc(data.runs.reason || 'No hay corridas persistidas sin cerrar.')}</div>`;
+      $('#terreno-recovery').textContent = `Recuperación: ${data.recovery.status} · ${data.recovery.reason || 'disponible'}`;
+      $('#terreno-logs').innerHTML = data.logs.length ? data.logs.map(item=>row(`${item.time||'—'} · ${item.event||'evento'}`,item.error||item.reason||item.project||item.domain||'sin detalle adicional')).join('') : '<div class="mini-empty">No hay eventos Jardinero disponibles.</div>';
+      $('#terreno-message').textContent = `Catálogo de proyectos: ${data.projects.status} · ${data.projects.total ?? data.projects.items?.length ?? 0} registros. Configuración local persistente. Corridas consultadas: ${data.runs.status}. Los proveedores muestran presencia de ejecutable, no estado de sesión ni cuota.`;
+    } catch(error) { $('#terreno-message').textContent = `No se pudo cargar TERRENO: ${error.message}`; renderPlant(null); if(tdQuotaAccept(quotaSeq)&&!tdManualQuotaPending)renderQuotas(null); $('#terreno-health-summary').textContent='Sin lectura vigente del sistema.'; document.querySelectorAll('#terreno-controller button,#td-local-model-control button,#terreno-controller-advanced select').forEach(el=>{el.disabled=true;}); }
+  }
+  $('#terreno-refresh').onclick = refreshTerreno;
+  $('#td-refresh-quotas').onclick=async()=>{
+    if(tdManualQuotaPending)return;
+    const b=$('#td-refresh-quotas');b.disabled=true;tdManualQuotaPending=true;const seq=++tdQuotaSeq;
+    try{const res=await fetchTerrenoJson('/api/quotas/status?refresh=1',45000);
+      if(tdQuotaAccept(seq))renderQuotas(res.ok?res.data:null);
+    }finally{tdManualQuotaPending=false;b.disabled=false;}
+  };
+  $('#td-open-ops').onclick=()=>{const target=document.querySelector('[data-target="factory-operations"]');if(target)target.click();else $('#factory-operations')?.scrollIntoView({behavior:'smooth'});};
+  $('#terreno-graph-details').addEventListener('toggle',()=>{if($('#terreno-graph-details').open&&window.refreshTerrenoCanvas)window.refreshTerrenoCanvas($('#terreno-project').value.trim());});
+  $('#terreno-project-load').onclick = () => { terrenoScope = $('#terreno-project').value.trim() ? 'project' : 'global'; refreshTerreno(); };
+
+  // === FASE 5: Interactive Organic Vine Canvas (Cytoscape.js) + Workflow Studio ===
+  let cy = null, vineMode = 'select', connectSource = null, lastGraphData = null;
+
+  function setToolMode(mode) {
+    vineMode = mode;
+    connectSource = null;
+    $('#cy-mode-connect').classList.toggle('active-tool', mode === 'connect');
+    $('#cy-mode-disconnect').classList.toggle('active-tool', mode === 'disconnect');
+    $('#cy-status-pill').textContent = mode === 'connect'
+      ? 'Modo CONECTAR: haz clic en nodo origen y luego destino'
+      : mode === 'disconnect'
+      ? 'Modo DESCONECTAR: haz clic en cualquier enlace'
+      : `Enredadera viva · rev ${lastGraphData?.revision ?? 1}`;
+  }
+
+  function showInspector(ele) {
+    const titleEl = $('#cy-insp-title'), layerEl = $('#cy-insp-layer'), bodyEl = $('#cy-insp-body'), depsEl = $('#cy-insp-deps');
+    if (!ele) return;
+    if (ele.isNode()) {
+      const d = ele.data();
+      titleEl.textContent = d.label || d.id;
+      layerEl.textContent = `Capa: ${d.layer} · Estado: ${d.status} · ID: ${d.id}`;
+      const meta = d.meta || {};
+      bodyEl.innerHTML = Object.entries(meta).map(([k, v]) =>
+        `<div class="vine-kv-row"><b>${esc(k)}</b><span>${esc(typeof v === 'object' ? JSON.stringify(v) : String(v))}</span></div>`
+      ).join('') || '<div class="mini-empty">Sin metadatos adicionales.</div>';
+      const incoming = ele.incomers('node').map(n => n.data('label')).join(', ') || 'ninguna';
+      const outgoing = ele.outgoers('node').map(n => n.data('label')).join(', ') || 'ninguna';
+      depsEl.innerHTML = `<div class="vine-kv-row"><b>Depende de (entradas)</b><span>${esc(incoming)}</span></div><div class="vine-kv-row"><b>Alimenta a (salidas)</b><span>${esc(outgoing)}</span></div>`;
+      if (d.layer === 'branches' && meta.workflow_id) {
+        $('#wf-select').value = meta.workflow_id;
+        loadSelectedWorkflow();
+      }
+    } else {
+      const d = ele.data();
+      titleEl.textContent = `Enlace: ${d.label || d.id}`;
+      layerEl.textContent = `${d.source} → ${d.target} · tipo: ${d.kind || 'custom'}`;
+      bodyEl.innerHTML = `<div class="vine-kv-row"><b>Origen</b><span>${esc(d.source)}</span></div><div class="vine-kv-row"><b>Destino</b><span>${esc(d.target)}</span></div>`;
+      depsEl.innerHTML = '';
+    }
+  }
+
+  function buildElements(graph) {
+    const els = [];
+    for (const n of (graph.nodes || [])) {
+      els.push({
+        group: 'nodes',
+        data: { id: n.id, label: n.label, layer: n.layer, status: n.status, color: n.color, meta: n.meta },
+        position: n.position || { x: 420, y: 300 },
+      });
+    }
+    const validIds = new Set((graph.nodes || []).map(n => n.id));
+    for (const e of (graph.edges || [])) {
+      if (validIds.has(e.source) && validIds.has(e.target)) {
+        els.push({
+          group: 'edges',
+          data: { id: e.id, source: e.source, target: e.target, label: e.label || '', kind: e.kind || 'custom' },
+        });
+      }
+    }
+    return els;
+  }
+
+  function loadSelectedWorkflow() {
+    const list = lastGraphData?.workflows || [];
+    const sel = $('#wf-select').value;
+    const wf = list.find(w => w.id === sel) || list[0];
+    if (!wf) return;
+    $('#wf-id').value = wf.id || '';
+    $('#wf-name').value = wf.name || '';
+    $('#wf-task-class').value = wf.task_class || 'light_task';
+    $('#wf-steps').value = (wf.steps || []).join(', ');
+    $('#wf-enabled').checked = wf.enabled !== false;
+    $('#wf-requires-hard').checked = !!wf.requires_hard;
+  }
+
+  function collectWorkflowForm() {
+    return {
+      id: $('#wf-id').value.trim(),
+      name: $('#wf-name').value.trim(),
+      task_class: $('#wf-task-class').value,
+      steps: $('#wf-steps').value.split(',').map(s => s.trim()).filter(Boolean),
+      enabled: $('#wf-enabled').checked,
+      requires_hard: $('#wf-requires-hard').checked,
+    };
+  }
+
+  async function saveCurrentLayout() {
+    if (!cy) return;
+    const positions = {};
+    cy.nodes().forEach(n => { const p = n.position(); positions[n.id()] = { x: Math.round(p.x), y: Math.round(p.y) }; });
+    const r = await fetch('/api/terreno/graph/layout', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ positions }) });
+    const d = await r.json();
+    $('#cy-status-pill').textContent = d.status === 'ok' ? `Diseño guardado (${d.saved} nodos)` : `Error: ${d.error}`;
+  }
+
+  async function mutateEdge(action, source, target) {
+    const r = await fetch('/api/terreno/graph/edge', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ action, source, target, label: 'flujo' }) });
+    const d = await r.json();
+    if (!r.ok || d.status !== 'ok') {
+      $('#cy-status-pill').textContent = `Enlace rechazado: ${d.error || r.status}`;
+      return;
+    }
+    setToolMode('select');
+    await window.refreshTerrenoCanvas($('#terreno-project').value.trim());
+  }
+
+  window.refreshTerrenoCanvas = async function(project = '') {
+    const container = $('#terreno-cy');
+    if (!container) return;
+    const q = project ? `?project=${encodeURIComponent(project)}` : '';
+    try {
+      const r = await fetch('/api/terreno/graph' + q, { cache:'no-store' });
+      const graph = await r.json();
+      if (!r.ok || graph.status !== 'ok') throw new Error(graph.error || `HTTP ${r.status}`);
+      lastGraphData = graph;
+      $('#wf-rev-badge').textContent = `Rev ${graph.revision} · Historial rollback: ${graph.history_count}`;
+      const wfSelect = $('#wf-select'), prevWf = wfSelect.value;
+      wfSelect.innerHTML = (graph.workflows || []).map(w => `<option value="${esc(w.id)}">${esc(w.name)} (${esc(w.id)})</option>`).join('');
+      if ((graph.workflows || []).some(w => w.id === prevWf)) wfSelect.value = prevWf;
+      loadSelectedWorkflow();
+
+      if (typeof window.cytoscape !== 'function') {
+        container.innerHTML = '<div style="padding:20px;color:#754c35">Cytoscape.js no cargado.</div>';
+        return;
+      }
+      const elements = buildElements(graph);
+      if (!cy) {
+        cy = window.cytoscape({
+          container,
+          elements,
+          layout: { name: 'preset' },
+          minZoom: 0.4,
+          maxZoom: 2.4,
+          wheelSensitivity: 0.25,
+          style: [
+            {
+              selector: 'node',
+              style: {
+                'label': 'data(label)',
+                'background-color': 'data(color)',
+                'color': '#17271f',
+                'font-family': 'Segoe UI, sans-serif',
+                'font-size': 11,
+                'font-weight': 600,
+                'text-valign': 'bottom',
+                'text-margin-y': 6,
+                'text-background-color': '#fbfaf5',
+                'text-background-opacity': 0.88,
+                'text-background-padding': '3px',
+                'text-background-shape': 'roundrectangle',
+                'width': 44,
+                'height': 44,
+                'border-width': 3,
+                'border-color': '#fbfaf5',
+                'shadow-blur': 8,
+                'shadow-color': '#163a2d33',
+              },
+            },
+            { selector: 'node[layer="trunk"]', style: { 'width': 64, 'height': 64, 'shape': 'round-hexagon', 'border-color': '#d0eb75', 'border-width': 4 } },
+            { selector: 'node[layer="roots"]', style: { 'shape': 'round-rectangle', 'width': 54, 'height': 36 } },
+            { selector: 'node[layer="irrigation"]', style: { 'shape': 'diamond', 'width': 48, 'height': 48 } },
+            { selector: 'node[layer="branches"]', style: { 'shape': 'round-tag', 'width': 56, 'height': 36 } },
+            { selector: 'node[layer="leaves"]', style: { 'shape': 'ellipse', 'width': 46, 'height': 38 } },
+            { selector: 'node[layer="seeds"]', style: { 'shape': 'hexagon', 'width': 42, 'height': 42 } },
+            { selector: 'node[layer="fruits"]', style: { 'shape': 'star', 'width': 44, 'height': 44 } },
+            { selector: 'node[status="warn"]', style: { 'border-color': '#d68263', 'border-width': 4 } },
+            { selector: 'node:selected', style: { 'border-color': '#163a2d', 'border-width': 5 } },
+            {
+              selector: 'edge',
+              style: {
+                'width': 2.6,
+                'line-color': '#88a07a',
+                'target-arrow-color': '#5e7a4b',
+                'target-arrow-shape': 'triangle',
+                'curve-style': 'unbundled-bezier',
+                'control-point-distances': [22],
+                'control-point-weights': [0.5],
+                'label': 'data(label)',
+                'font-size': 9,
+                'font-family': 'Consolas, monospace',
+                'color': '#5c6b59',
+                'text-background-color': '#f5f6ed',
+                'text-background-opacity': 0.85,
+                'text-background-padding': '2px',
+              },
+            },
+            { selector: 'edge[kind="irrigation"]', style: { 'line-color': '#4d8b8c', 'target-arrow-color': '#4d8b8c', 'line-style': 'dashed' } },
+            { selector: 'edge[kind="fruit"]', style: { 'line-color': '#d68263', 'target-arrow-color': '#d68263' } },
+            { selector: 'edge:selected', style: { 'width': 4, 'line-color': '#163a2d', 'target-arrow-color': '#163a2d' } },
+          ],
+        });
+        cy.on('tap', 'node', evt => {
+          const node = evt.target;
+          showInspector(node);
+          if (vineMode === 'connect') {
+            if (!connectSource) {
+              connectSource = node.id();
+              $('#cy-status-pill').textContent = `Origen: ${connectSource} · selecciona nodo destino`;
+            } else if (connectSource !== node.id()) {
+              mutateEdge('connect', connectSource, node.id());
+            }
+          }
+        });
+        cy.on('tap', 'edge', evt => {
+          const edge = evt.target;
+          showInspector(edge);
+          if (vineMode === 'disconnect') {
+            mutateEdge('disconnect', edge.data('source'), edge.data('target'));
+          }
+        });
+        cy.on('dragfree', 'node', () => { saveCurrentLayout().catch(() => {}); });
+        cy.fit(undefined, 28);
+        const trunk = cy.getElementById('trunk-brujula');
+        if (trunk.length) showInspector(trunk);
+      } else {
+        cy.batch(() => {
+          cy.elements().remove();
+          cy.add(elements);
+        });
+      }
+      if (vineMode === 'select') $('#cy-status-pill').textContent = `Enredadera viva · rev ${graph.revision} · ${graph.nodes.length} nodos`;
+    } catch (err) {
+      $('#cy-status-pill').textContent = `Error lienzo: ${err.message}`;
+    }
+  };
+
+  $('#cy-zoom-in').onclick = () => cy && cy.zoom({ level: cy.zoom() * 1.2, renderedPosition: { x: cy.width()/2, y: cy.height()/2 } });
+  $('#cy-zoom-out').onclick = () => cy && cy.zoom({ level: cy.zoom() * 0.82, renderedPosition: { x: cy.width()/2, y: cy.height()/2 } });
+  $('#cy-fit').onclick = () => cy && cy.fit(undefined, 28);
+  $('#cy-mode-connect').onclick = () => setToolMode(vineMode === 'connect' ? 'select' : 'connect');
+  $('#cy-mode-disconnect').onclick = () => setToolMode(vineMode === 'disconnect' ? 'select' : 'disconnect');
+  $('#cy-save-layout').onclick = () => saveCurrentLayout();
+  $('#cy-unload-idle').disabled = true;
+  $('#cy-unload-idle').title = 'Descarga bloqueada hasta poder verificar propiedad e inactividad del modelo.';
+  $('#cy-unload-idle').onclick = null;
+  async function wfAction(action) {
+    const payload = { action, workflow: collectWorkflowForm(), project: terrenoScope === 'project' ? $('#terreno-project').value.trim() : null };
+    const r = await fetch('/api/terreno/workflow', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const d = await r.json();
+    $('#wf-output').textContent = JSON.stringify(d, null, 2);
+    if (action === 'apply' || action === 'rollback') {
+      await window.refreshTerrenoCanvas($('#terreno-project').value.trim());
+    }
+  }
+  $('#cy-rollback').onclick = () => wfAction('rollback');
+  $('#wf-select').onchange = loadSelectedWorkflow;
+  $('#wf-validate').onclick = () => wfAction('validate');
+  $('#wf-simulate').onclick = () => wfAction('simulate');
+  $('#wf-apply').onclick = () => wfAction('apply');
+  $('#wf-rollback').onclick = () => wfAction('rollback');
+})();
+
+async function refreshOrchestrator(){
+ const box=$('#ops-supervisor-status'),jobs=$('#ops-jobs'),deliveries=$('#ops-deliveries');
+ try{
+  const r=await fetch('/api/orchestrator/status',{cache:'no-store'}),d=await r.json();if(!r.ok||d.status!=='ok')throw new Error(d.error||`HTTP ${r.status}`);
+  const h=d.health||{},queue=Object.entries(h.queue||{}).map(([k,v])=>`${esc(k)} ${fmt(v)}`).join(' | ')||'sin trabajos',cert=h.duration_certification,certLabel=cert?`${cert.state} · muestras ${fmt(cert.sample_count)} · hueco max ${fmt(cert.max_gap_seconds)}s`:'NOT_STARTED';
+  box.innerHTML=`<b>Supervisor:</b> ${esc(h.supervisor)} · <b>receptores:</b> ${fmt(h.receiver_count)} · <b>heartbeat:</b> ${esc(niceDate(h.heartbeat_at))}<br><b>RAM libre:</b> ${esc(h.free_ram_gb)} GB · <b>Ollama:</b> ${esc(h.ollama)} · <b>Telegram configurado/activo:</b> ${h.telegram_configured?'sí':'no'}/${h.telegram_enabled?'sí':'no'}<br><b>Colas:</b> ${queue}<br><b>Vigilancia 8h (sin LLM):</b> ${esc(certLabel)}`;
+  jobs.innerHTML=(d.jobs||[]).map(j=>`<div class="activity-row"><div class="activity-icon">${j.state==='COMPLETE'?'✓':'•'}</div><div><div class="activity-title">${esc(j.run_id)} · ${esc(j.project_key)} · ${esc(j.state)}</div><div class="activity-sub">${esc(j.kind)} · intento ${fmt(j.attempts)} · ${esc(niceDate(j.updated_at))}</div></div>${['QUEUED','SCHEDULED','RUNNING','RETRY'].includes(j.state)?`<button class="quiet-btn" data-cancel-run="${esc(j.run_id)}">Cancelar</button>`:''}</div>`).join('')||'<div class="mini-empty">Sin corridas registradas.</div>';
+  deliveries.innerHTML=(d.deliveries||[]).map(x=>{const states=Object.entries(x.channels||{}).map(([ch,c])=>`${esc(ch)}: ${esc(c.state)}${c.api_accepted?' (API)':''}`).join(' · ');return `<div class="activity-row"><div class="activity-icon">📄</div><div><div class="activity-title">${esc(x.run_id)} · ${states||'sin recibos'}</div><div class="activity-sub">Recepción humana: ${esc(x.human_reception||'UNVERIFIED')}</div></div>${x.report_url?`<a class="quiet-btn" href="${esc(x.report_url)}">PDF</a>`:''}</div>`}).join('')||'<div class="mini-empty">Sin recibos de entrega.</div>';
+ }catch(e){box.textContent=`Estado del supervisor no disponible: ${e.message}`;jobs.textContent='';deliveries.textContent=''}
+}
+async function opsControl(action,runId=null){
+ const r=await fetch('/api/orchestrator/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,run_id:runId})});const d=await r.json();if(!r.ok)throw new Error(d.error||`HTTP ${r.status}`);await refreshOrchestrator();
+}
+$('#ops-refresh').onclick=refreshOrchestrator;
+$('#ops-pause').onclick=()=>opsControl('pause').catch(e=>$('#ops-supervisor-status').textContent=e.message);
+$('#ops-resume').onclick=()=>opsControl('resume').catch(e=>$('#ops-supervisor-status').textContent=e.message);
+$('#ops-recover').onclick=()=>{if(confirm('Recuperar solo leases vencidos del supervisor?'))opsControl('recover').catch(e=>$('#ops-supervisor-status').textContent=e.message)};
+$('#ops-certify').onclick=()=>opsControl('certify_duration').catch(e=>$('#ops-supervisor-status').textContent=e.message);
+$('#ops-jobs').addEventListener('click',e=>{const b=e.target.closest('[data-cancel-run]');if(b&&confirm(`Cancelar ${b.dataset.cancelRun}?`))opsControl('cancel',b.dataset.cancelRun).catch(x=>$('#ops-supervisor-status').textContent=x.message)});
+refreshOrchestrator();setInterval(refreshOrchestrator,15000);
+let wikiItems=[];
+async function refreshWiki(){try{const q=encodeURIComponent($('#wiki-filter').value||''),r=await fetch('/api/wiki/list?q='+q,{cache:'no-store'}),d=await r.json();if(!r.ok)throw new Error('HTTP '+r.status);wikiItems=d.items||[];const select=$('#wiki-files'),previous=select.value;select.innerHTML=wikiItems.map(x=>`<option value="${esc(x.path)}">${esc(x.title)} ? ${esc(x.path)}</option>`).join('');if(wikiItems.some(x=>x.path===previous))select.value=previous;$('#wiki-source').textContent=`Fuente: ${d.source} ? ${fmt(d.count)} documentos Markdown.`}catch(e){$('#wiki-source').textContent='Wiki no disponible: '+e.message}}
+async function openWiki(){const file=$('#wiki-files').value;if(!file)return;try{const r=await fetch('/api/wiki/read?file='+encodeURIComponent(file),{cache:'no-store'}),d=await r.json();if(!r.ok)throw new Error(d.error||`HTTP ${r.status}`);$('#wiki-content').textContent=d.content;$('#wiki-source').textContent=`Documento: ${d.path} ? contenido de solo lectura.`}catch(e){$('#wiki-content').textContent='No se pudo abrir el documento: '+e.message}}
+$('#wiki-refresh').onclick=refreshWiki;$('#wiki-filter').addEventListener('input',refreshWiki);$('#wiki-open').onclick=openWiki;$('#wiki-files').addEventListener('change',openWiki);refreshWiki();
 </script></body></html>
 
