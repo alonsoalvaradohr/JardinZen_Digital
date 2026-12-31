@@ -45,7 +45,6 @@ DEFAULT_IDLE_MODEL_SECONDS = 300
 @dataclass(frozen=True)
 class TaskBudget:
     task_class: str
-    min_free_ram_gb: float
     max_vram_mb: int
     max_concurrency: int
     priority: int  # Lower number = higher priority (0=control plane, 1=interactive, 2=background, 3=heavy)
@@ -53,12 +52,12 @@ class TaskBudget:
 
 
 TASK_BUDGETS: dict[str, TaskBudget] = {
-    "control_plane": TaskBudget("control_plane", min_free_ram_gb=0.25, max_vram_mb=0, max_concurrency=4, priority=0, allow_on_battery=True),
-    "cloud_task": TaskBudget("cloud_task", min_free_ram_gb=0.25, max_vram_mb=0, max_concurrency=4, priority=1, allow_on_battery=True),
-    "read_only_audit": TaskBudget("read_only_audit", min_free_ram_gb=0.50, max_vram_mb=0, max_concurrency=2, priority=1, allow_on_battery=True),
-    "light_task": TaskBudget("light_task", min_free_ram_gb=1.80, max_vram_mb=2048, max_concurrency=2, priority=2, allow_on_battery=True),
-    "local_llm": TaskBudget("local_llm", min_free_ram_gb=RAM_PRESSURE_ENTER_GB, max_vram_mb=6144, max_concurrency=1, priority=2, allow_on_battery=False),
-    "heavy_batch": TaskBudget("heavy_batch", min_free_ram_gb=3.50, max_vram_mb=6144, max_concurrency=1, priority=3, allow_on_battery=False),
+    "control_plane": TaskBudget("control_plane", max_vram_mb=0, max_concurrency=4, priority=0, allow_on_battery=True),
+    "cloud_task": TaskBudget("cloud_task", max_vram_mb=0, max_concurrency=4, priority=1, allow_on_battery=True),
+    "read_only_audit": TaskBudget("read_only_audit", max_vram_mb=0, max_concurrency=2, priority=1, allow_on_battery=True),
+    "light_task": TaskBudget("light_task", max_vram_mb=2048, max_concurrency=2, priority=2, allow_on_battery=True),
+    "local_llm": TaskBudget("local_llm", max_vram_mb=6144, max_concurrency=1, priority=2, allow_on_battery=False),
+    "heavy_batch": TaskBudget("heavy_batch", max_vram_mb=6144, max_concurrency=1, priority=3, allow_on_battery=False),
 }
 MIN_NVIDIA_VRAM_FREE_MB = 1536
 

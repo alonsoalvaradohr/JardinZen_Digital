@@ -32,9 +32,6 @@ import win_process
 import codex_isolated_transport as codex_transport
 import resource_manager
 
-# Si hay menos de 2.6 GB de RAM física libre (ej. Fusion 360 activo), NO levantar LLM local en Ollama
-MIN_FREE_RAM_FOR_LOCAL_LLM_GB = 2.60
-
 RESERVE_FLOOR_5H = 0.05
 RESERVE_FLOOR_7D = 0.10
 BASE_RESERVE_THRESHOLD = 0.10
