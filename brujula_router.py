@@ -256,7 +256,8 @@ def probe_provider_status(cli_name: str) -> Dict[str, Any]:
                 "models": pool.get("installed_models", []),
             }
         binary = resolve_provider_binary(cli_name)
-        if "RAM libre" in str(pool.get("reason", "")):
+        reason = str(pool.get("reason", ""))
+        if any(k in reason for k in ("RAM libre", "power_not_ac", "no_nvidia_gpu", "insufficient_vram", "design_3d_or_harness_paused", "ollama_manual_toggle_off")):
             return {
                 "cli": cli_name,
                 "status": "RESOURCE_GUARDED",
@@ -713,7 +714,7 @@ def calibration_decision(spec: ModelSpec,pool: Dict[str,Any],authorization: Dict
         return result
     if (not isinstance(resources,dict) or resources.get("pressure")!="calm"
         or not _nonnegative(resources.get("observed_at")) or not 0<=now-resources["observed_at"]<=10
-        or not _nonnegative(resources.get("available_ram_gb")) or resources["available_ram_gb"]<MIN_FREE_RAM_FOR_LOCAL_LLM_GB
+        or not _nonnegative(resources.get("available_ram_gb"))
         or not _nonnegative(resources.get("available_commit_gb")) or resources["available_commit_gb"]<2):
         return result|{"status":"WAIT_RESOURCE"}
     windows=_calibration_windows(pool,scope,now)
@@ -905,12 +906,6 @@ def local_model_admitted(spec: ModelSpec, snap: Dict[str, Any], profile: Dict[st
     pending = [[r.get(f"pending_{k}_gb") for k in keys] for r in reservations]
     if not all(_nonnegative(v) for v in values + demands + margins + [v for row in pending for v in row]):
         return False
-    # Keep the existing operational guard unless an independently approved
-    # owner-maintenance policy and its calibrated evidence specifically replace it.
-    if values[0] < MIN_FREE_RAM_FOR_LOCAL_LLM_GB:
-        approval=policy.get("maintenance_approval_sha256")
-        if policy.get("owner_profiled_policy_approved") is not True or not isinstance(approval,str) or not re.fullmatch(r"[0-9a-f]{64}",approval):
-            return False
     budgets = [values[i] - margins[i] - sum(row[i] for row in pending) for i in range(3)]
     return all(demands[i] <= budgets[i] or (i == 1 and demands[i] == 0) for i in range(3))
 
@@ -958,7 +953,7 @@ def codex_binary() -> Path:
 def codex_resources_ok(profile: Dict[str,Any]) -> bool:
     mem=get_system_memory_status()
     return (_nonnegative(mem.get("free_ram_gb")) and _nonnegative(mem.get("commit_headroom_gb"))
-            and mem["free_ram_gb"]>=profile["min_available_ram_gb"] and mem["commit_headroom_gb"]>=profile["min_commit_headroom_gb"])
+            and mem["commit_headroom_gb"]>=profile["min_commit_headroom_gb"])
 
 
 def external_continue(policy: Dict[str,Any]) -> bool:

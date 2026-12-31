@@ -42,7 +42,8 @@ class TestCandidateStep2Providers(unittest.TestCase):
         self.assertIn(ollama_st["status"], {"AVAILABLE", "RESOURCE_GUARDED", "SERVICE_UNAVAILABLE", "MISSING_BINARY"})
         self.assertEqual(claude_st["status"], "MISSING_BINARY")
         if ollama_st["status"] == "RESOURCE_GUARDED":
-            self.assertIn("2.60 GB", ollama_st["reason"])
+            self.assertTrue(bool(ollama_st.get("reason")))
+            self.assertNotIn("2.60 GB", ollama_st["reason"])
 
 
 if __name__ == "__main__":

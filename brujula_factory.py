@@ -600,7 +600,7 @@ def _invoke_agy_text(model: Dict[str,Any],prompt:str,schema:Dict[str,Any],before
             if not acquired:raise RuntimeError("AGY single-session mutex unavailable")
             # Fresh resource and quota checks immediately before claim/send.
             mem=brujula_router.get_system_memory_status()
-            if not brujula_router._nonnegative(mem.get("free_ram_gb")) or not brujula_router._nonnegative(mem.get("commit_headroom_gb")) or mem["free_ram_gb"]<profile["min_available_ram_gb"] or mem["commit_headroom_gb"]<profile["min_commit_headroom_gb"]:
+            if not brujula_router._nonnegative(mem.get("free_ram_gb")) or not brujula_router._nonnegative(mem.get("commit_headroom_gb")) or mem["commit_headroom_gb"]<profile["min_commit_headroom_gb"]:
                 raise RuntimeError("AGY resource budget unavailable")
             pools=brujula_router.collect_agy_pools()
             if model["model_id"] not in brujula_router.list_agy_models():raise RuntimeError("AGY exact model unavailable")
@@ -754,8 +754,7 @@ def calibrate_codex_once(calibration_id,authorization,profile,prompt,schema,reso
         sent=brujula_state.mark_quota_calibration_dispatched(calibration_id,auth_sha,scope_sha,db_path=db_path)
         return sent
     def resource_check():
-        mem=brujula_router.get_system_memory_status()
-        return brujula_router.codex_resources_ok(profile) and brujula_router._nonnegative(mem.get("free_ram_gb")) and mem["free_ram_gb"]>=brujula_router.MIN_FREE_RAM_FOR_LOCAL_LLM_GB
+        return brujula_router.codex_resources_ok(profile)
     with brujula_router.acquire_tensor_mutex(timeout_ms=15000) as acquired:
         if not acquired or not continues():raise RuntimeError("calibration mutex/authority unavailable")
         try:
@@ -1643,11 +1642,15 @@ def cmd_preflight(_args: argparse.Namespace) -> int:
     import shutil as _shutil
 
     mem = brujula_router.get_system_memory_status()
+    rm = resource_manager.get_manager()
+    elig = rm.evaluate_ollama_eligibility()
+    workload = rm.detect_interactive_workload()
     checks: Dict[str, Any] = {
         "memory": {
             **mem,
-            "local_llm_allowed": brujula_router._nonnegative(mem.get("free_ram_gb")) and mem["free_ram_gb"] >= brujula_router.MIN_FREE_RAM_FOR_LOCAL_LLM_GB,
-            "fusion360_ram_protection_active": not brujula_router._nonnegative(mem.get("free_ram_gb")) or mem["free_ram_gb"] < brujula_router.MIN_FREE_RAM_FOR_LOCAL_LLM_GB,
+            "local_llm_allowed": bool(elig.get("allowed", False)),
+            "local_llm_reason": elig.get("reason"),
+            "fusion360_ram_protection_active": bool(workload.get("interactive_heavy_active", False) or elig.get("design_3d_mode", False)),
         },
         "tools": {
             name: bool(_shutil.which(name))

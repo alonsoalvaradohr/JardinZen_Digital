@@ -317,9 +317,10 @@ class ResourceManager:
         snapshot: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Enable local Ollama ONLY if:
-        (a) manual Ollama toggle is ON,
-        (b) AC power + NVIDIA GPU with sufficient free VRAM + RAM >= 2.60 GB,
-        (c) user has NOT disabled Harness/Ollama for 3D design.
+        (a) manual Ollama/Harness toggles allow it and 3D design mode is OFF,
+        (b) AC power + NVIDIA GPU with sufficient free VRAM,
+        (c) no interactive heavy 3D/CAD workload is active.
+        RAM is observed telemetry only and never blocks or excludes local/cloud execution.
         """
         ctrl = controller_status
         if ctrl is None:
@@ -353,8 +354,6 @@ class ResourceManager:
             allowed, reason = False, f"power_not_ac({power_source})"
         elif not gpu_ok:
             allowed, reason = False, gpu_reason
-        elif free_gb is None or free_gb < RAM_PRESSURE_ENTER_GB:
-            allowed, reason = False, f"ram_below_local_llm_budget({free_gb}<{RAM_PRESSURE_ENTER_GB})"
         else:
             allowed, reason = True, "ollama_eligible"
 
@@ -417,32 +416,25 @@ class ResourceManager:
 
         if active_in_class >= budget.max_concurrency:
             return {"admitted": False, "action": "DEFER", "reason": "concurrency_limit_reached", "budget": budget.__dict__}
-        if free_gb is None or free_gb < budget.min_free_ram_gb:
-            return {
-                "admitted": False,
-                "action": "DEFER",
-                "reason": f"ram_below_budget({free_gb}<{budget.min_free_ram_gb})",
-                "pressure_mode": pressure,
-                "budget": budget.__dict__,
-            }
-        # Cloud tasks only require control-plane RAM and are never blocked by local 2.60 GB / battery / 3D guards
+        # Cloud tasks are always admitted; RAM is observed telemetry only, never a blocking floor.
         if budget.task_class == "cloud_task":
-            return {"admitted": True, "action": "RUN", "reason": "cloud_control_plane_budget_ok", "pressure_mode": pressure, "budget": budget.__dict__}
+            return {"admitted": True, "action": "RUN", "reason": "cloud_control_plane_budget_ok", "pressure_mode": pressure, "free_ram_gb": free_gb, "budget": budget.__dict__}
         if not budget.allow_on_battery and power.get("power_source") == "battery":
             return {"admitted": False, "action": "DEFER", "reason": "battery_conservation_policy", "budget": budget.__dict__}
         if budget.task_class == "local_llm":
             elig = self.evaluate_ollama_eligibility(controller_status=controller_status, snapshot=snap)
             if not elig["allowed"]:
-                return {"admitted": False, "action": "DEFER", "reason": elig["reason"], "pressure_mode": pressure, "budget": budget.__dict__}
-        if budget.priority >= 3 and (pressure in ("PRESSURE", "CRITICAL") or workload.get("interactive_heavy_active")):
+                return {"admitted": False, "action": "DEFER", "reason": elig["reason"], "pressure_mode": pressure, "free_ram_gb": free_gb, "budget": budget.__dict__}
+        if budget.priority >= 3 and workload.get("interactive_heavy_active"):
             return {
                 "admitted": False,
                 "action": "DEFER",
                 "reason": "interactive_priority_protection",
                 "pressure_mode": pressure,
+                "free_ram_gb": free_gb,
                 "budget": budget.__dict__,
             }
-        return {"admitted": True, "action": "RUN", "reason": "within_budget", "pressure_mode": pressure, "budget": budget.__dict__}
+        return {"admitted": True, "action": "RUN", "reason": "within_budget", "pressure_mode": pressure, "free_ram_gb": free_gb, "budget": budget.__dict__}
 
     def reserve_task_atomic(self, task_id: str, task_class: str, snapshot: dict[str, Any]) -> dict[str, Any]:
         """Reserve a permitted task under the same lock as active-task accounting."""

@@ -543,8 +543,9 @@ $('#show-history').onclick=()=>{if(!data)return;let rest=(data.moves||[]).slice(
     const response = await fetch('/api/terreno/controller', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
     const data = await response.json();
     if (!response.ok || data.status !== 'ok') throw new Error(data.error || `HTTP ${response.status}`);
-    const requested=data.controller?.requested;
+    const requested=data.controller?.requested, toggles=data.controller?.toggles;
     for(const k of ['soft_enabled','hard_enabled']) if(typeof payload[k]==='boolean'&&requested?.[k]!==payload[k]) throw new Error('Solicitud no confirmada por el controlador.');
+    for(const k of ['ollama_enabled','design_3d_mode','harness_paused']) if(typeof payload[k]==='boolean'&&toggles?.[k]!==payload[k]) throw new Error('Toggle no confirmado por el controlador.');
     await refreshTerreno();
   }
   function renderController(c, dispatch, resources, lifecycle) {
@@ -555,12 +556,21 @@ $('#show-history').onclick=()=>{if(!data)return;let rest=(data.moves||[]).slice(
     const actionStyle='display:block;width:100%;min-height:44px;padding:10px 12px;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer';
     const known=typeof dispatch?.stop_active==='boolean';
     const master= `<div class="pot" style="${switchStyle}"><div><b>Arnés global · despacho</b><div style="margin-top:8px">${stateBadge(known&&!dispatch.stop_active,known?(dispatch.stop_active?'Despacho pausado':'Despacho habilitado'):'SIN LECTURA')}</div><small style="display:block;color:var(--muted);margin-top:8px">Nuevos trabajos. Conserva Soft y Hard; no termina tareas activas.</small></div><button type="button" class="quiet-btn" style="${actionStyle}" id="terreno-global-dispatch" role="switch" aria-checked="${known&&!dispatch.stop_active}" data-action="${known&&dispatch.stop_active?'resume':'pause'}" ${known?'':'disabled'}>${known?(dispatch.stop_active?'Reanudar despacho':'Pausar despacho'):'Despacho no disponible'}</button></div>`;
+    const toggles = c?.toggles || {};
+    const harnessPaused = typeof toggles.harness_paused === 'boolean' ? toggles.harness_paused : null;
+    const harnessActive = harnessPaused === null ? null : !harnessPaused;
+    const harnessCard = `<div class="pot" style="${switchStyle}"><div><b>Harness · ejecución</b><div style="margin-top:8px;font-size:14px;font-weight:600">${stateBadge(harnessActive===true,harnessActive===null?'SIN LECTURA':(harnessActive?'ACTIVO':'PAUSADO'))}</div><small style="display:block;color:var(--muted);margin-top:6px">Estado persistente en controlador (${esc(scopeName)}). Pausar detiene ejecución local sin borrar estado.</small></div><button type="button" class="primary" style="${actionStyle}" role="switch" aria-checked="${harnessActive===true}" ${harnessPaused===null?'disabled':''} data-terreno-toggle="harness_paused" data-requested="${harnessPaused===false}" id="terreno-toggle-harness">${harnessPaused?'Reanudar Harness':'Pausar Harness'}</button></div>`;
     const switches = [['soft_enabled','Soft Harness','soft'],['hard_enabled','Hard Harness','hard']].map(([key,label,availability]) => {
       const rKnown=typeof c?.requested?.[key]==='boolean',eKnown=typeof c?.effective?.[key]==='boolean';
       const requested=rKnown?c.requested[key]:null,effective=eKnown?c.effective[key]:null;
       const blocked=requested===true&&effective===false;
       return `<div class="pot" style="${switchStyle}"><div><b>${label}</b><div style="margin-top:8px;font-size:14px;font-weight:600">Efectivo: ${stateBadge(effective===true,eKnown?(effective?'ON · ACTIVO':'OFF · INACTIVO'):'SIN LECTURA')}</div><small style="display:block;margin-top:6px">Solicitud: ${stateBadge(requested===true,rKnown?(requested?'ON':'OFF'):'SIN LECTURA')} · ${esc(scopeName)}</small><small style="display:block;color:var(--muted);margin-top:6px">${blocked?esc((c.blocked_reasons||[]).join(' · ')||'Activación no demostrada'):(eKnown?(effective?'Configuración efectiva':'Desactivado'):'Estado efectivo no verificado')}${known&&dispatch.stop_active?' · despacho global pausado':''}</small></div><button type="button" class="primary" style="${actionStyle}" role="switch" aria-checked="${requested===true}" ${rKnown&&eKnown?'':'disabled'} data-terreno-toggle="${key}" data-requested="${requested===false}" aria-label="${requested?'Desactivar':'Activar'} solicitud de ${label}">${requested?'Desactivar solicitud':'Activar solicitud'}</button></div>`;
     }).join('');
+    const ollamaPolicy = typeof toggles.ollama_enabled === 'boolean' ? toggles.ollama_enabled : null;
+    const design3d = typeof toggles.design_3d_mode === 'boolean' ? toggles.design_3d_mode : null;
+    const elig = resources?.ollama_eligibility;
+    const ollamaPolicyCard = `<div class="pot" style="${switchStyle}"><div><b>Ollama local · política</b><div style="margin-top:8px;font-size:14px;font-weight:600">${stateBadge(ollamaPolicy===true,ollamaPolicy===null?'SIN LECTURA':(ollamaPolicy?'ON · HABILITADO':'OFF · DESHABILITADO'))}</div><small style="display:block;color:var(--muted);margin-top:6px">Elegibilidad real: ${elig?esc((elig.allowed?'ELEGIBLE':'BLOQUEADO')+' ('+elig.reason+')'):'sin lectura'}</small></div><button type="button" class="primary" style="${actionStyle}" role="switch" aria-checked="${ollamaPolicy===true}" ${ollamaPolicy===null?'disabled':''} data-terreno-toggle="ollama_enabled" data-requested="${ollamaPolicy===false}" id="terreno-toggle-ollama-policy">${ollamaPolicy?'Desactivar Ollama local':'Activar Ollama local'}</button></div>`;
+    const design3dCard = `<div class="pot" style="${switchStyle}"><div><b>Modo Diseño 3D</b><div style="margin-top:8px;font-size:14px;font-weight:600">${stateBadge(design3d===true,design3d===null?'SIN LECTURA':(design3d?'ON · RECURSOS LIBERADOS':'OFF · NORMAL'))}</div><small style="display:block;color:var(--muted);margin-top:6px">Al activar ON descarga Ollama local y pausa ejecución local para CAD/Fusion 360.</small></div><button type="button" class="primary" style="${actionStyle}" role="switch" aria-checked="${design3d===true}" ${design3d===null?'disabled':''} data-terreno-toggle="design_3d_mode" data-requested="${design3d===false}" id="terreno-toggle-design3d">${design3d?'Desactivar Modo Diseño 3D':'Activar Modo Diseño 3D'}</button></div>`;
     const ol=resources?.manager?.ollama, gpu=resources?.gpu, online=ol?.online===true||gpu?.online===true;
     const offline=ol?.online===false&&gpu?.online===false, verified=online||offline;
     const loaded=knownResidentCount(lifecycle);
@@ -579,7 +589,7 @@ $('#show-history').onclick=()=>{if(!data)return;let rest=(data.moves||[]).slice(
     const ollama=`<div class="pot" style="${switchStyle}"><div><b>Ollama · servidor</b><div style="margin-top:8px;font-size:14px;font-weight:600">${stateBadge(olState,ollamaStatus)}</div><small style="display:block;color:var(--muted);margin-top:6px">${managed?'Gestionado por Jardín':(olState?'Servidor no gestionado':'Sin servidor activo')} · Modelos residentes: ${loaded??'?'}</small><small style="display:block;color:var(--muted);margin-top:6px">${esc(controlReason)}</small><small style="display:block;margin-top:5px">Solicitud persistente: ${typeof lifecycle?.requested==='boolean'?(lifecycle.requested?'ON':'OFF'):'pendiente de activar'}${lifecycle?.boot_reason?' · '+esc(lifecycle.boot_reason):''}</small><small style="display:block;color:var(--muted);margin-top:5px">Descarga: ${esc(unloadReason)}</small></div><button type="button" class="primary" id="terreno-ollama-control" role="switch" aria-checked="${ollamaDesired===null?'mixed':ollamaDesired}" data-action="${ollamaAction}" style="${actionStyle}" ${allowed?'':'disabled'} title="${esc(controlReason)}">${ollamaLabel}</button>${cancelDesired?'<button type="button" class="quiet-btn" id="terreno-ollama-cancel">Mantener apagado al reiniciar</button>':''}</div>`;
     const permissions = `<label class="pot" style="display:grid;gap:8px"><b>Permiso solicitado</b><select id="terreno-permission" style="padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--paper)"><option value="READ_ONLY">READ_ONLY</option><option value="HARD_LOCAL">HARD_LOCAL</option><option value="HARD_FACTORY">HARD_FACTORY</option></select><small style="color:var(--muted)">Efectivo: ${esc(c.permission.effective)}${c.permission.blocked?' · bloqueado':''}</small></label>`;
     const effective = `<div class="pot"><b>${esc(c.requested_mode)} → ${esc(c.effective_mode)}</b><div class="activity-sub" style="max-width:none;white-space:normal;margin-top:8px">${c.blocked_reasons.map(esc).join('<br>') || 'Sin bloqueos observados'}</div><small style="display:block;margin-top:8px;color:var(--muted)">Hard activable: ${stateLabel(c.activation_allowed.hard)} · Hard global suspendido: ${stateLabel(c.hard_activation_suspended)}</small></div>`;
-    $('#terreno-controller').innerHTML = master + switches + ollama;
+    $('#terreno-controller').innerHTML = master + harnessCard + switches + ollamaPolicyCard + design3dCard + ollama;
     $('#terreno-controller-advanced').innerHTML = permissions + effective;
     $('#terreno-controller-revision').textContent = `Revisión ${c.revision} · ${c.scope}`;
     $('#terreno-permission').value = c.permission.requested;
@@ -632,10 +642,18 @@ $('#show-history').onclick=()=>{if(!data)return;let rest=(data.moves||[]).slice(
       const observed=await verification.json();
       if(!verification.ok||typeof observed.stop_active!=='boolean'||observed.stop_active!==(action==='pause'))throw new Error('Cambio solicitado; STOP no verificado.');
     }catch(error){message=error.message;}finally{await refreshTerreno();if(message)$('#terreno-message').textContent=message;}};
+    const toggleLabels = {
+      harness_paused: 'Harness (activo/pausado)',
+      soft_enabled: 'Soft Harness',
+      hard_enabled: 'Hard Harness',
+      ollama_enabled: 'Ollama local',
+      design_3d_mode: 'Modo Diseño 3D',
+    };
     document.querySelectorAll('[data-terreno-toggle]').forEach(input => input.onclick = () => {
-      if(input.disabled||!confirm('¿Cambiar la solicitud de '+(input.dataset.terrenoToggle==='soft_enabled'?'Soft Harness':'Hard Harness')+'? El estado efectivo depende de las guardas.'))return;
+      const toggleKey = input.dataset.terrenoToggle;
+      if(input.disabled||!confirm('¿Cambiar '+(toggleLabels[toggleKey]||toggleKey)+'? El efecto se aplica inmediatamente en el controlador.'))return;
       input.disabled=true;input.textContent='Aplicando...';input.setAttribute('aria-busy','true');
-      const payload = {scope, [input.dataset.terrenoToggle]:input.dataset.requested==='true'};
+      const payload = {scope, [toggleKey]:input.dataset.requested==='true'};
       if (scope === 'project') payload.project = $('#terreno-project').value.trim();
       saveTerreno(payload).catch(error => { $('#terreno-message').textContent = error.message; refreshTerreno(); });
     });

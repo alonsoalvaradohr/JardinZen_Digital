@@ -592,10 +592,12 @@ def terreno_snapshot(project: str | None = None) -> dict:
     log_events = [{key: event[key] for key in ("time", "event", "reason", "error", "confidence", "domain", "project") if key in event}
                   for event in recent_run_events(20)]
     res_snap = resource_manager.get_manager().snapshot(use_cache=True)
+    ollama_elig = resource_manager.get_manager().evaluate_ollama_eligibility(controller_status=controller, snapshot=res_snap)
     return {"status": "ok", "controller": controller, "providers": providers,
             "resources": {"cpu_count": os.cpu_count(), "memory": memory,
                           "gpu": brain.ollama_runtime(), "com_ports": hardware_health(),
-                          "power": power_snapshot(), "manager": res_snap},
+                          "power": power_snapshot(), "manager": res_snap,
+                          "ollama_eligibility": ollama_elig},
             "queues": queues, "projects": project_catalog, "tickets": tickets, "runs": runs,
             "logs": log_events,
             "recovery": {"status": "tiered_l0_l4_ready",
@@ -1203,7 +1205,22 @@ class Handler(BaseHTTPRequestHandler):
                 length = min(int(self.headers.get("Content-Length", "0")), 4096)
                 payload = json.loads(self.rfile.read(length) or b"{}")
                 state = brujula_controller.configure(payload, HERE)
-                self._json({"status": "ok", "controller": state})
+                toggles = state.get("toggles") or {}
+                released: list[dict[str, Any]] = []
+                if toggles.get("design_3d_mode") or toggles.get("harness_paused") or not toggles.get("ollama_enabled", True):
+                    try:
+                        released = resource_manager.get_manager().unload_idle_ollama_models(force_under_pressure=True)
+                    except Exception:
+                        released = []
+                    if toggles.get("design_3d_mode"):
+                        try:
+                            lifecycle_state = ollama_lifecycle.MANAGER.status()
+                            if lifecycle_state.get("online") and lifecycle_state.get("can_stop"):
+                                ollama_lifecycle.MANAGER.control("stop", lifecycle_state.get("operator_nonce"), ollama_quiesced)
+                        except Exception:
+                            pass
+                elig = resource_manager.get_manager().evaluate_ollama_eligibility(controller_status=state)
+                self._json({"status": "ok", "controller": state, "ollama_eligibility": elig, "released_models": released})
             except Exception as exc:
                 self._json({"status": "error", "error": f"{type(exc).__name__}: {exc}"}, 400)
             return
