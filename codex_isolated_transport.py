@@ -130,9 +130,7 @@ def profile_contract(profile: dict, model_id: str | None = None, effort: str | N
             and all(_digest(profile.get(k)) for k in ("transport_evidence_sha256", "prompt_sha256", "schema_sha256", "wire_prompt_sha256"))
             and all(type(profile.get(k)) is int and profile[k] > 0 for k in numerical)
             and 0 < profile["reserved_output_tokens"] < profile["max_total_tokens"] <= profile["context_limit"]
-            and profile["max_response_bytes"] <= 8192 and profile["timeout_s"] <= 120
-            and type(profile.get("min_available_ram_gb")) in (int, float) and math.isfinite(profile["min_available_ram_gb"]) and profile["min_available_ram_gb"] >= 1.8
-            and type(profile.get("min_commit_headroom_gb")) in (int, float) and math.isfinite(profile["min_commit_headroom_gb"]) and profile["min_commit_headroom_gb"] >= 2.0)
+            and profile["max_response_bytes"] <= 8192 and profile["timeout_s"] <= 120)
 
 
 def validate_request(profile: dict, prompt: str, schema: dict) -> None:

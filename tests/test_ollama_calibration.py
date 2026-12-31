@@ -21,7 +21,7 @@ class CalibrationTests(unittest.TestCase):
         p=c.derived_profile(b,cold,warm,after,[self.receipt(),self.receipt()]);self.assertEqual(p["incremental_vram_gb"],3.2);self.assertEqual(p["max_calibrated_prompt_tokens"],3400);self.assertFalse(p["owner_profiled_policy_approved"])
         margins={"ram_gb":.3,"commit_gb":.3,"vram_gb":.3};live=self.sample(2,4,5)
         self.assertFalse(c.profiled_admission(p,live,margins=margins));self.assertTrue(c.profiled_admission(p,live,margins=margins,owner_approved=True))
-        self.assertFalse(c.profiled_admission(p,self.sample(.5,4,5),margins=margins,owner_approved=True));p["context_limit"]=8192;self.assertFalse(c.profiled_admission(p,live,margins=margins,owner_approved=True))
+        self.assertTrue(c.profiled_admission(p,self.sample(.5,4,5),margins=margins,owner_approved=True));p["context_limit"]=8192;self.assertFalse(c.profiled_admission(p,live,margins=margins,owner_approved=True))
     def test_paging_or_gpu_unknown_fail(self):
         with self.assertRaises(ValueError):c.derived_profile([self.sample(paging=100)]*4,[self.sample(3,18,4)],[self.sample(3,18,4)],[self.sample()],[self.receipt(),self.receipt()])
         with self.assertRaises(ValueError):c.derived_profile([self.sample()]*4,[self.sample(3,18,7)],[self.sample(3,18,7)],[self.sample()],[self.receipt(),self.receipt()])
@@ -54,7 +54,11 @@ class CalibrationTests(unittest.TestCase):
         with patch("ollama_calibration.sample",return_value=self.sample()):
             with self.assertRaises(RuntimeError):x._fresh_effect(**args)
     def test_fresh_ram_commit_vram_paging_and_warm_guard(self):
-        for phase,sample in (("cold",self.sample(ram=1)),("cold",self.sample(commit=1)),("cold",self.sample(vram=.1)),("cold",self.sample(paging=100)),("warm",self.sample(ram=1))):
+        for phase in ("cold","warm"):
+            x,args=self.effect_fixture();args["phase"]=phase
+            with patch("ollama_calibration.sample",return_value=self.sample(ram=1,commit=1)):
+                x._fresh_effect(**args)
+        for phase,sample in (("cold",self.sample(vram=.1)),("cold",self.sample(paging=100))):
             x,args=self.effect_fixture();args["phase"]=phase
             with patch("ollama_calibration.sample",return_value=sample):
                 with self.assertRaises(RuntimeError):x._fresh_effect(**args)
@@ -142,7 +146,7 @@ class AdaptiveProfileTests(unittest.TestCase):
         self.assertEqual(c.adaptive_next_plan(p,current,m,[],verify_owner=lambda _:False)["status"],"WAIT_PROFILE")
         r=c.adaptive_next_plan(p,current,m,[],verify_owner=lambda _:True);self.assertEqual(r["status"],"NEXT_RUNG_CANDIDATE");self.assertEqual(r["plan"]["context_limit"],1024);self.assertFalse(r["dispatch_authorized"])
         self.assertEqual(c.adaptive_next_plan(p,dict(current,pressure="CRITICAL"),m,[],verify_owner=lambda _:True)["status"],"WAIT_RESOURCE")
-        self.assertEqual(c.adaptive_next_plan(p,current,m,[{"id":"a","ram_gb":2,"commit_gb":0,"vram_gb":0}],verify_owner=lambda _:True)["status"],"WAIT_RESOURCE")
+        self.assertEqual(c.adaptive_next_plan(p,current,m,[{"id":"a","ram_gb":2,"commit_gb":0,"vram_gb":5}],verify_owner=lambda _:True)["status"],"WAIT_RESOURCE")
     def test_profile_mutation_rejected(self):
         p=self.profile();current=dict(self.sample(2.1,4,5),pressure="NORMAL");m={"ram_gb":.3,"commit_gb":.3,"vram_gb":.3}
         def mutation(q):q["incremental_ram_gb"]=0;return True

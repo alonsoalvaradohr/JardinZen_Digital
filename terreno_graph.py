@@ -73,7 +73,7 @@ def _default_workflows() -> list[dict[str, Any]]:
             "enabled": True,
             "task_class": "control_plane",
             "steps": ["irrigation-ram", "trunk-brujula", "leaf-ollama", "leaf-agy", "leaf-codex"],
-            "description": "Reglas L0 -> Ollama L1 (si RAM>=2.6GB) -> Agy L2 -> Codex L3 -> HIL L4.",
+            "description": "Reglas L0 -> Ollama L1 (controles manuales, AC y NVIDIA) -> Agy L2 -> Codex L3 -> HIL L4.",
             "requires_hard": False,
         },
     ]
@@ -266,11 +266,11 @@ def build_live_graph(
         }),
         # Hojas (Agentes)
         node("leaf-ollama", "Ollama Local", "leaves",
-             "ok" if (ol.get("online") and (mem.get("free_gb") or 0) >= 2.6) else "warn", {
+             "ok" if ol.get("online") else "warn", {
             "tipo": "Hoja · Agente Local L1",
             "online": ol.get("online"),
             "modelos": ol.get("installed", []),
-            "ram_guard": "PERMITIDO" if (mem.get("free_gb") or 0) >= 2.6 else "BLOQUEADO (<2.6 GB)",
+            "ram_libre_gb": mem.get("free_gb"),
         }),
         node("leaf-agy", "Antigravity L2", "leaves",
              "ok" if (provs.get("agy") or {}).get("status") == "INSTALLED" else "warn", {
@@ -434,9 +434,6 @@ def simulate_workflow(wf: dict[str, Any], *, project: str | None = None) -> dict
     for idx, step in enumerate(wf.get("steps") or [], 1):
         step_status = "PASS"
         note = "Ejecutable dentro del alcance actual"
-        if step == "leaf-ollama" and (snap.get("memory", {}).get("free_gb") or 0) < 2.6:
-            step_status = "DEFER"
-            note = "RAM libre < 2.6 GB: saltar Ollama L1 y usar alternativa compatible"
         trace.append({"order": idx, "node": step, "status": step_status, "note": note})
     overall = "BLOCKED" if not val["valid"] else ("PASS" if admission["admitted"] else "DEFER")
     return {

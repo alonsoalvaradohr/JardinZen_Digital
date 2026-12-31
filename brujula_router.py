@@ -710,9 +710,7 @@ def calibration_decision(spec: ModelSpec,pool: Dict[str,Any],authorization: Dict
         or not _nonnegative(high) or not .95<=high<=1 or not _nonnegative(margin) or not 2<=margin<=10):
         return result
     if (not isinstance(resources,dict) or resources.get("pressure")!="calm"
-        or not _nonnegative(resources.get("observed_at")) or not 0<=now-resources["observed_at"]<=10
-        or not _nonnegative(resources.get("available_ram_gb"))
-        or not _nonnegative(resources.get("available_commit_gb")) or resources["available_commit_gb"]<2):
+        or not _nonnegative(resources.get("observed_at")) or not 0<=now-resources["observed_at"]<=10):
         return result|{"status":"WAIT_RESOURCE"}
     windows=_calibration_windows(pool,scope,now)
     if windows is None:return result|{"status":"WAIT_QUOTA","reason":"STALE_OR_UNKNOWN_QUOTA"}
@@ -890,21 +888,19 @@ def local_model_admitted(spec: ModelSpec, snap: Dict[str, Any], profile: Dict[st
         return False
     if not 0 <= time.time() - resources["observed_at"] <= 10:
         return False
-    keys = ("ram", "vram", "commit")
-    values = [resources.get(f"available_{k}_gb") for k in keys]
-    demands = [profile.get(f"incremental_{k}_gb") for k in keys]
-    margins = [policy.get(f"margin_{k}_gb") for k in keys]
+    available = resources.get("available_vram_gb")
+    demand = profile.get("incremental_vram_gb")
+    margin = policy.get("margin_vram_gb")
     reservations = policy.get("reservations", [])
     if not isinstance(reservations, list) or any(not isinstance(r, dict) for r in reservations):
         return False
     ids = [r.get("id") for r in reservations]
     if any(not isinstance(i, str) or not i for i in ids) or len(ids) != len(set(ids)):
         return False
-    pending = [[r.get(f"pending_{k}_gb") for k in keys] for r in reservations]
-    if not all(_nonnegative(v) for v in values + demands + margins + [v for row in pending for v in row]):
+    pending = [r.get("pending_vram_gb") for r in reservations]
+    if not all(_nonnegative(v) for v in [available, demand, margin, *pending]):
         return False
-    budgets = [values[i] - margins[i] - sum(row[i] for row in pending) for i in range(3)]
-    return all(demands[i] <= budgets[i] or (i == 1 and demands[i] == 0) for i in range(3))
+    return demand == 0 or demand <= available - margin - sum(pending)
 
 
 def collect_resource_observation(policy: Dict[str, Any]) -> Dict[str, Any]:
@@ -927,12 +923,12 @@ def collect_resource_observation(policy: Dict[str, Any]) -> Dict[str, Any]:
         if len(samples) != 3 or not all(_nonnegative(x) for x in samples):
             return {}
         mem = get_system_memory_status()
-        if not all(_nonnegative(mem.get(k)) for k in ("free_ram_gb", "commit_headroom_gb")) or not _nonnegative(vram):
+        if not _nonnegative(vram):
             return {}
         # Reject mixed readings as uncertain; require all three calm observations.
         state = "calm" if all(p <= max_pages for p in samples) else "sustained" if all(p > max_pages for p in samples) else "unknown"
-        return {"available_ram_gb": mem["free_ram_gb"], "available_vram_gb": vram,
-                "available_commit_gb": mem["commit_headroom_gb"], "pressure": state, "observed_at": time.time()}
+        return {"available_ram_gb": mem.get("free_ram_gb"), "available_vram_gb": vram,
+                "available_commit_gb": mem.get("commit_headroom_gb"), "pressure": state, "observed_at": time.time()}
     except (OSError, ValueError, subprocess.SubprocessError, KeyError):
         return {}
 
@@ -948,9 +944,7 @@ def codex_binary() -> Path:
 
 
 def codex_resources_ok(profile: Dict[str,Any]) -> bool:
-    mem=get_system_memory_status()
-    return (_nonnegative(mem.get("free_ram_gb")) and _nonnegative(mem.get("commit_headroom_gb"))
-            and mem["commit_headroom_gb"]>=profile["min_commit_headroom_gb"])
+    return isinstance(profile, dict) and profile.get("single_session_mutex_verified") is True
 
 
 def external_continue(policy: Dict[str,Any]) -> bool:
@@ -1050,8 +1044,7 @@ def agy_text_contract(profile: Dict[str,Any]) -> bool:
                 ("overhead_tokens","reserved_output_tokens","context_limit","max_response_bytes","max_total_tokens"))
         and profile["overhead_tokens"]>=16846 and profile["max_total_tokens"]<=profile["context_limit"]
         and profile["overhead_tokens"]+profile["reserved_output_tokens"]<profile["max_total_tokens"]
-        and profile["max_response_bytes"]<=8192
-        and all(_nonnegative(profile.get(k)) and profile[k]>0 for k in ("min_available_ram_gb","min_commit_headroom_gb")))
+        and profile["max_response_bytes"]<=8192)
 
 
 def select_governed_stage(state: str, *, pools_snapshot: Dict[str, Any], policy: Dict[str, Any],
@@ -1172,7 +1165,7 @@ def select_model_for_state(
     Selección lexicográfica Smallest-First:
     1. Empieza en el tier mínimo requerido por el estado (+ escalate_tier si aplica).
     2. Nunca sube a un tier más caro si existe un modelo viable en el tier actual
-       (salvo que Tier 1 local esté desactivado por baja RAM para proteger Fusion 360,
+       (salvo que Tier 1 local esté desactivado por política local,
         en cuyo caso salta limpiamente a Tier 2 frugal).
     3. En S5_ADVERSARIAL_AUDIT impone familia de proveedor distinta a S4; si solo queda
        1 familia viva en toda la PC, marca degraded_single_family=True explícitamente.
@@ -1190,7 +1183,7 @@ def select_model_for_state(
             "memory": snap["memory"],
         }
 
-    # Intentar desde base_tier hacia arriba solo si el tier inferior completo no está disponible (ej. Tier 1 sin RAM libre)
+    # Intentar desde base_tier hacia arriba solo si el tier inferior completo no está disponible
     for tier in range(base_tier, 5):
         tier_candidates = [m for m in MODEL_CATALOG if m.tier == tier]
         scored: List[tuple[float, ModelSpec]] = []
@@ -1237,7 +1230,7 @@ def select_model_for_state(
                 "memory": snap["memory"],
             }
 
-    raise RuntimeError("Ningún pool de modelos tiene cuota o RAM suficiente por encima del piso de seguridad.")
+    raise RuntimeError("Ningún pool de modelos tiene cuota suficiente.")
 
 
 def route_by_complexity(
@@ -1303,10 +1296,10 @@ def route_by_complexity(
                             "ollama_eligibility": elig,
                         }
 
-    # Cloud admission: only requires control-plane RAM (never blocked by 2.60 GB local guard)
+    # Cloud admission is independent of RAM.
     cloud_adm = mgr.admit_task("cloud_task", snapshot=rm_snap)
     if not cloud_adm.get("admitted"):
-        raise RuntimeError(f"Admisión cloud denegada por falta de RAM de control: {cloud_adm.get('reason')}")
+        raise RuntimeError(f"Admisión cloud denegada: {cloud_adm.get('reason')}")
 
     target_tiers = (2,) if level == 1 else (3, 4)
     candidates: List[tuple[tuple[float, float, int, float], ModelSpec, tuple[float, float]]] = []

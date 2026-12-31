@@ -24,12 +24,12 @@ class ModelTests(unittest.TestCase):
  def action(self,on,model="small"):
   token=self.controller.status(authorize=True,quiesced=self.quiesced)["operator_nonce"]
   return self.controller.control(on,model,token,lambda _reservation=None:self.quiesced)
- def test_default_off_persistent_pending_ram(self):
+ def test_default_off_persistent_low_ram(self):
   self.assertFalse(self.controller.status()["requested"]);self.rm.snapshot.return_value["memory"]["free_gb"]=1.1
-  self.assertEqual(self.action(True)["status"],"blocked")
-  self.assertTrue(self.controller.status()["requested"]);self.assertFalse(self.controller.status()["effective"])
+  self.assertEqual(self.action(True)["status"],"ok")
+  self.assertTrue(self.controller.status()["requested"]);self.assertTrue(self.controller.status()["effective"])
   self.assertTrue((Path(self.tmp.name)/"request.json").exists())
-  self.assertFalse(any(c.args[0]=="/api/generate" for c in self.post.call_args_list))
+  self.assertTrue(any(c.args[0]=="/api/generate" for c in self.post.call_args_list))
  def test_own_load_and_unload(self):
   self.assertTrue(self.action(True)["effective"]);self.assertTrue(self.controller.status()["effective"])
   self.assertFalse(self.action(False)["effective"]);self.assertEqual(self.loaded,[])
@@ -65,7 +65,7 @@ class QuotaTests(unittest.TestCase):
   cache=QuotaCache(query=query,memory=lambda:{"free_gb":1.2})
   self.assertIsNone(cache.status()["groups"]);query.assert_not_called()
   self.assertIsNotNone(cache.status(True)["groups"]);cache.status(True);query.assert_called_once()
- def test_low_ram_telemetry_wait(self):
+ def test_low_ram_telemetry_only(self):
   query=mock.Mock();cache=QuotaCache(query=query,memory=lambda:{"free_gb":.6})
-  self.assertIsNone(cache.status(True)["groups"]);query.assert_not_called()
+  self.assertIs(cache.status(True)["groups"],query.return_value);query.assert_called_once()
 if __name__=="__main__":unittest.main(verbosity=2)

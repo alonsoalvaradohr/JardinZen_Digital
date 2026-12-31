@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
 """
-Pruebas de Preproducción BRÚJULA v4.0.0-rc1 sobre candidato aislado:
+Pruebas de Preproducción BRÚJULA con base temporal:
 - Concurrencia SQLite WAL (8 hilos simultáneos)
 - Idempotencia de paquetes L1
 - Aislamiento estricto entre proyectos (grant en repo_A bloqueado en repo_B)
@@ -9,36 +9,26 @@ Pruebas de Preproducción BRÚJULA v4.0.0-rc1 sobre candidato aislado:
 """
 from __future__ import annotations
 
+import argparse
 import os
 import shutil
-import sys
 import tempfile
 import threading
 import unittest
 from pathlib import Path
 from unittest import mock
 
-CAND_DIR = Path(r"C:\Users\alons\AppData\Local\JardinZen\candidates\jz062_step2")
-_CANDIDATE_MODULES = ("brujula_factory", "brujula_gate", "brujula_state", "brujula_router")
-_PREVIOUS_PATH = sys.path[:]
-_PREVIOUS_MODULES = {name: sys.modules.get(name) for name in _CANDIDATE_MODULES}
-sys.path.insert(0, str(CAND_DIR))
-for _name in _CANDIDATE_MODULES:
-    sys.modules.pop(_name, None)
-try:
-    import brujula_factory  # noqa: E402
-    import brujula_gate  # noqa: E402
-    import brujula_state  # noqa: E402
-finally:
-    sys.path[:] = _PREVIOUS_PATH
-    for _name, _module in _PREVIOUS_MODULES.items():
-        if _module is None:
-            sys.modules.pop(_name, None)
-        else:
-            sys.modules[_name] = _module
+import brujula_factory
+import brujula_gate
+import brujula_state
+
+if __package__:
+    from .jz062_support import GovernedStagesMixin
+else:
+    from jz062_support import GovernedStagesMixin
 
 
-class TestPreprodBrujulaV4RC1(unittest.TestCase):
+class TestPreprodBrujulaV4RC1(GovernedStagesMixin, unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="test_jz062_preprod_"))
         self.db_path = self.tmp / "factory_state.sqlite3"
@@ -86,15 +76,7 @@ class TestPreprodBrujulaV4RC1(unittest.TestCase):
     def test_02_cross_project_scope_isolation(self) -> None:
         run = brujula_state.create_run("JZ-ISO", str(self.repo_a), allowed_paths=["a.py"], db_path=self.db_path)
         rid = run["run_id"]
-        brujula_state.transition_run(rid, "S1_PROBLEM_SPEC", actor="t", db_path=self.db_path)
-        brujula_state.transition_run(rid, "S2_LOCAL_EVIDENCE", actor="t", db_path=self.db_path)
-        brujula_state.transition_run(rid, "S4_ROADMAP_PROPOSAL", actor="t", provider="google_gemini", db_path=self.db_path)
-        p4 = brujula_state.save_state_packet(rid, "S4_ROADMAP_PROPOSAL", {"steps": []}, db_path=self.db_path)
-        brujula_state.transition_run(
-            rid, "S5_ADVERSARIAL_AUDIT", actor="t", roadmap_sha256=p4["payload_sha256"], target_files=["a.py"], db_path=self.db_path
-        )
-        brujula_state.save_state_packet(rid, "S5_ADVERSARIAL_AUDIT", {"verdict": "APPROVED"}, db_path=self.db_path)
-        brujula_state.transition_run(rid, "S6_FRUGAL_EXECUTION", actor="aud", provider="openai_gpt", db_path=self.db_path)
+        self._advance_to_s6(rid, "a.py")
         brujula_state.register_persistent_scope_grant("JZ-ISO", str(self.repo_a), ["a.py"], db_path=self.db_path)
 
         # En repo_A permitido
@@ -114,7 +96,14 @@ class TestPreprodBrujulaV4RC1(unittest.TestCase):
         rid = run["run_id"]
         brujula_state.save_state_packet(rid, "S0_INTAKE_COMMITS", {"head": "1774939"}, db_path=self.db_path)
         brujula_state.transition_run(rid, "S1_PROBLEM_SPEC", actor="t", db_path=self.db_path)
-        rc = brujula_factory.cmd_resume(mock.Mock(ticket="JZ-RES"))
+        brujula_state.save_state_packet(rid, "S1_PROBLEM_SPEC", {"ticket": "JZ-RES"}, db_path=self.db_path)
+        brujula_state.transition_run(rid, "S2_LOCAL_EVIDENCE", actor="t", db_path=self.db_path)
+        brujula_state.save_state_packet(rid, "S2_LOCAL_EVIDENCE", {"local_citations": []}, db_path=self.db_path)
+        brujula_state.transition_run(rid, "S4_ROADMAP_PROPOSAL", actor="t", db_path=self.db_path)
+        args = argparse.Namespace(run_id=rid, allow=[], evidence_file=[], refresh_quota=False)
+        with mock.patch.object(brujula_factory, "_drive_s4_s5_loop", autospec=True, return_value=0) as drive:
+            rc = brujula_factory.cmd_resume(args)
+        drive.assert_called_once_with(rid, self.repo_a.resolve(), refresh_quota=False)
         self.assertEqual(rc, 0)
         # Verifica que no se creó una segunda corrida
         con = brujula_state.connect_factory_db(self.db_path, readonly=True)

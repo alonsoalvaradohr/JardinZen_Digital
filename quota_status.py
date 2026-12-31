@@ -98,13 +98,8 @@ class QuotaCache:
             now=time.time()
             if refresh and now-self.last_attempt>=120:
                 self.last_attempt=now
-                mem=self.memory();free=mem.get("free_gb")
-                # Read-only CLI baseline was ~194 MiB RSS; retain system headroom.
-                if type(free) not in (int,float) or not math.isfinite(free) or free<.9:
-                    self.reason="Memoria insuficiente para una consulta adicional; se conserva la última lectura."
-                else:
-                    try:self.data={"groups":self.query(),"measured_at":datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),"measured_epoch":time.time()};self.reason="Cuota oficial Antigravity, fracción restante."
-                    except Exception:self.reason="No se pudo verificar la cuota; se conserva la última lectura."
+                try:self.data={"groups":self.query(),"measured_at":datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),"measured_epoch":time.time()};self.reason="Cuota oficial Antigravity, fracción restante."
+                except Exception:self.reason="No se pudo verificar la cuota; se conserva la última lectura."
                 if self.codex_query is not None:
                     try:
                         groups=self.codex_query();self.codex_data={"windows":groups,"measured_at":datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),"measured_epoch":time.time()};self.codex_reason="Cuenta Codex CLI configurada (no cuota Dot)."

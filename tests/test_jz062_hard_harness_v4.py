@@ -21,6 +21,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent
@@ -32,8 +33,13 @@ import brujula_gate
 import brujula_router
 import brujula_state
 
+if __package__:
+    from .jz062_support import GovernedStagesMixin
+else:
+    from jz062_support import GovernedStagesMixin
 
-class TestBrujulaHardHarnessV4(unittest.TestCase):
+
+class TestBrujulaHardHarnessV4(GovernedStagesMixin, unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_dir = Path(tempfile.mkdtemp(prefix="test_jz062_"))
         self.db_path = self.tmp_dir / "factory_state.sqlite3"
@@ -51,46 +57,7 @@ class TestBrujulaHardHarnessV4(unittest.TestCase):
             os.environ.pop("BRUJULA_FACTORY_DB", None)
         else:
             os.environ["BRUJULA_FACTORY_DB"] = self._old_env_db
-        os.environ.pop("BRUJULA_LEASE_TOKEN", None)
-        os.environ.pop("BRUJULA_SIMULATE_AGENT_ANCESTOR", None)
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
-
-    def _commit_governed_stage(
-        self,
-        run_id: str,
-        stage: str,
-        provider_family: str,
-        model_id: str,
-        payload: dict,
-        input_fp: str = "test_fp",
-    ) -> dict:
-        run = brujula_state.get_run(run_id)
-        self.assertTrue(
-            brujula_state.claim_stage_dispatch(
-                run_id,
-                stage,
-                input_fp,
-                run["updated_at"],
-                int(run["audit_iter"]),
-                model_id,
-                provider_family=provider_family,
-            )
-        )
-        self.assertTrue(
-            brujula_state.mark_stage_dispatched(
-                run_id, stage, input_fp, run["updated_at"], int(run["audit_iter"])
-            )
-        )
-        return brujula_state.commit_stage_result(
-            run_id,
-            stage,
-            input_fp,
-            run["updated_at"],
-            int(run["audit_iter"]),
-            provider_family,
-            model_id,
-            payload,
-        )
 
     def test_01_state_machine_cannot_skip_stages_or_self_audit(self) -> None:
         run = brujula_state.create_run("JZ-062", str(self.fake_repo), allowed_paths=["allowed_mod.py"])
@@ -165,7 +132,8 @@ class TestBrujulaHardHarnessV4(unittest.TestCase):
         with self.assertRaises(brujula_state.StateTransitionError):
             brujula_state.transition_run(rid, "S8_COMMIT_AND_CLOSE", actor="agent")
 
-        with self.assertRaisesRegex(PermissionError, "Auto-aprobaci"):
+        with mock.patch.dict(os.environ, {"BRUJULA_SIMULATE_AGENT_ANCESTOR": "1"}), \
+             self.assertRaisesRegex(PermissionError, "Auto-aprobaci"):
             brujula_state.approve_hitl("JZ-062", approver="alonso")
         final_run = brujula_state.get_run(rid)
         self.assertEqual(final_run["state"], "S7_VERIFY_AND_HITL")

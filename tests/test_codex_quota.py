@@ -14,7 +14,10 @@ class CodexQuotaTests(unittest.TestCase):
         with self.assertRaises(ValueError):parse_limits({"rateLimits":{"limitId":"other","primary":{"usedPercent":5,"windowDurationMins":300}}})
         with self.assertRaises(ValueError):parse_limits({"rateLimits":{"limitId":"codex","primary":{"usedPercent":101,"windowDurationMins":300}}})
     def test_low_ram_before_launch(self):
-        with self.assertRaises(RuntimeError):query_limits(memory=lambda:{"free_gb":.5})
+        from unittest.mock import patch
+        with patch("codex_quota._binary",return_value=None) as binary:
+            with self.assertRaisesRegex(RuntimeError,"binary unavailable"):query_limits(memory=lambda:{"free_gb":.5})
+            binary.assert_called_once()
     def test_cache_independent_no_inference(self):
         c=Mock(return_value={"short":{"remaining_fraction":.03}});a=Mock(side_effect=RuntimeError())
         cache=QuotaCache(query=a,memory=lambda:{"free_gb":1.2},codex_query=c)

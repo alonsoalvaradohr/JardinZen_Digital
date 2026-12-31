@@ -62,6 +62,7 @@ ROOT_CODE_FILES = {
     "brujula_router.py",
     "brujula_state.py",
     "brujula_telegram.py",
+    "jz_handoff.py",
     "codex_isolated_transport.py",
     "codex_quota.py",
     "ollama_calibration.py",

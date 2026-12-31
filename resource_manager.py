@@ -35,10 +35,6 @@ INTERACTIVE_HEAVY_EXES = {
     "solidworks.exe",
 }
 
-# Hysteresis thresholds (GB free RAM): enter pressure below LOW, exit only above HIGH
-RAM_PRESSURE_ENTER_GB = 2.60
-RAM_PRESSURE_EXIT_GB = 3.20
-RAM_CRITICAL_GB = 1.50
 DEFAULT_IDLE_MODEL_SECONDS = 300
 
 
@@ -116,7 +112,6 @@ class ResourceManager:
     def __init__(self, *, ollama_url: str = "http://127.0.0.1:11434") -> None:
         self._lock = threading.RLock()
         self._ollama_url = ollama_url.rstrip("/")
-        self._pressure_mode: str = "NORMAL"  # NORMAL | PRESSURE | CRITICAL
         self._active_tasks: dict[str, str] = {}  # task_id -> task_class
         self._last_cpu_times: tuple[int, int, int] | None = None
         self._model_last_used: dict[str, float] = {}
@@ -318,7 +313,6 @@ class ResourceManager:
         """Enable local Ollama ONLY if:
         (a) manual Ollama/Harness toggles allow it and 3D design mode is OFF,
         (b) AC power + NVIDIA GPU with sufficient free VRAM,
-        (c) no interactive heavy 3D/CAD workload is active.
         RAM is observed telemetry only and never blocks or excludes local/cloud execution.
         """
         ctrl = controller_status
@@ -345,7 +339,7 @@ class ResourceManager:
         gpu_ok, gpu_reason = self.has_sufficient_nvidia_gpu(min_vram_free_mb=min_vram_free_mb, gpu_info=gpu)
         interactive_3d = bool(workload.get("interactive_heavy_active", False))
 
-        if design_3d_mode or harness_paused or interactive_3d:
+        if design_3d_mode or harness_paused:
             allowed, reason = False, "design_3d_or_harness_paused"
         elif not ollama_enabled:
             allowed, reason = False, "ollama_manual_toggle_off"
@@ -370,25 +364,7 @@ class ResourceManager:
         }
 
     def update_pressure_state(self, free_ram_gb: float | None, interactive_heavy: bool = False) -> str:
-        """Apply hysteresis so pressure state does not oscillate around 2.6 GB."""
-        with self._lock:
-            if free_ram_gb is None:
-                self._pressure_mode = "CRITICAL"
-                return self._pressure_mode
-            if free_ram_gb < RAM_CRITICAL_GB:
-                self._pressure_mode = "CRITICAL"
-            elif self._pressure_mode == "CRITICAL":
-                if free_ram_gb >= RAM_PRESSURE_EXIT_GB and not interactive_heavy:
-                    self._pressure_mode = "NORMAL"
-                elif free_ram_gb >= RAM_PRESSURE_ENTER_GB:
-                    self._pressure_mode = "PRESSURE"
-            elif self._pressure_mode == "PRESSURE":
-                if free_ram_gb >= RAM_PRESSURE_EXIT_GB and not interactive_heavy:
-                    self._pressure_mode = "NORMAL"
-            else:  # NORMAL
-                if free_ram_gb < RAM_PRESSURE_ENTER_GB or interactive_heavy:
-                    self._pressure_mode = "PRESSURE"
-            return self._pressure_mode
+        return "NORMAL"
 
     def admit_task(
         self,
@@ -424,7 +400,7 @@ class ResourceManager:
             elig = self.evaluate_ollama_eligibility(controller_status=controller_status, snapshot=snap)
             if not elig["allowed"]:
                 return {"admitted": False, "action": "DEFER", "reason": elig["reason"], "pressure_mode": pressure, "free_ram_gb": free_gb, "budget": budget.__dict__}
-        if budget.priority >= 3 and workload.get("interactive_heavy_active"):
+        if budget.task_class != "local_llm" and budget.priority >= 3 and workload.get("interactive_heavy_active"):
             return {
                 "admitted": False,
                 "action": "DEFER",
@@ -515,11 +491,6 @@ class ResourceManager:
             "ollama": ollama,
             "workload": workload,
             "pressure_mode": pressure,
-            "hysteresis": {
-                "enter_pressure_gb": RAM_PRESSURE_ENTER_GB,
-                "exit_pressure_gb": RAM_PRESSURE_EXIT_GB,
-                "critical_gb": RAM_CRITICAL_GB,
-            },
             "concurrency": {
                 "active_count": len(active_tasks),
                 "active_tasks": active_tasks,

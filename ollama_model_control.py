@@ -108,13 +108,13 @@ class LocalModelControl:
             entry=next((m for m in tags["models"] if m.get("name")==model),{})
             disk_size=entry.get("size")
             rm=self.resources();s=rm.snapshot(use_cache=False)
-            free=s.get("memory",{}).get("free_gb");vram=s.get("gpu",{}).get("vram_free_mb")
+            vram=s.get("gpu",{}).get("vram_free_mb")
             budget=s.get("concurrency",{}).get("budgets",{}).get("local_llm",{})
-            if not all(type(x) in (int,float) and math.isfinite(x) and x>0 for x in (disk_size,free,vram,budget.get("max_vram_mb"))):
-                return self._blocked(True,model,"RAM, VRAM o huella de modelo desconocidas.")
+            if not all(type(x) in (int,float) and math.isfinite(x) and x>0 for x in (disk_size,vram,budget.get("max_vram_mb"))):
+                return self._blocked(True,model,"VRAM o huella de modelo desconocidas.")
             # Existing local-LLM guard remains authoritative. The model archive
             # size plus margin is a conservative preflight, not a certified footprint.
-            if free<2.6 or s.get("pressure_mode")!="NORMAL" or s.get("workload",{}).get("interactive_heavy_active") or s.get("power",{}).get("power_source")!="AC":
+            if s.get("power",{}).get("power_source")!="AC":
                 return self._blocked(True,model,"Guard vigente local: RAM/energía/presión no permiten cargar el modelo.")
             if disk_size/2**20+512>min(vram,budget["max_vram_mb"]):
                 return self._blocked(True,model,"Presupuesto VRAM no acredita huella del modelo.")
@@ -125,8 +125,8 @@ class LocalModelControl:
             try:
                 # STOP/queue was checked before reservation; recheck process identity,
                 # residents and connections immediately. Resource reservation stays held.
-                check=self.manager.inspect();current=self.api("/api/ps");memory=rm.measure_memory()
-                if not quiesce(reservation) or not self.manager._owned(check) or not isinstance(current,dict) or current.get("models")!=[] or any(x.get("state")=="Established" for x in check["connections"]) or not isinstance(memory.get("free_gb"),(int,float)) or memory["free_gb"]<2.6:
+                check=self.manager.inspect();current=self.api("/api/ps")
+                if not quiesce(reservation) or not self.manager._owned(check) or not isinstance(current,dict) or current.get("models")!=[] or any(x.get("state")=="Established" for x in check["connections"]):
                     return self._blocked(True,model,"Estado cambió antes de cargar; no se ejecutó.")
                 self.post("/api/generate",{"model":model,"prompt":"","keep_alive":"5m","stream":False},timeout=45)
                 after=self.api("/api/ps")

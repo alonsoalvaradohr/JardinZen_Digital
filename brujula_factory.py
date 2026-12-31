@@ -599,9 +599,6 @@ def _invoke_agy_text(model: Dict[str,Any],prompt:str,schema:Dict[str,Any],before
         with brujula_router.acquire_tensor_mutex(timeout_ms=15000) as acquired:
             if not acquired:raise RuntimeError("AGY single-session mutex unavailable")
             # Fresh resource and quota checks immediately before claim/send.
-            mem=brujula_router.get_system_memory_status()
-            if not brujula_router._nonnegative(mem.get("free_ram_gb")) or not brujula_router._nonnegative(mem.get("commit_headroom_gb")) or mem["commit_headroom_gb"]<profile["min_commit_headroom_gb"]:
-                raise RuntimeError("AGY resource budget unavailable")
             pools=brujula_router.collect_agy_pools()
             if model["model_id"] not in brujula_router.list_agy_models():raise RuntimeError("AGY exact model unavailable")
             spec=next((m for m in brujula_router.MODEL_CATALOG if m.model_id==model["model_id"]),None)

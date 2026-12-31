@@ -16,7 +16,6 @@ NUM_PREDICT=256
 PARALLEL=1
 MAX_RESPONSE_BYTES=8192
 KEEP_ALIVE="45s"
-PREFLIGHT_RAM_GIB=2.6 # existing owner guard; not a measured model footprint
 CUTOFF_UTC=datetime.datetime(2026,12,28,10,0,0,tzinfo=datetime.timezone.utc).timestamp()
 AUTHORIZATION="owner-request-20261227-1846"
 ROOT=Path(os.environ.get("LOCALAPPDATA",str(Path.home()/"AppData/Local")))/"JardinZen"
@@ -89,7 +88,7 @@ def adaptive_next_plan(profile,current,margins,reservations,*,verify_owner):
         ids=[r.get("id") for r in reservations]
         if any(not isinstance(x,str) or not x for x in ids) or len(ids)!=len(set(ids)):return result|{"status":"WAIT_RESOURCE"}
         extra=(higher-ctx)*KV_BYTES_PER_TOKEN/2**30;needs={}
-        for k in ("ram_gb","commit_gb","vram_gb"):
+        for k in ("vram_gb",):
             prior=p.get("incremental_"+k);margin=margins.get(k);available=current.get(k);reserved=[r.get(k) for r in reservations]
             if not all(finite(x) for x in [prior,margin,available]+reserved) or margin<=0:return result|{"status":"WAIT_RESOURCE"}
             needs[k]=prior+extra+margin+sum(reserved)
@@ -232,7 +231,7 @@ def profiled_admission(profile,current,*,owner_approved=False,margins=None):
     declared=profile.get("calibration_sha256");body={k:v for k,v in profile.items() if k!="calibration_sha256"}
     if declared!=digest(body) or not _profile_context_valid(profile) or any(profile.get(k)!=v for k,v in {"model_digest":DIGEST,"server_version":SERVER_VERSION,"profiled_parallelism":1}.items()):return False
     if not isinstance(margins,dict):return False
-    for k in ("ram_gb","commit_gb","vram_gb"):
+    for k in ("vram_gb",):
         need=profile.get("incremental_"+k);margin=margins.get(k);available=current.get(k)
         if not all(finite(x) for x in (need,margin,available)) or margin<=0 or available<need+margin:return False
     return finite(current.get("pages_read_sec")) and current["pages_read_sec"]<=profile.get("max_pages_input_per_sec",-1)
@@ -306,8 +305,8 @@ class Calibration:
         if time.time()<t["next_check_at"]:return
         request=self.local._read()
         if request.get("requested") is not True or request.get("model")!=MODEL or self.manager.requested() is not True:self._update(t,"CANCELLED","Operator requested server/model OFF or another model.");return
-        rm=self.resources();snap=rm.snapshot(use_cache=False);memory=snap.get("memory",{}).get("free_gb");gpu=snap.get("gpu",{}).get("vram_free_mb")
-        if not finite(memory) or memory<PREFLIGHT_RAM_GIB or snap.get("pressure_mode")!="NORMAL" or snap.get("power",{}).get("power_source")!="AC" or snap.get("workload",{}).get("interactive_heavy_active") is not False or not finite(gpu):self._update(t,"PENDING","Current guard, AC, or resource telemetry not eligible.");return
+        rm=self.resources();snap=rm.snapshot(use_cache=False);gpu=snap.get("gpu",{}).get("vram_free_mb")
+        if snap.get("power",{}).get("power_source")!="AC" or not finite(gpu):self._update(t,"PENDING","AC or GPU unavailable.");return
         if not can_pause():self._update(t,"PENDING","Active work or supervisor state not quiescent.");return
         if not self.local.lock.acquire(blocking=False):self._update(t,"PENDING","Model control busy.");return
         try:
@@ -331,8 +330,7 @@ class Calibration:
         if not marker_owned(marker) or not self._identity_and_idle(identity,expected,quiesce,reservation):raise RuntimeError("marker_identity_or_reservation_changed")
         data=sample(rm,paging)
         if not unload:
-            if rm.measure_power().get("power_source")!="AC" or rm.detect_interactive_workload().get("interactive_heavy_active") is not False:raise RuntimeError("interactive_or_power_changed")
-            if data["ram_gb"]<PREFLIGHT_RAM_GIB or data["commit_gb"]<PREFLIGHT_RAM_GIB or rm.update_pressure_state(data["ram_gb"],False)!="NORMAL":raise RuntimeError("fresh_ram_commit_guard")
+            if rm.measure_power().get("power_source")!="AC":raise RuntimeError("interactive_or_power_changed")
             if data["pages_read_sec"]>max(64,max(x["pages_read_sec"] for x in baseline)+32):raise RuntimeError("fresh_paging_guard")
             if phase=="cold" and entry["size"]/2**20+512>data["vram_gb"]*1024:raise RuntimeError("fresh_vram_guard")
             if phase=="warm" and data["vram_gb"]<=0:raise RuntimeError("fresh_vram_unknown_or_exhausted")
@@ -366,7 +364,7 @@ class Calibration:
             marker=acquire_pause()
             if marker is None or not marker_owned(marker) or not quiesce():return
             snap=rm.snapshot(use_cache=False)
-            if snap.get("pressure_mode")!="NORMAL" or snap.get("memory",{}).get("free_gb",0)<PREFLIGHT_RAM_GIB or snap.get("power",{}).get("power_source")!="AC" or snap.get("workload",{}).get("interactive_heavy_active") is not False:return
+            if snap.get("power",{}).get("power_source")!="AC":return
             vram=snap.get("gpu",{}).get("vram_free_mb");limit=snap.get("concurrency",{}).get("budgets",{}).get("local_llm",{}).get("max_vram_mb")
             if not all(finite(x) for x in (vram,limit)) or entry["size"]/2**20+512>min(vram,limit):return
             key="ollama-calibration-"+secrets.token_hex(6)
@@ -374,7 +372,7 @@ class Calibration:
             reservation=key
             with Paging() as paging:
                 for _ in range(4):time.sleep(.5);baseline.append(sample(rm,paging))
-                if not calm(baseline) or min(x["ram_gb"] for x in baseline)<PREFLIGHT_RAM_GIB or min(x["commit_gb"] for x in baseline)<PREFLIGHT_RAM_GIB:return
+                if not calm(baseline):return
                 if time.time()>=cutoff(t):outcome="EXPIRED";reason="Calibration cutoff reached";return
                 t=self._update(dict(t,pause_marker=marker,reservation_id=reservation,cleanup_pending=True),"IN_PROGRESS","Cold/warm local synthetic calibration started.");started=True
                 all_samples=[];receipts=[]
@@ -390,11 +388,11 @@ class Calibration:
                         if time.monotonic()>=deadline:safe_cleanup=False;raise RuntimeError("local_request_deadline_uncertain")
                         try:
                             x=sample(rm,paging);values.append(x);consecutive=consecutive+1 if x["pages_read_sec"]>max(64,max(y["pages_read_sec"] for y in baseline)+32) else 0
-                            if x["ram_gb"]<.5 or x["commit_gb"]<.5 or consecutive>=3:unsafe=True
+                            if consecutive>=3:unsafe=True
                         except Exception:unsafe=True
                     inflight=False
                     final=sample(rm,paging);values.append(final);consecutive=consecutive+1 if final["pages_read_sec"]>max(64,max(y["pages_read_sec"] for y in baseline)+32) else 0
-                    if final["ram_gb"]<.5 or final["commit_gb"]<.5 or consecutive>=3:unsafe=True
+                    if consecutive>=3:unsafe=True
                     # Ownership requires a completed response from our own request,
                     # not merely a coincidentally resident model with the same name.
                     owned_resident=bool(result and result[0].get("model")==MODEL and result[0].get("done") is True and self._identity_and_idle(identity,True,quiesce,reservation))

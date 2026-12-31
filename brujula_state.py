@@ -19,6 +19,7 @@ import secrets
 import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+import jz_handoff as wiki
 
 DEFAULT_STATE_DIR = Path(os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))) / "JardinZen"
 DEFAULT_FACTORY_DB = DEFAULT_STATE_DIR / "factory_state.sqlite3"
@@ -94,6 +95,20 @@ def get_factory_db_path(custom_path: Optional[Path] = None) -> Path:
     if env_override:
         return Path(env_override)
     return DEFAULT_FACTORY_DB
+
+
+def _wiki_root(db_path):
+    db = get_factory_db_path(db_path)
+    return Path(__file__).parent if db == DEFAULT_FACTORY_DB else db.parent
+
+
+def read_compiled_handoff(run_id, db_path=None):
+    con = connect_factory_db(db_path, readonly=True)
+    try:
+        return wiki.read(con, _wiki_root(db_path), run_id)
+    finally:
+        con.close()
+
 
 
 def connect_factory_db(db_path: Optional[Path] = None, readonly: bool = False) -> sqlite3.Connection:
@@ -355,6 +370,8 @@ def save_calibration_wait(calibration_id: str,authorization_sha256: str,scope_sh
         row=con.execute("SELECT authorization_sha256,scope_sha256,status FROM governed_quota_calibrations WHERE calibration_id=?",(calibration_id,)).fetchone()
         if row and (tuple(row)[:2]!=(authorization_sha256,scope_sha256) or row["status"] not in {"WAIT_QUOTA","WAIT_RESOURCE","NIGHTLY_CUTOFF","BLOCKED_PRE_DISPATCH"}):
             raise StateTransitionError("calibration cannot overwrite claimed/dispatched result")
+        if status == "WAIT_QUOTA":
+            wiki.seal(con, _wiki_root(db_path), calibration_id, status, decision, "calibration")
         con.execute("""INSERT INTO governed_quota_calibrations(calibration_id,authorization_sha256,scope_sha256,status,next_check_epoch,decision_json,changed_at)
                        VALUES(?,?,?,?,?,?,?) ON CONFLICT(calibration_id) DO UPDATE SET status=excluded.status,next_check_epoch=excluded.next_check_epoch,decision_json=excluded.decision_json,changed_at=excluded.changed_at""",
                     (calibration_id,authorization_sha256,scope_sha256,status,due,raw,_utc_now()))
@@ -380,6 +397,8 @@ def claim_quota_calibration(calibration_id: str,authorization_sha256: str,scope_
         if row and ((row["authorization_sha256"],row["scope_sha256"])!=(authorization_sha256,scope_sha256)
             or row["status"] not in {"WAIT_QUOTA","WAIT_RESOURCE","BLOCKED_PRE_DISPATCH"} or (row["next_check_epoch"] is not None and row["next_check_epoch"]>now)):
             con.rollback();return False
+        if row and row["status"] == "WAIT_QUOTA":
+            wiki.read(con, _wiki_root(db_path), calibration_id)
         con.execute("""INSERT INTO governed_quota_calibrations(calibration_id,authorization_sha256,scope_sha256,status,next_check_epoch,decision_json,changed_at)
                        VALUES(?,?,?,'CLAIMED',NULL,?,?) ON CONFLICT(calibration_id) DO UPDATE SET status='CLAIMED',next_check_epoch=NULL,decision_json=excluded.decision_json,changed_at=excluded.changed_at""",
                     (calibration_id,authorization_sha256,scope_sha256,raw,_utc_now()))
@@ -447,6 +466,7 @@ def save_stage_quota_wait(run_id: str, stage: str, fingerprint: str, version: st
         if receipt and receipt["status"]!="BLOCKED_PRE_DISPATCH":raise StateTransitionError("quota wait cannot replace dispatched/uncertain receipt")
         old=con.execute("SELECT input_sha256,run_updated_at,policy_sha256 FROM governed_stage_quota_wait WHERE run_id=? AND stage=? AND iteration=?",(run_id,stage,iteration)).fetchone()
         if old and tuple(old)!=(fingerprint,version,policy_sha256):raise StateTransitionError("quota checkpoint identity changed")
+        wiki.seal(con, _wiki_root(db_path), run_id, "WAIT_QUOTA", details, stage)
         con.execute("""INSERT INTO governed_stage_quota_wait(run_id,stage,iteration,input_sha256,run_updated_at,policy_sha256,status,next_check_epoch,details_json,changed_at)
                        VALUES(?,?,?,?,?,?,'WAIT_QUOTA',?,?,?)
                        ON CONFLICT(run_id,stage,iteration) DO UPDATE SET status='WAIT_QUOTA',next_check_epoch=excluded.next_check_epoch,details_json=excluded.details_json,changed_at=excluded.changed_at""",
@@ -463,6 +483,8 @@ def get_stage_quota_wait(run_id: str, stage: str, iteration: int, db_path: Optio
         row=con.execute("SELECT * FROM governed_stage_quota_wait WHERE run_id=? AND stage=? AND iteration=?",(run_id,stage,iteration)).fetchone()
         if not row:return None
         out=dict(row);details=json.loads(out.pop("details_json"))
+        if row["status"] in ("WAIT_QUOTA", "GOVERNED_PAUSE", "HANDOFF_REASSIGNED"):
+            wiki.read(con, _wiki_root(db_path), run_id)
         return {**details,**out}
     finally:con.close()
 
@@ -492,6 +514,8 @@ def claim_stage_dispatch(run_id: str, stage: str, fingerprint: str, version: str
             if (quota_revalidated is not True or (wait["input_sha256"],wait["run_updated_at"],wait["policy_sha256"])!=(fingerprint,version,policy_sha256)
                 or (wait["status"]=="WAIT_QUOTA" and wait["next_check_epoch"] is not None and wait["next_check_epoch"]>datetime.datetime.now(datetime.timezone.utc).timestamp())):
                 con.rollback();return False
+            if wait["status"] == "WAIT_QUOTA":
+                wiki.read(con, _wiki_root(db_path), run_id)
         existing=con.execute("SELECT * FROM governed_stage_dispatch WHERE run_id=? AND stage=? AND iteration=?",(run_id,stage,iteration)).fetchone()
         if existing and existing["status"]!="BLOCKED_PRE_DISPATCH":
             con.rollback();return False
@@ -781,6 +805,7 @@ def scrub_credentials(text: str) -> str:
     import re as _re
     out = text
     for pat in (
+        r"(?s)-----BEGIN ((?:[A-Z0-9-]+ )*PRIVATE KEY)-----.*?-----END \1-----",
         r"\bsk-[A-Za-z0-9_-]{20,}\b",
         r"\bgh[pousr]_[A-Za-z0-9]{20,}\b",
         r"\bAIza[0-9A-Za-z\-_]{35}\b",
@@ -1525,11 +1550,15 @@ def save_governed_pause_and_handoff(
         "resume_trigger": resume_trigger,
         "recorded_at": _utc_now(),
     }
-    pkt_json = json.dumps(checkpoint_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    pkt_sha = _sha256_text(pkt_json)
     con = connect_factory_db(db_path)
     try:
         with con:
+            con.execute("BEGIN IMMEDIATE")
+            phase = "WAIT_QUOTA" if status == "GOVERNED_PAUSE" else status
+            compiled = wiki.seal(con, _wiki_root(db_path), run_id, phase, checkpoint_payload, run["state"])
+            checkpoint_payload["completed_effects"] = compiled["completed_effects"]
+            pkt_json = json.dumps(checkpoint_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            pkt_sha = _sha256_text(pkt_json)
             con.execute(
                 """
                 INSERT INTO factory_packets
@@ -1610,6 +1639,7 @@ def find_resumable_governed_pauses(
                     "state": row["state"],
                     "next_check_epoch": due,
                     "resume_reason": "quota_reset_elapsed" if reset_due else "resource_or_pool_recovered",
+                    "compiled": wiki.read(con, _wiki_root(db_path), row["run_id"]),
                     "details": json.loads(row["details_json"]),
                     "handoff_bundle": export_verifiable_handoff_bundle(row["run_id"], db_path=db_path),
                 })

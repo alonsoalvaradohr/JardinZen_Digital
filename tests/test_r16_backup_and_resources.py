@@ -82,16 +82,10 @@ class TestBackupManager(unittest.TestCase):
 
 
 class TestResourceManager(unittest.TestCase):
-    def test_hysteresis_avoids_oscillation(self):
+    def test_ram_is_observational(self):
         rm = resource_manager.ResourceManager()
-        self.assertEqual(rm.update_pressure_state(4.0, False), "NORMAL")
-        self.assertEqual(rm.update_pressure_state(2.4, False), "PRESSURE")
-        # Between 2.6 and 3.2 stays in PRESSURE (hysteresis!)
-        self.assertEqual(rm.update_pressure_state(2.9, False), "PRESSURE")
-        # Exits only >= 3.2
-        self.assertEqual(rm.update_pressure_state(3.3, False), "NORMAL")
-        # Interactive heavy app forces PRESSURE even with 4 GB free
-        self.assertEqual(rm.update_pressure_state(4.0, True), "PRESSURE")
+        for value in (None, 0, 2.4, 2.9, 3.3):
+            self.assertEqual(rm.update_pressure_state(value), "NORMAL")
 
     def test_control_plane_always_admitted_heavy_deferred(self):
         rm = resource_manager.ResourceManager()

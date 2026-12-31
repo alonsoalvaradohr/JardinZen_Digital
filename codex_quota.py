@@ -36,16 +36,7 @@ def _binary():
     root=Path(os.environ.get("APPDATA",""))/"npm"/"node_modules"/"@openai"/"codex"/"node_modules"/"@openai"/"codex-win32-x64"/"vendor"/"x86_64-pc-windows-msvc"/"bin"/"codex.exe"
     return str(root) if root.is_file() and not root.is_symlink() else None
 
-def _available(memory):
-    value=memory().get("free_gb")
-    return value if type(value) in (int,float) and math.isfinite(value) else None
-
 def query_limits(memory=None,deadline_seconds=18):
-    memory=memory or resource_manager.get_manager().measure_memory
-    free=_available(memory)
-    # No inference or model loading. This is a preliminary process budget;
-    # retain system headroom and monitor dynamically during the probe.
-    if free is None or free<.9:raise RuntimeError("Codex metadata admission deferred")
     exe=_binary()
     if not exe:raise RuntimeError("Codex binary unavailable")
     env={k:os.environ[k] for k in ("SystemRoot","WINDIR","PATH","PATHEXT","USERPROFILE","HOME","APPDATA","LOCALAPPDATA","TEMP","TMP","USERNAME","USERDOMAIN","HOMEDRIVE","HOMEPATH","COMSPEC","CODEX_HOME") if k in os.environ}
@@ -70,8 +61,6 @@ def query_limits(memory=None,deadline_seconds=18):
         send({"method":"initialize","id":0,"params":{"clientInfo":{"name":"jardinzen_terreno_quota","title":"JardinZen quota telemetry","version":"1.0.0"}}})
         initialized=False
         while time.monotonic()<deadline:
-            free=_available(memory)
-            if free is None or free<.5:raise RuntimeError("Codex metadata request aborted under resource pressure")
             try:line=messages.get(timeout=.25)
             except queue.Empty:
                 if p.poll() is not None:break
