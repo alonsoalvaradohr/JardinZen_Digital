@@ -16,6 +16,7 @@ import base64
 import hashlib
 import http.client
 import json
+import math
 import os
 import re
 import shutil
@@ -832,6 +833,112 @@ def invoke_structured_llm(
 
     raise RuntimeError("unavailable provider transport")
 
+
+
+def _earliest_pool_reset_epoch(pools_snapshot: Dict[str, Any], now_ts: float) -> Optional[float]:
+    candidates: List[float] = []
+    for name, pool in (pools_snapshot.get("pools") or {}).items():
+        if name == "CPU" or not isinstance(pool, dict):
+            continue
+        cd = pool.get("cooldown_until")
+        if isinstance(cd, (int, float)) and math.isfinite(cd) and cd > now_ts:
+            candidates.append(float(cd))
+        for w in pool.get("windows") or []:
+            if not isinstance(w, dict):
+                continue
+            rst = w.get("reset_at")
+            if isinstance(rst, (int, float)) and math.isfinite(rst) and rst > now_ts:
+                candidates.append(float(rst))
+    return min(candidates) if candidates else None
+
+
+def handle_provider_interruption_and_handoff(
+    run_id: str,
+    *,
+    current_provider: str,
+    current_model: Optional[str] = None,
+    reason: str = "reserve_threshold_crossed",
+    task_weight: str = "medium",
+    complexity_level: int | str = 2,
+    pools_snapshot: Optional[Dict[str, Any]] = None,
+    completed_effects: Optional[List[str]] = None,
+    shared_context_refs: Optional[Dict[str, Any]] = None,
+    db_path: Optional[Path] = None,
+    now_ts: Optional[float] = None,
+    controller_status: Optional[Dict[str, Any]] = None,
+    rm: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """On reserve threshold crossing, network drop, provider error, or shutdown:
+    1) Persist compact handoff referencing shared context without duplicating effects.
+    2) Immediately reassign to another eligible provider/model with quota.
+    3) If all pools are exhausted/unavailable, enter governed pause with auto-resume mark.
+    """
+    now = time.time() if now_ts is None else float(now_ts)
+    snap = pools_snapshot or brujula_router.collect_all_quota_pools(now_ts=now, db_path=db_path)
+    bundle = brujula_state.export_verifiable_handoff_bundle(run_id, db_path=db_path)
+
+    known_pools = {"Ollama_Local", "AGY_Gemini", "AGY_Claude_GPT", "Codex_OpenAI"}
+    excl_pools = [current_provider] if current_provider in known_pools else []
+    excl_family = None if current_provider in known_pools else current_provider
+    excl_models = [current_model] if current_model else []
+
+    try:
+        route = brujula_router.route_by_complexity(
+            complexity_level,
+            pools_snapshot=snap,
+            task_weight=task_weight,
+            exclude_quota_pools=excl_pools,
+            exclude_provider_family=excl_family,
+            exclude_model_ids=excl_models,
+            controller_status=controller_status,
+            rm=rm,
+        )
+        next_spec = route["selected"]
+        checkpoint = brujula_state.save_governed_pause_and_handoff(
+            run_id,
+            reason=reason,
+            from_provider=current_provider,
+            status="HANDOFF_REASSIGNED",
+            to_provider=next_spec["quota_pool"],
+            to_model=next_spec["model_id"],
+            resume_trigger="provider_failover",
+            shared_context_refs=shared_context_refs,
+            completed_effects=completed_effects,
+            db_path=db_path,
+        )
+        return {
+            "status": "HANDOFF_REASSIGNED",
+            "paused": False,
+            "run_id": run_id,
+            "from_provider": current_provider,
+            "to_provider": next_spec["quota_pool"],
+            "to_model": next_spec["model_id"],
+            "route": route,
+            "handoff": {**checkpoint, "bundle": bundle},
+        }
+    except RuntimeError:
+        resume_at = _earliest_pool_reset_epoch(snap, now)
+        trigger = "quota_reset" if resume_at is not None else "resource_recovery"
+        checkpoint = brujula_state.save_governed_pause_and_handoff(
+            run_id,
+            reason=reason,
+            from_provider=current_provider,
+            status="GOVERNED_PAUSE",
+            resume_at_epoch=resume_at,
+            resume_trigger=trigger,
+            shared_context_refs=shared_context_refs,
+            completed_effects=completed_effects,
+            db_path=db_path,
+        )
+        return {
+            "status": "GOVERNED_PAUSE",
+            "paused": True,
+            "automatic_resume": True,
+            "resume_at_epoch": resume_at,
+            "resume_trigger": trigger,
+            "run_id": run_id,
+            "handoff": {**checkpoint, "bundle": bundle},
+        }
 
 
 def cmd_quota(_args: argparse.Namespace) -> int:

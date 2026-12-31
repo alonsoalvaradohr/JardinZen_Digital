@@ -32,7 +32,14 @@ def _default() -> dict[str, Any]:
     return {
         "schema_version": 1,
         "revision": 0,
-        "global": {"soft_enabled": True, "hard_enabled": False, "permission_mode": "READ_ONLY"},
+        "global": {
+            "soft_enabled": True,
+            "hard_enabled": False,
+            "permission_mode": "READ_ONLY",
+            "ollama_enabled": True,
+            "design_3d_mode": False,
+            "harness_paused": False,
+        },
         "projects": {},
     }
 
@@ -48,7 +55,7 @@ def _read() -> dict[str, Any]:
         for scope in scopes:
             if not isinstance(scope, dict):
                 raise ValueError("alcance de configuración no reconocido")
-            for key in ("soft_enabled", "hard_enabled"):
+            for key in ("soft_enabled", "hard_enabled", "ollama_enabled", "design_3d_mode", "harness_paused"):
                 if key in scope and not isinstance(scope[key], bool):
                     raise ValueError(f"{key} debe ser booleano")
             if scope.get("permission_mode", "READ_ONLY") not in PERMISSION_MODES:
@@ -124,6 +131,14 @@ def status(project: str | None = None, repo_root: Path | None = None) -> dict[st
         "soft_enabled": override.get("soft_enabled", base.get("soft_enabled", True)),
         "hard_enabled": override.get("hard_enabled", base.get("hard_enabled", False)),
     }
+    toggles = {
+        "ollama_enabled": override.get("ollama_enabled", base.get("ollama_enabled", True)),
+        "design_3d_mode": override.get("design_3d_mode", base.get("design_3d_mode", False)),
+        "harness_paused": override.get("harness_paused", base.get("harness_paused", False)),
+    }
+    ollama_manual_allowed = bool(
+        toggles["ollama_enabled"] and not toggles["design_3d_mode"] and not toggles["harness_paused"]
+    )
     permission = override.get("permission_mode", base.get("permission_mode", "READ_ONLY"))
     soft_available = (root / "brujula_hygiene.py").is_file()
     hard_available = (root / "brujula_gate.py").is_file()
@@ -145,6 +160,8 @@ def status(project: str | None = None, repo_root: Path | None = None) -> dict[st
         },
         "hard_activation_suspended": HARD_ACTIVATION_SUSPENDED,
         "active_runs_preserved": True,
+        "toggles": toggles,
+        "ollama_manual_allowed": ollama_manual_allowed,
         "updated_at": data.get("updated_at"),
     }
 
@@ -160,7 +177,7 @@ def configure(payload: dict[str, Any], repo_root: Path | None = None) -> dict[st
         raise ValueError("project es obligatorio para scope=project")
 
     changes: dict[str, Any] = {}
-    for key in ("soft_enabled", "hard_enabled"):
+    for key in ("soft_enabled", "hard_enabled", "ollama_enabled", "design_3d_mode", "harness_paused"):
         if key in payload:
             if not isinstance(payload[key], bool):
                 raise ValueError(f"{key} debe ser booleano")

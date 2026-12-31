@@ -30,12 +30,22 @@ from typing import Any, Dict, Generator, List, Optional
 
 import win_process
 import codex_isolated_transport as codex_transport
+import resource_manager
 
 # Si hay menos de 2.6 GB de RAM física libre (ej. Fusion 360 activo), NO levantar LLM local en Ollama
 MIN_FREE_RAM_FOR_LOCAL_LLM_GB = 2.60
 
 RESERVE_FLOOR_5H = 0.05
 RESERVE_FLOOR_7D = 0.10
+BASE_RESERVE_THRESHOLD = 0.10
+TASK_WEIGHT_RESERVE_MAP: Dict[str, float] = {
+    "light": 0.08,
+    "ligera": 0.08,
+    "medium": 0.10,
+    "media": 0.10,
+    "complex": 0.15,
+    "compleja": 0.15,
+}
 
 
 @dataclass(frozen=True)
@@ -169,21 +179,26 @@ def _hours_until(iso_or_epoch: Any, now_ts: float, default_hours: float) -> floa
         return default_hours
 
 
-def collect_ollama_pool(mem_info: Optional[Dict[str, float]] = None, *, discovery_only: bool = False) -> Dict[str, Any]:
+def collect_ollama_pool(
+    mem_info: Optional[Dict[str, float]] = None,
+    *,
+    discovery_only: bool = False,
+    controller_status: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     mem = mem_info or get_system_memory_status()
     free_ram = mem.get("free_ram_gb")
-    if not discovery_only and (not _nonnegative(free_ram) or free_ram < MIN_FREE_RAM_FOR_LOCAL_LLM_GB):
-        reason = (
-            f"RAM libre {free_ram:.2f} GB < {MIN_FREE_RAM_FOR_LOCAL_LLM_GB:.2f} GB (protegida en ruteo legado)"
-            if _nonnegative(free_ram)
-            else f"RAM libre desconocida (< {MIN_FREE_RAM_FOR_LOCAL_LLM_GB:.2f} GB requerido; protegida en ruteo legado)"
-        )
-        return {
-            "available": False,
-            "reason": reason,
-            "installed_models": [],
-            "windows": [],
-        }
+    if not discovery_only:
+        rm = resource_manager.get_manager()
+        snap_override = {"memory": {"free_gb": free_ram}} if mem_info is not None else None
+        elig = rm.evaluate_ollama_eligibility(controller_status=controller_status, snapshot=snap_override)
+        if not elig["allowed"]:
+            return {
+                "available": False,
+                "reason": elig["reason"],
+                "eligibility": elig,
+                "installed_models": [],
+                "windows": [],
+            }
     try:
         with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=1.5) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -460,7 +475,95 @@ def collect_all_quota_pools(now_ts: Optional[float] = None, db_path: Optional[Pa
     }
 
 
-def score_model(spec: ModelSpec, pools_snapshot: Dict[str, Any]) -> Optional[float]:
+def dynamic_reserve_threshold(task_weight: str = "medium") -> float:
+    """Return dynamic quota reserve floor (base 10%: 8% light, 10% medium, 15% complex)."""
+    key = str(task_weight or "medium").strip().lower()
+    return TASK_WEIGHT_RESERVE_MAP.get(key, BASE_RESERVE_THRESHOLD)
+
+
+def _normalize_pool_windows(pool: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """Extract validated 5h and 7d/weekly windows; missing or null values are never treated as 100%."""
+    if not isinstance(pool, dict):
+        return {}
+    raw_windows = pool.get("windows")
+    if not isinstance(raw_windows, list):
+        return {}
+    by: Dict[str, Dict[str, Any]] = {}
+    for w in raw_windows:
+        if not isinstance(w, dict):
+            continue
+        name = w.get("window")
+        norm_name = "7d" if name in ("7d", "weekly") else "5h" if name == "5h" else None
+        if not norm_name or norm_name in by:
+            continue
+        rem = w.get("remaining")
+        if not _nonnegative(rem) or rem > 1.0:
+            return {}
+        by[norm_name] = w
+    return by
+
+
+def pool_combined_useful_quota(
+    pool: Dict[str, Any],
+    *,
+    reserve_threshold: Optional[float] = None,
+) -> Optional[tuple[float, float]]:
+    """Compute (min_net_headroom, avg_net_headroom) across 5h and 7d windows.
+
+    Returns None if pool is unavailable or any required window is missing/null/below reserve.
+    """
+    if not isinstance(pool, dict) or not pool.get("available"):
+        return None
+    by = _normalize_pool_windows(pool)
+    if set(by) != {"5h", "7d"}:
+        return None
+    nets: List[float] = []
+    for name in ("5h", "7d"):
+        w = by[name]
+        rem = float(w["remaining"])
+        floor = w.get("floor", RESERVE_FLOOR_7D if name == "7d" else RESERVE_FLOOR_5H)
+        if not _nonnegative(floor) or floor > 1.0:
+            return None
+        eff_floor = max(float(floor), float(reserve_threshold)) if reserve_threshold is not None else float(floor)
+        net = rem - eff_floor
+        if net <= 0.0:
+            return None
+        nets.append(net)
+    return (min(nets), sum(nets) / len(nets))
+
+
+def check_reserve_threshold(
+    pool: Dict[str, Any],
+    *,
+    task_weight: str = "medium",
+) -> Dict[str, Any]:
+    """Check whether a pool has crossed the dynamic reserve threshold (default 10%)."""
+    threshold = dynamic_reserve_threshold(task_weight)
+    if not isinstance(pool, dict) or not pool.get("available"):
+        return {"crossed": True, "threshold": threshold, "reason": "pool_unavailable", "next_reset_epoch": None}
+    by = _normalize_pool_windows(pool)
+    if set(by) != {"5h", "7d"}:
+        return {"crossed": True, "threshold": threshold, "reason": "missing_or_unknown_quota_window", "next_reset_epoch": None}
+    resets = [float(w["reset_at"]) for w in by.values() if _nonnegative(w.get("reset_at"))]
+    next_reset = min(resets) if resets else None
+    min_rem = min(float(w["remaining"]) for w in by.values())
+    if min_rem <= threshold:
+        return {
+            "crossed": True,
+            "threshold": threshold,
+            "min_remaining": min_rem,
+            "reason": f"reserve_threshold_crossed({min_rem:.3f}<={threshold:.3f})",
+            "next_reset_epoch": next_reset,
+        }
+    return {"crossed": False, "threshold": threshold, "min_remaining": min_rem, "next_reset_epoch": next_reset}
+
+
+def score_model(
+    spec: ModelSpec,
+    pools_snapshot: Dict[str, Any],
+    *,
+    reserve_threshold: Optional[float] = None,
+) -> Optional[float]:
     """
     Calcula llamadas sostenibles por hora (Lambda_m) aplicando primero la guarda dura
     de headroom instantáneo: R_{p,w} - R_{min,w} >= pool_cost_fraction.
@@ -488,7 +591,10 @@ def score_model(spec: ModelSpec, pools_snapshot: Dict[str, Any]) -> Optional[flo
     for w in windows:
         if not all(_nonnegative(w.get(k)) for k in ("remaining", "floor", "hours_to_reset")):
             return None
-        net_rem = w["remaining"] - w["floor"]
+        if w["remaining"] > 1.0:
+            return None
+        eff_floor = max(float(w["floor"]), float(reserve_threshold)) if reserve_threshold is not None else float(w["floor"])
+        net_rem = w["remaining"] - eff_floor
         if net_rem < cost:
             return None  # Guarda dura: evita fallo 429 a mitad de turno
         dt_hours = max(0.25, float(w["hours_to_reset"]))
@@ -1140,6 +1246,109 @@ def select_model_for_state(
             }
 
     raise RuntimeError("Ningún pool de modelos tiene cuota o RAM suficiente por encima del piso de seguridad.")
+
+
+def route_by_complexity(
+    complexity_level: int | str,
+    *,
+    pools_snapshot: Optional[Dict[str, Any]] = None,
+    task_weight: Optional[str] = None,
+    exclude_provider_family: Optional[str] = None,
+    exclude_quota_pools: Optional[List[str]] = None,
+    exclude_model_ids: Optional[List[str]] = None,
+    controller_status: Optional[Dict[str, Any]] = None,
+    rm: Optional[resource_manager.ResourceManager] = None,
+) -> Dict[str, Any]:
+    """Route by task complexity:
+    - Level 0 (deterministic): CPU 0 tokens.
+    - Level 1 (light): Ollama local if AC+GPU+toggle allow, else light cloud (Tier 2).
+    - Level 2 (complex): Capable cloud (Tier 3/4) picking pool with highest combined 5h+weekly quota.
+    """
+    norm = str(complexity_level).strip().lower()
+    if norm in ("0", "deterministic", "nivel_0"):
+        level = 0
+    elif norm in ("1", "light", "ligera", "nivel_1"):
+        level = 1
+    elif norm in ("2", "complex", "compleja", "nivel_2"):
+        level = 2
+    else:
+        raise ValueError(f"Nivel de complejidad no reconocido: {complexity_level}")
+
+    if level == 0:
+        return {
+            "complexity_level": 0,
+            "selected": MODEL_CATALOG[0].__dict__,
+            "route_kind": "deterministic",
+            "reserve_threshold": 0.0,
+        }
+
+    mgr = rm or resource_manager.get_manager()
+    snap = pools_snapshot or collect_all_quota_pools()
+    mem = snap.get("memory") or {}
+    free_ram_gb = mem.get("free_ram_gb")
+    if free_ram_gb is None:
+        free_ram_gb = mgr.measure_memory().get("free_ram_gb")
+    rm_snap = {"memory": {"free_gb": free_ram_gb}, "power": {}, "workload": {}, "pressure_mode": "NORMAL"}
+
+    excluded_models = {str(x) for x in (exclude_model_ids or []) if str(x).strip()}
+    excluded_pools = {str(x) for x in (exclude_quota_pools or []) if str(x).strip()}
+    weight = task_weight or ("light" if level == 1 else "complex")
+    threshold = dynamic_reserve_threshold(weight)
+
+    if level == 1:
+        if "Ollama_Local" not in excluded_pools and exclude_provider_family != "local_qwen":
+            elig = mgr.evaluate_ollama_eligibility(controller_status=controller_status, snapshot={"memory": {"free_gb": free_ram_gb}} if mem else None)
+            ollama_pool = (snap.get("pools") or {}).get("Ollama_Local") or {}
+            if elig["allowed"] and ollama_pool.get("available"):
+                installed = {str(m).lower() for m in ollama_pool.get("installed_models", [])}
+                for spec in MODEL_CATALOG:
+                    if spec.cli == "ollama" and spec.model_id.lower() in installed and spec.model_id not in excluded_models:
+                        return {
+                            "complexity_level": 1,
+                            "selected": spec.__dict__,
+                            "route_kind": "local_ollama",
+                            "reserve_threshold": threshold,
+                            "ollama_eligibility": elig,
+                        }
+
+    # Cloud admission: only requires control-plane RAM (never blocked by 2.60 GB local guard)
+    cloud_adm = mgr.admit_task("cloud_task", snapshot=rm_snap)
+    if not cloud_adm.get("admitted"):
+        raise RuntimeError(f"Admisión cloud denegada por falta de RAM de control: {cloud_adm.get('reason')}")
+
+    target_tiers = (2,) if level == 1 else (3, 4)
+    candidates: List[tuple[tuple[float, float, int, float], ModelSpec, tuple[float, float]]] = []
+    for spec in MODEL_CATALOG:
+        if spec.cli in ("cpu", "ollama") or spec.tier not in target_tiers:
+            continue
+        if spec.model_id in excluded_models or spec.quota_pool in excluded_pools:
+            continue
+        if exclude_provider_family and spec.provider_family == exclude_provider_family:
+            continue
+        pool = (snap.get("pools") or {}).get(spec.quota_pool) or {}
+        combined = pool_combined_useful_quota(pool, reserve_threshold=threshold)
+        if combined is None:
+            continue
+        sc = score_model(spec, snap, reserve_threshold=threshold)
+        if sc is None:
+            continue
+        # Rank by highest combined useful quota (min_net, avg_net), then prefer lower tier/cost
+        rank = (combined[0], combined[1], -spec.tier, -spec.pool_cost_fraction)
+        candidates.append((rank, spec, combined))
+
+    if not candidates:
+        raise RuntimeError("Ningún pool cloud elegible supera el umbral dinámico de reserva.")
+
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    _, best_spec, best_combined = candidates[0]
+    return {
+        "complexity_level": level,
+        "selected": best_spec.__dict__,
+        "route_kind": "cloud_light" if level == 1 else "cloud_capable",
+        "reserve_threshold": threshold,
+        "combined_useful_quota": {"min_net": round(best_combined[0], 4), "avg_net": round(best_combined[1], 4)},
+        "cloud_admission": cloud_adm,
+    }
 
 
 if __name__ == "__main__":

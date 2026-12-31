@@ -61,6 +61,18 @@ ALLOWED_TRANSITIONS: Dict[str, set[str]] = {
 
 MAX_AUDIT_ITERATIONS = 3
 MAX_EXEC_ESCALATIONS = 1
+CLOSURE_REQUIREMENTS = ("codigo", "pruebas", "commit", "documentacion", "cierre")
+
+
+def verify_closure_readiness(checklist: Dict[str, Any]) -> Dict[str, Any]:
+    """A task ONLY closes when code + tests + commit + docs + closure are all verified."""
+    data = checklist if isinstance(checklist, dict) else {}
+    missing = [req for req in CLOSURE_REQUIREMENTS if data.get(req) is not True]
+    return {
+        "ready": len(missing) == 0,
+        "missing": missing,
+        "requirements": list(CLOSURE_REQUIREMENTS),
+    }
 
 
 class StateTransitionError(RuntimeError):
@@ -1475,5 +1487,132 @@ def recover_interrupted_runs(db_path: Optional[Path] = None) -> Dict[str, Any]:
                 "updated_at": r["updated_at"],
             })
         return {"expired_leases_revoked": expired, "resumable_runs": resumable}
+    finally:
+        con.close()
+
+
+def save_governed_pause_and_handoff(
+    run_id: str,
+    *,
+    reason: str,
+    from_provider: str,
+    status: str = "GOVERNED_PAUSE",
+    to_provider: Optional[str] = None,
+    to_model: Optional[str] = None,
+    resume_at_epoch: Optional[float] = None,
+    resume_trigger: str = "quota_reset",
+    shared_context_refs: Optional[Dict[str, Any]] = None,
+    completed_effects: Optional[List[str]] = None,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Persist compact handoff checkpoint and governed pause/reassignment without killing the run."""
+    run = get_run(run_id, db_path=db_path)
+    effects = list(dict.fromkeys(str(x) for x in (completed_effects or []) if str(x).strip()))
+    refs = dict(shared_context_refs or {})
+    checkpoint_payload = {
+        "protocol": "BRUJULA_V4_STATELESS_HANDOFF",
+        "run_id": run_id,
+        "ticket": run["ticket"],
+        "state": run["state"],
+        "reason": reason,
+        "from_provider": from_provider,
+        "to_provider": to_provider,
+        "to_model": to_model,
+        "shared_context_refs": refs,
+        "completed_effects": effects,
+        "automatic_resume": True,
+        "resume_at_epoch": resume_at_epoch,
+        "resume_trigger": resume_trigger,
+        "recorded_at": _utc_now(),
+    }
+    pkt_json = json.dumps(checkpoint_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    pkt_sha = _sha256_text(pkt_json)
+    con = connect_factory_db(db_path)
+    try:
+        with con:
+            con.execute(
+                """
+                INSERT INTO factory_packets
+                (run_id, state, input_sha256, payload_json, payload_sha256, byte_size, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(run_id, state, input_sha256) DO UPDATE SET
+                    payload_json=excluded.payload_json,
+                    payload_sha256=excluded.payload_sha256,
+                    byte_size=excluded.byte_size,
+                    created_at=excluded.created_at
+                """,
+                (run_id, "HANDOFF_CHECKPOINT", pkt_sha, pkt_json, pkt_sha, len(pkt_json.encode("utf-8")), _utc_now()),
+            )
+            details = {**checkpoint_payload, "handoff_sha256": pkt_sha, "status": status}
+            con.execute(
+                """
+                INSERT INTO governed_stage_quota_wait
+                (run_id, stage, iteration, input_sha256, run_updated_at, policy_sha256, status, next_check_epoch, details_json, changed_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(run_id, stage, iteration) DO UPDATE SET
+                    input_sha256=excluded.input_sha256,
+                    run_updated_at=excluded.run_updated_at,
+                    policy_sha256=excluded.policy_sha256,
+                    status=excluded.status,
+                    next_check_epoch=excluded.next_check_epoch,
+                    details_json=excluded.details_json,
+                    changed_at=excluded.changed_at
+                """,
+                (
+                    run_id,
+                    run["state"],
+                    int(run["audit_iter"]),
+                    pkt_sha,
+                    run["updated_at"],
+                    "governed_handoff",
+                    status,
+                    resume_at_epoch,
+                    json.dumps(details, ensure_ascii=False, sort_keys=True),
+                    _utc_now(),
+                ),
+            )
+        return {"handoff_sha256": pkt_sha, **checkpoint_payload}
+    finally:
+        con.close()
+
+
+def find_resumable_governed_pauses(
+    db_path: Optional[Path] = None,
+    *,
+    now_ts: Optional[float] = None,
+    available_pools: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, Any]]:
+    """Return governed-paused runs ready for automatic resume on quota reset or resource recovery."""
+    now = datetime.datetime.now(datetime.timezone.utc).timestamp() if now_ts is None else float(now_ts)
+    any_pool_up = bool(
+        isinstance(available_pools, dict)
+        and any(isinstance(p, dict) and p.get("available") is True for k, p in available_pools.items() if k != "CPU")
+    )
+    con = connect_factory_db(db_path)
+    try:
+        rows = con.execute(
+            """
+            SELECT w.run_id, w.stage, w.iteration, w.next_check_epoch, w.details_json, r.ticket, r.state
+            FROM governed_stage_quota_wait w
+            JOIN factory_runs r ON r.run_id = w.run_id
+            WHERE w.status = 'GOVERNED_PAUSE' AND r.state != 'S_COMPLETED'
+            ORDER BY w.changed_at ASC
+            """
+        ).fetchall()
+        ready: List[Dict[str, Any]] = []
+        for row in rows:
+            due = row["next_check_epoch"]
+            reset_due = due is not None and float(due) <= now
+            if reset_due or any_pool_up:
+                ready.append({
+                    "run_id": row["run_id"],
+                    "ticket": row["ticket"],
+                    "state": row["state"],
+                    "next_check_epoch": due,
+                    "resume_reason": "quota_reset_elapsed" if reset_due else "resource_or_pool_recovered",
+                    "details": json.loads(row["details_json"]),
+                    "handoff_bundle": export_verifiable_handoff_bundle(row["run_id"], db_path=db_path),
+                })
+        return ready
     finally:
         con.close()

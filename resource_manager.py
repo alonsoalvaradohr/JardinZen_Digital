@@ -54,11 +54,13 @@ class TaskBudget:
 
 TASK_BUDGETS: dict[str, TaskBudget] = {
     "control_plane": TaskBudget("control_plane", min_free_ram_gb=0.25, max_vram_mb=0, max_concurrency=4, priority=0, allow_on_battery=True),
+    "cloud_task": TaskBudget("cloud_task", min_free_ram_gb=0.25, max_vram_mb=0, max_concurrency=4, priority=1, allow_on_battery=True),
     "read_only_audit": TaskBudget("read_only_audit", min_free_ram_gb=0.50, max_vram_mb=0, max_concurrency=2, priority=1, allow_on_battery=True),
     "light_task": TaskBudget("light_task", min_free_ram_gb=1.80, max_vram_mb=2048, max_concurrency=2, priority=2, allow_on_battery=True),
     "local_llm": TaskBudget("local_llm", min_free_ram_gb=RAM_PRESSURE_ENTER_GB, max_vram_mb=6144, max_concurrency=1, priority=2, allow_on_battery=False),
     "heavy_batch": TaskBudget("heavy_batch", min_free_ram_gb=3.50, max_vram_mb=6144, max_concurrency=1, priority=3, allow_on_battery=False),
 }
+MIN_NVIDIA_VRAM_FREE_MB = 1536
 
 
 class _MEMORYSTATUSEX(ctypes.Structure):
@@ -287,6 +289,88 @@ class ResourceManager:
             "total_processes": total_procs,
         }
 
+    def is_ac_power(self, power_info: dict[str, Any] | None = None) -> bool:
+        """Return True only when running on AC mains power (never on battery/APU)."""
+        power = power_info if power_info is not None else self.measure_power()
+        return power.get("power_source") == "AC"
+
+    def has_sufficient_nvidia_gpu(
+        self,
+        *,
+        min_vram_free_mb: int = MIN_NVIDIA_VRAM_FREE_MB,
+        gpu_info: dict[str, Any] | None = None,
+    ) -> tuple[bool, str]:
+        """Verify real NVIDIA GPU availability and free VRAM (mockable on Windows)."""
+        gpu = gpu_info if gpu_info is not None else self.measure_gpu()
+        if not gpu.get("available"):
+            return False, "no_nvidia_gpu"
+        vram_free = gpu.get("vram_free_mb")
+        if not isinstance(vram_free, (int, float)) or isinstance(vram_free, bool) or vram_free < min_vram_free_mb:
+            return False, f"insufficient_vram({vram_free}<{min_vram_free_mb})"
+        return True, "nvidia_gpu_ok"
+
+    def evaluate_ollama_eligibility(
+        self,
+        *,
+        min_vram_free_mb: int = MIN_NVIDIA_VRAM_FREE_MB,
+        controller_status: dict[str, Any] | None = None,
+        snapshot: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Enable local Ollama ONLY if:
+        (a) manual Ollama toggle is ON,
+        (b) AC power + NVIDIA GPU with sufficient free VRAM + RAM >= 2.60 GB,
+        (c) user has NOT disabled Harness/Ollama for 3D design.
+        """
+        ctrl = controller_status
+        if ctrl is None:
+            try:
+                import brujula_controller
+                ctrl = brujula_controller.status()
+            except Exception:
+                ctrl = {}
+        toggles = ctrl.get("toggles") if isinstance(ctrl, dict) else {}
+        toggles = toggles if isinstance(toggles, dict) else {}
+        ollama_enabled = bool(toggles.get("ollama_enabled", True))
+        design_3d_mode = bool(toggles.get("design_3d_mode", False))
+        harness_paused = bool(toggles.get("harness_paused", False))
+
+        snap = snapshot or {}
+        mem = snap.get("memory") or self.measure_memory()
+        power = snap.get("power") or self.measure_power()
+        gpu = snap.get("gpu") or self.measure_gpu()
+        workload = snap.get("workload") or self.detect_interactive_workload()
+
+        free_gb = mem.get("free_gb")
+        power_source = power.get("power_source", "unknown")
+        gpu_ok, gpu_reason = self.has_sufficient_nvidia_gpu(min_vram_free_mb=min_vram_free_mb, gpu_info=gpu)
+        interactive_3d = bool(workload.get("interactive_heavy_active", False))
+
+        if design_3d_mode or harness_paused or interactive_3d:
+            allowed, reason = False, "design_3d_or_harness_paused"
+        elif not ollama_enabled:
+            allowed, reason = False, "ollama_manual_toggle_off"
+        elif not self.is_ac_power(power):
+            allowed, reason = False, f"power_not_ac({power_source})"
+        elif not gpu_ok:
+            allowed, reason = False, gpu_reason
+        elif free_gb is None or free_gb < RAM_PRESSURE_ENTER_GB:
+            allowed, reason = False, f"ram_below_local_llm_budget({free_gb}<{RAM_PRESSURE_ENTER_GB})"
+        else:
+            allowed, reason = True, "ollama_eligible"
+
+        return {
+            "allowed": allowed,
+            "reason": reason,
+            "power_source": power_source,
+            "gpu_available": bool(gpu.get("available")),
+            "vram_free_mb": gpu.get("vram_free_mb"),
+            "free_ram_gb": free_gb,
+            "ollama_enabled": ollama_enabled,
+            "design_3d_mode": design_3d_mode,
+            "harness_paused": harness_paused,
+            "interactive_heavy_active": interactive_3d,
+        }
+
     def update_pressure_state(self, free_ram_gb: float | None, interactive_heavy: bool = False) -> str:
         """Apply hysteresis so pressure state does not oscillate around 2.6 GB."""
         with self._lock:
@@ -313,6 +397,7 @@ class ResourceManager:
         task_class: str,
         *,
         snapshot: dict[str, Any] | None = None,
+        controller_status: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Evaluate whether a task may run now or must be deferred to protect interactive work."""
         budget = TASK_BUDGETS.get(task_class, TASK_BUDGETS["light_task"])
@@ -340,8 +425,15 @@ class ResourceManager:
                 "pressure_mode": pressure,
                 "budget": budget.__dict__,
             }
+        # Cloud tasks only require control-plane RAM and are never blocked by local 2.60 GB / battery / 3D guards
+        if budget.task_class == "cloud_task":
+            return {"admitted": True, "action": "RUN", "reason": "cloud_control_plane_budget_ok", "pressure_mode": pressure, "budget": budget.__dict__}
         if not budget.allow_on_battery and power.get("power_source") == "battery":
             return {"admitted": False, "action": "DEFER", "reason": "battery_conservation_policy", "budget": budget.__dict__}
+        if budget.task_class == "local_llm":
+            elig = self.evaluate_ollama_eligibility(controller_status=controller_status, snapshot=snap)
+            if not elig["allowed"]:
+                return {"admitted": False, "action": "DEFER", "reason": elig["reason"], "pressure_mode": pressure, "budget": budget.__dict__}
         if budget.priority >= 3 and (pressure in ("PRESSURE", "CRITICAL") or workload.get("interactive_heavy_active")):
             return {
                 "admitted": False,
