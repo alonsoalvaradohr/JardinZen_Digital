@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 import socket
+import threading
 import inventario
 import proyectos
 import propuestas
@@ -26,14 +27,21 @@ import brujula_telegram
 import hardware_gates
 import brujula_controller
 import resource_manager
+import ollama_lifecycle
+import ollama_model_control
+import ollama_calibration
+import quota_status
+import testbench_ingress
 import terreno_graph
 import win_process
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("JARDINERO_VIEWER_PORT", "8765"))
 HERE = Path(__file__).resolve().parent
+BENCHMARK_INGRESS = testbench_ingress.BenchmarkIngress(HERE)
 HTML = HERE / "visor.html"
 STATE_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))) / "JardinZen"
+DISPATCH_CONTROL_LOCK=threading.RLock()
 RUNTIME_FILE = STATE_DIR / "runtime.json"
 DB_FILE = STATE_DIR / "index.sqlite3"
 STATE_JSON = STATE_DIR / "STATE.json"
@@ -616,6 +624,39 @@ def power_snapshot() -> dict:
         return {"status": "unavailable", "source": type(exc).__name__}
 
 
+def _production_cache_view(db, *, now=None):
+    """Read only the versioned aggregate, not a cached supervisor module or job payload."""
+    missing={"version":1,"status":"STALE_OR_NOT_OBSERVED","factor":None,"factor_status":"NOT_MEASURED","current":None,
+             "provider":{"local":{"eligible":None,"productive_seconds":None},"remote":{"eligible":None,"productive_seconds":None}}}
+    try:
+        row=db.execute("SELECT value,updated_at FROM supervisor_meta WHERE key='production_status_v1' AND length(value)<=16384").fetchone()
+        if not row:return missing
+        stamp=datetime.fromisoformat(row[1]);now=time.time() if now is None else now
+        if stamp.tzinfo is None or not 0<=now-stamp.timestamp()<=120:return missing
+        d=json.loads(row[0])
+        if not isinstance(d,dict) or type(d.get("version")) is not int or d["version"]!=1 or d.get("factor") is not None:return missing
+        status=d.get("status")
+        if status not in {"OBSERVED_UNCALIBRATED","NO_OBSERVATION","NO_TELEMETRY_SCHEMA_OR_INVALID"}:return missing
+        out={**missing,"status":status,"cache_age_seconds":round(now-stamp.timestamp(),1),
+            "nominal_capacity_per_hour":None,"human_accepted_units":None,"productive_seconds":None,"idle_with_verified_eligible_seconds":None}
+        def number(v,upper=1e12):return v if type(v) in (int,float) and 0<=v<=upper else None
+        cats={"PAUSED","ACTIVE_UNVERIFIED","ACTIVE_STALLED_UNVERIFIED","IDLE_QUEUE_DUE_UNVERIFIED","WAIT_HELD","IDLE_NO_DEMAND"}
+        window=d.get("window_seconds");out["window_seconds"]=window if type(window) is int and 60<=window<=86400 else None
+        for k in ("unobserved_seconds","closed_attempt_wall_seconds","delivered_complete_attempt_wall_seconds"):out[k]=number(d.get(k))
+        for k in ("observed_attempts","delivered_complete_units"):
+            v=d.get(k);out[k]=v if type(v) is int and 0<=v<=1000000000 else None
+        sample=d.get("sampled_seconds");out["sampled_seconds"]={k:v for k,v in sample.items() if k in cats and number(v,86400) is not None} if isinstance(sample,dict) else {}
+        if out["window_seconds"] is None or sum(out["sampled_seconds"].values())>out["window_seconds"] or (out["unobserved_seconds"] is not None and out["unobserved_seconds"]>out["window_seconds"]):
+            out["sampled_seconds"]={};out["unobserved_seconds"]=None
+        cur=d.get("current")
+        if status=="OBSERVED_UNCALIBRATED" and isinstance(cur,dict) and cur.get("category") in cats:
+            out["current"]={"category":cur["category"],"eligible_due":None}
+            for k in ("queue_due","active","stalled","held","wait_quota","wait_resource"):
+                v=cur.get(k);out["current"][k]=v if type(v) is int and 0<=v<=1000000000 else None
+        return out
+    except (sqlite3.Error,ValueError,TypeError,OverflowError):return missing
+
+
 def orchestrator_snapshot() -> dict:
     """Read supervisor health, jobs and receipts without initializing its DB."""
     orchestrator_root = Path(r"E:\alons\Downloads\Brujula-AI-Orchestrator")
@@ -626,6 +667,8 @@ def orchestrator_snapshot() -> dict:
     try:
         import supervisor
         health = supervisor.supervisor_status()
+        # Supervisor import may predate active release. Read only the versioned DB cache below.
+        health["production"]={"version":1,"status":"STALE_OR_NOT_OBSERVED","factor":None,"factor_status":"NOT_MEASURED"}
         db_path = supervisor.DB_PATH
     except Exception as exc:
         return {"status": "error", "error": type(exc).__name__, "jobs": [], "deliveries": []}
@@ -636,6 +679,7 @@ def orchestrator_snapshot() -> dict:
             uri = db_path.resolve().as_uri() + "?mode=ro"
             with sqlite3.connect(uri, uri=True, timeout=3) as db:
                 db.row_factory = sqlite3.Row
+                health["production"] = _production_cache_view(db)
                 rows = db.execute("SELECT run_id,project_key,kind,state,attempts,created_at,updated_at FROM jobs ORDER BY created_at DESC LIMIT 20").fetchall()
                 jobs = [dict(row) for row in rows]
                 receipt_rows = db.execute("""SELECT r.run_id,r.channel,r.message_id,r.accepted_at,r.attempts,r.last_error,r.state,r.updated_at
@@ -707,11 +751,70 @@ def wiki_read(relative: str) -> dict:
     return {"status": "ok", "path": rel.as_posix(), "content": real.read_text(encoding="utf-8", errors="replace")[:200_000]}
 
 
+def ollama_quiesced(ignore_task_id=None) -> bool:
+    # STOP is the documented shared admission interlock. Require zero queued
+    # runnable/leased jobs and observed resource workers before graceful stop.
+    if not (STATE_DIR / "STOP").is_file():return False
+    health=orchestrator_snapshot()
+    if health.get("status")!="ok":return False
+    counts=(health.get("health") or {}).get("queue")
+    if not isinstance(counts,dict):return False
+    terminal_or_blocked={"BLOCKED","COMPLETE","FAILED","CANCELLED","HALTED","REVIEW"}
+    if any(str(k).upper() not in terminal_or_blocked and v for k,v in counts.items()):return False
+    snapshot=resource_manager.get_manager().snapshot(use_cache=False)
+    concurrency=snapshot.get("concurrency",{})
+    active=concurrency.get("active_tasks")
+    if ignore_task_id is not None:
+        if not isinstance(active,dict) or any(k!=ignore_task_id for k in active):return False
+    elif concurrency.get("active_count")!=0:return False
+    return brain.status().get("status") in {"complete","not_started","stopped","paused","error","complete_with_errors"}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "JardineroVisor/1.2"
 
+    def _ollama_operator_boundary(self, action=False):
+        # Browser-only local capability. Strict host/origin prevents remote and
+        # cross-origin web callers; no token is persistent, logged, or shared.
+        host=(self.headers.get("Host") or "").lower()
+        allowed={f"127.0.0.1:{PORT}",f"localhost:{PORT}",f"jardin-zen.test:{PORT}"}
+        if self.client_address[0]!="127.0.0.1" or host not in allowed or (self.headers.get("Sec-Fetch-Site") or "").lower()!="same-origin":
+            return False
+        if action and (self.headers.get("Origin") or "").lower()!=f"http://{host}":
+            return False
+        return True
+
     def do_GET(self):
         route = urlparse(self.path).path
+        if route == "/benchmark":
+            host=(self.headers.get("Host") or "").lower()
+            if self.client_address[0]!="127.0.0.1" or host not in {f"127.0.0.1:{PORT}",f"localhost:{PORT}",f"jardin-zen.test:{PORT}"}:
+                self._json({"status":"blocked","reason":"local_only"},403);return
+            body=testbench_ingress.PAGE.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type","text/html; charset=utf-8")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers();self.wfile.write(body);return
+        if route == "/api/testbench/capability":
+            if not self._ollama_operator_boundary():
+                self._json({"status":"blocked","reason":"local_browser_required"},403);return
+            payload, code=BENCHMARK_INGRESS.issue()
+            self._json(payload,code);return
+        if route=="/api/ollama/model":
+            if not self._ollama_operator_boundary():
+                self._json({"status":"error","reason":"control local reservado al visor"},403);return
+            value=ollama_model_control.MODEL_CONTROL.status(authorize=True,quiesced=ollama_quiesced());value["calibration"]=ollama_calibration.CALIBRATION.rearm_status(authorize=True);self._json(value);return
+        if route=="/api/quotas/status":
+            if not self._ollama_operator_boundary():
+                self._json({"status":"error","reason":"consulta local reservada al visor"},403);return
+            self._json(quota_status.QUOTAS.status(refresh=parse_qs(urlparse(self.path).query).get("refresh",["0"])[0]=="1"));return
+        if route=="/api/ollama/lifecycle":
+            if not self._ollama_operator_boundary():
+                self._json({"status":"error","reason":"control local reservado al visor"},403);return
+            self._json(ollama_lifecycle.MANAGER.status(quiesced=ollama_quiesced(),authorize=True))
+            return
         if route == "/api/orchestrator/status":
             self._json(orchestrator_snapshot())
             return
@@ -940,6 +1043,10 @@ class Handler(BaseHTTPRequestHandler):
         route = urlparse(self.path).path
         route_limits = {
             "/api/orchestrator/control": 4096,
+            "/api/ollama/lifecycle": 1024,
+            "/api/ollama/model": 1024,
+            "/api/ollama/calibration/rearm": 1024,
+            "/api/testbench/classify": 1024,
             "/api/resources/unload-idle": 1024,
             "/api/terreno/graph/layout": 32768,
             "/api/terreno/graph/edge": 4096,
@@ -952,6 +1059,52 @@ class Handler(BaseHTTPRequestHandler):
         }
         if not self._check_csrf_and_body(max_bytes=route_limits.get(route, 4096)):
             return
+        if route == "/api/testbench/classify":
+            if not self._ollama_operator_boundary(action=True):
+                self._json({"status":"blocked","reason":"local_browser_origin_required"},403);return
+            try:
+                payload=json.loads(self.rfile.read(int(self.headers.get("Content-Length","0"))) or b"{}")
+            except (ValueError,UnicodeError):
+                self._json({"status":"blocked","reason":"invalid_payload"},400);return
+            result,code=BENCHMARK_INGRESS.submit(payload,self.headers.get("X-Jardin-Benchmark"))
+            self._json(result,code);return
+        if route=="/api/ollama/calibration/rearm":
+            if not self._ollama_operator_boundary(action=True):
+                self._json({"status":"error","reason":"control local reservado al visor"},403);return
+            try:
+                payload=json.loads(self.rfile.read(int(self.headers.get("Content-Length","0"))) or b"{}")
+                if set(payload)!={"expires_at","confirm"} or payload.get("confirm") is not True:raise PermissionError("operator_confirmation_required")
+                result=ollama_calibration.CALIBRATION.rearm(payload["expires_at"],self.headers.get("X-Jardin-Operator"),calibration_can_pause,adaptive=True)
+                self._json(result,200 if result.get("status")=="ok" else 409)
+            except PermissionError:self._json({"status":"error","reason":"autorización local inválida o vencida"},403)
+            except Exception:self._json({"status":"error","reason":"solicitud no verificada; no repetir automáticamente"},409)
+            return
+        if route=="/api/ollama/model":
+            if not self._ollama_operator_boundary(action=True):
+                self._json({"status":"error","reason":"control local reservado al visor"},403);return
+            try:
+                payload=json.loads(self.rfile.read(int(self.headers.get("Content-Length","0"))) or b"{}")
+                if set(payload)!={"requested","model","confirm"} or payload.get("confirm") is not True:raise PermissionError("operator_confirmation_required")
+                result=ollama_model_control.MODEL_CONTROL.control(payload["requested"],payload["model"],self.headers.get("X-Jardin-Operator"),ollama_quiesced)
+                self._json(result,200 if result.get("status")=="ok" else 409)
+            except PermissionError:self._json({"status":"error","reason":"autorización local inválida o vencida"},403)
+            except Exception:self._json({"status":"error","reason":"residencia no confirmada; no repetir automáticamente"},409)
+            return
+        if route=="/api/ollama/lifecycle":
+            if not self._ollama_operator_boundary(action=True):
+                self._json({"status":"error","reason":"control local reservado al visor"},403);return
+            try:
+                length=int(self.headers.get("Content-Length","0"))
+                payload=json.loads(self.rfile.read(length) or b"{}")
+                if set(payload)!={"action","confirm"} or payload.get("confirm") is not True:
+                    raise PermissionError("operator_confirmation_required")
+                result=ollama_lifecycle.MANAGER.control(payload["action"],self.headers.get("X-Jardin-Operator"),ollama_quiesced)
+                self._json(result,200 if result.get("status")=="ok" else 202 if result.get("status")=="pending" else 409)
+            except PermissionError:
+                self._json({"status":"error","reason":"autorización local inválida o vencida"},403)
+            except Exception:
+                self._json({"status":"error","reason":"estado local no verificado"},409)
+            return
         if route == "/api/orchestrator/control":
             try:
                 length = min(int(self.headers.get("Content-Length", "0")), 4096)
@@ -960,11 +1113,20 @@ class Handler(BaseHTTPRequestHandler):
                 queue = supervisor.DurableQueue()
                 action = str(payload.get("action", ""))
                 if action == "pause":
-                    supervisor.STOP_FILE.parent.mkdir(parents=True, exist_ok=True)
-                    supervisor.STOP_FILE.write_text("pause requested\n", encoding="utf-8")
+                    with DISPATCH_CONTROL_LOCK:
+                        supervisor.STOP_FILE.parent.mkdir(parents=True, exist_ok=True)
+                        # Manual pause supersedes a temporary calibration pause.
+                        supervisor.STOP_FILE.write_text("pause requested\n", encoding="utf-8")
                     outcome = {"status": "paused"}
                 elif action == "resume":
-                    supervisor.STOP_FILE.unlink(missing_ok=True)
+                    with DISPATCH_CONTROL_LOCK:
+                        state=ollama_calibration.CALIBRATION.status().get("status")
+                        try:calibration_marker=supervisor.STOP_FILE.read_text(encoding="utf-8").startswith("calibration-owned-")
+                        except FileNotFoundError:calibration_marker=False
+                        except OSError:calibration_marker=True
+                        if state in ("IN_PROGRESS","UNCERTAIN") or calibration_marker:
+                            self._json({"status":"blocked","reason":"Calibracion local en curso o pendiente de reconciliacion; no se despachan trabajos."},409);return
+                        supervisor.STOP_FILE.unlink(missing_ok=True)
                     outcome = {"status": "resumed"}
                 elif action == "recover":
                     outcome = {"status": "recovered", "leases": queue.recover()}
@@ -1130,10 +1292,69 @@ class Handler(BaseHTTPRequestHandler):
         print(f"[{datetime.now().isoformat(timespec='seconds')}] {fmt % args}")
 
 
+def calibration_can_pause():
+    # Independent of the normal STOP switch. Never start a calibration while
+    # a human/migration has already paused dispatch.
+    if (STATE_DIR/"STOP").exists():return False
+    state=orchestrator_snapshot();counts=(state.get("health") or {}).get("queue")
+    if state.get("status")!="ok" or not isinstance(counts,dict) or any(str(k).upper() not in {"BLOCKED","COMPLETE","FAILED","CANCELLED","HALTED","REVIEW"} and v for k,v in counts.items()):return False
+    return resource_manager.get_manager().snapshot(use_cache=False).get("concurrency",{}).get("active_count")==0 and brain.status().get("status") in {"complete","not_started","stopped","paused","error","complete_with_errors"}
+
+def calibration_pause():
+    with DISPATCH_CONTROL_LOCK:
+        if not calibration_can_pause():return None
+        import secrets
+        marker="calibration-owned-"+secrets.token_hex(16);path=STATE_DIR/"STOP"
+        try:
+            with path.open("x",encoding="utf-8") as stream:stream.write(marker);stream.flush();os.fsync(stream.fileno())
+            return marker
+        except OSError:return None
+
+def calibration_marker_owned(marker):
+    with DISPATCH_CONTROL_LOCK:
+        try:return isinstance(marker,str) and (STATE_DIR/"STOP").read_text(encoding="utf-8")==marker
+        except OSError:return False
+
+def calibration_release(marker):
+    with DISPATCH_CONTROL_LOCK:
+        path=STATE_DIR/"STOP"
+        try:
+            if path.read_text(encoding="utf-8")==marker:path.unlink()
+        except OSError:pass
+
+def calibration_worker():
+    # Only a pre-authorized state exists; no model request is synthesized here.
+    # Durable timestamps are rechecked by Calibration before every admission.
+    wake=ollama_calibration.CALIBRATION.wake
+    while True:
+        wake.clear()
+        try:ollama_calibration.CALIBRATION.tick(ollama_quiesced,calibration_can_pause,calibration_pause,calibration_release,calibration_marker_owned)
+        except Exception:pass
+        wake.wait(180)
+
+def restore_ollama_requested_state():
+    # Explicit persistent request from the authenticated local operator only.
+    # Empty server startup uses the established read-only control budget, not
+    # the local-model inference threshold; never loads a model on boot.
+    rm=resource_manager.get_manager();reservation="ollama-boot-server"
+    def admit():
+        health=orchestrator_snapshot();counts=(health.get("health") or {}).get("queue")
+        terminal={"BLOCKED","COMPLETE","FAILED","CANCELLED","HALTED","REVIEW"}
+        if health.get("status")!="ok" or not isinstance(counts,dict) or any(str(k).upper() not in terminal and v for k,v in counts.items()):return False
+        if brain.status().get("status") not in {"complete","not_started","stopped","paused","error","complete_with_errors"}:return False
+        snapshot=rm.snapshot(use_cache=False)
+        if snapshot.get("workload",{}).get("interactive_heavy_active") is not False:return False
+        return rm.reserve_task_atomic(reservation,"read_only_audit",snapshot).get("admitted") is True
+    try:ollama_lifecycle.MANAGER.restore_on_boot(admit,ollama_quiesced)
+    finally:rm.release_active_task(reservation)
+
 def main():
     if not HTML.is_file():
         raise SystemExit(f"Falta la interfaz: {HTML}")
     server = ThreadingHTTPServer((HOST, PORT), Handler)
+    import threading
+    threading.Thread(target=restore_ollama_requested_state,name="ollama-requested-boot",daemon=True).start()
+    threading.Thread(target=calibration_worker,name="ollama-calibration-pending",daemon=True).start()
     # The viewer observes persisted Second Brain jobs but never restarts
     # indexing as a side effect of opening the GUI.
     print(f"Jardín local listo en http://127.0.0.1:{PORT}")

@@ -60,41 +60,39 @@ class TestJZ034Performance(unittest.TestCase):
             con.close()
 
     def test_skipped_in_pots_cache_invalidation(self):
-        """Verifica que el caché de skipped_in_pots se invalide cuando cambie el mtime o tamaño."""
-        rt = visor.read_json(visor.RUNTIME_FILE, {})
-        pots = rt.get("pots", [])
-        if not pots:
-            self.skipTest("No hay macetas configuradas para verificar")
+        """The skip cache is invalidated against an isolated protected fixture."""
+        import tempfile
 
-        # Primera llamada (puebla el caché)
-        q1 = jardinero.get_review_queue(rt)
-        self.assertIn("skipped_in_pots", q1)
+        with tempfile.TemporaryDirectory(prefix="jz034_skip_cache_") as tmp:
+            base = Path(tmp)
+            pot = base / "Downloads" / "00_MACETA"
+            pot.mkdir(parents=True)
+            target_file = pot / ".env.fixture"
+            target_file.write_text("inert fixture", encoding="utf-8")
+            rt = {
+                "state_dir": str(base / "state"),
+                "garden_root": str(base / "garden"),
+                "pots": [str(pot)],
+            }
+            jardinero.init(rt)
 
-        # Buscar un elemento en maceta para verificar su firma en caché
-        first_pot = Path(pots[0])
-        entries = [e for e in sorted(first_pot.iterdir()) if e.is_file() and not e.name.startswith(".")]
-        if not entries:
-            return
+            q1 = jardinero.get_review_queue(rt)
+            self.assertIn("skipped_in_pots", q1)
+            src_str = str(target_file)
+            st = target_file.stat()
+            old_sig = (src_str, st.st_mtime_ns, st.st_size)
 
-        target_file = entries[0]
-        src_str = str(target_file)
-        st = target_file.stat()
-        old_sig = (src_str, st.st_mtime_ns, st.st_size)
+            with jardinero._skipped_pots_lock:
+                cached_entry = jardinero._skipped_pots_cache.get(src_str)
+                self.assertIsNotNone(cached_entry)
+                self.assertEqual(cached_entry[0], old_sig)
+                fake_sig = (src_str, st.st_mtime_ns + 9999, st.st_size)
+                jardinero._skipped_pots_cache[src_str] = (fake_sig, cached_entry[1])
 
-        with jardinero._skipped_pots_lock:
-            cached_entry = jardinero._skipped_pots_cache.get(src_str)
-            self.assertIsNotNone(cached_entry, f"El archivo {src_str} debe estar en el caché")
-            self.assertEqual(cached_entry[0], old_sig)
-
-            # Simular cambio de mtime en caché para comprobar invalidación
-            fake_sig = (src_str, st.st_mtime_ns + 9999, st.st_size)
-            jardinero._skipped_pots_cache[src_str] = (fake_sig, cached_entry[1])
-
-        # Llamar de nuevo: debe detectar que st.st_mtime_ns != fake_sig y recalcular
-        q2 = jardinero.get_review_queue(rt)
-        with jardinero._skipped_pots_lock:
-            updated_entry = jardinero._skipped_pots_cache.get(src_str)
-            self.assertEqual(updated_entry[0], old_sig, "El caché debe actualizarse a la firma física real de disco")
+            jardinero.get_review_queue(rt)
+            with jardinero._skipped_pots_lock:
+                updated_entry = jardinero._skipped_pots_cache.get(src_str)
+                self.assertEqual(updated_entry[0], old_sig)
 
     def test_coverage_summary_cache_and_latency_budget(self):
         """Verifica que coverage_summary responda con el presupuesto de latencia (< 200ms en cached)."""

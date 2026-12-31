@@ -12,12 +12,12 @@
 
 ## Infraestructura BR?JULA / GardenSE ? avance del 2026-12-16
 
-- **M04/JZ-068:** regresi?n Windows completa; continuaci?n productiva S4 queda diferida por suspensi?n JZ-062.
+- **M04/JZ-068:** repetici?n actual 18/19; una prueba de lanzamiento Codex falla por ACL de identidad sandbox. S4 productivo diferido por suspensi?n JZ-062.
 - **M05/M06/JZ-062:** implementaci?n Hard preservada y globalmente suspendida; no se declara release v4.0.0-rc1 ni corrida real certificada.
 - **M07/JZ-069:** controlador y guardia MCP `READ_ONLY` instalados; Soft/Hard independientes y permisos separados. Hard bloqueado por JZ-062.
-- **M08/JZ-066:** TERRENO est? servido en loopback y probado en Edge; faltan sesiones de agentes, recuperaci?n y auditor?a independiente.
+- **M08/JZ-066:** endpoints loopback contestan; verificaci?n visual actual NO VERIFICADA (Computer Use bloqueado por aprobaci?n), persistencia y reboot pendientes.
 - **M09:** Second Brain sigue abierto tras hallazgo de log de agente fuera de exclusiones; no se migr? ni purg?.
-- **M10/M11:** R16 implementó cero ventanas emergentes (`win_process.py`, `jardinero_runner.py`, `msvcrt.locking`), `backup_manager.py`, `resource_manager.py`, TERRENO Visual Cytoscape.js (Edge E2E `PASS`) y `recovery_engine.py` L0–L4; SAT-001-R3 (`HIL_PENDING` por nonce humano) y cierre de ventana 8h `DUR-b6c49228816a` siguen abiertos.
+- **M10/M11:** reportes previos declaran Edge E2E PASS; esta sesi?n no pudo revalidarlo visualmente. Continuidad DUR actual RUNNING <8 h; SAT-001-R3 sin respuesta/recibo verificados.
 
 ## Topología
 

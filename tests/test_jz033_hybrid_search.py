@@ -28,7 +28,7 @@ class TestJZ033HybridSearch(unittest.TestCase):
             "body": "un extracto de texto sobre calibracion"
         }
 
-        with patch.object(brain, "_query_embedding", return_value=[0.1] * 768):
+        with patch.object(brain, "_query_embedding_if_admitted", return_value=[0.1] * 768):
             with patch.object(brain, "_db") as mock_db:
                 mock_conn = MagicMock()
                 mock_db.return_value = mock_conn
@@ -62,6 +62,16 @@ class TestJZ033HybridSearch(unittest.TestCase):
                     0.80,
                     f"Un resultado puramente vectorial excedió 0.80: {hit['confidence']}"
                 )
+
+    def test_local_embedding_is_not_dispatched_when_resource_guard_denies(self):
+        manager = MagicMock()
+        manager.admit_task.return_value = {"admitted": False, "reason": "ram_below_budget(1.4<2.6)"}
+        with patch("resource_manager.get_manager", return_value=manager), \
+             patch.object(brain, "_query_embedding") as embedding:
+            with self.assertRaisesRegex(RuntimeError, "local_embedding_resource_guarded"):
+                brain._query_embedding_if_admitted("isolated guard test")
+        embedding.assert_not_called()
+        manager.register_active_task.assert_not_called()
 
     def test_strict_abstention_negative_query(self):
         """Verifica que consultas inexistentes se abstengan limpiamente en modo híbrido."""

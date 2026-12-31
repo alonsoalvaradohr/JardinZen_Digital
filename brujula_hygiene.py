@@ -62,6 +62,14 @@ ROOT_CODE_FILES = {
     "brujula_router.py",
     "brujula_state.py",
     "brujula_telegram.py",
+    "codex_isolated_transport.py",
+    "codex_quota.py",
+    "ollama_calibration.py",
+    "ollama_lifecycle.py",
+    "ollama_model_control.py",
+    "quota_status.py",
+    "scoped_ingest.py",
+    "testbench_ingress.py",
     "eval_search_battery.py",
     "grafo_simbolico.py",
     "hardware_gates.py",
@@ -101,7 +109,6 @@ GOVERNANCE_LINE_CAPS: Dict[str, int] = {
 
 ROOT_DOC_FILES = {
     "README.md",
-    "PROMPT_DESPLIEGUE_VISOR.md",
 }
 
 ROOT_CONFIG_FILES = {

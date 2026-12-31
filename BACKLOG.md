@@ -5,14 +5,14 @@
 ## Trabajo Abierto: Hard-Harness suspendido y continuidad operativa (Propiedad de Alonso Alvarado)
 
 - [~] **JZ-062 / P0 - SUSPENDIDO, NO CERRADO:** implementacion preservada y activacion experimental suspendida por autorizacion del propietario; `RUN-20261212-c12c3c57` permanece en S4 sin aprobacion. Validacion operativa residual y roadmap en la [ficha](tickets/active/JZ-062-hard-harness-ai-factory-v4.md).
-- [ ] **JZ-063 / P1 — Compactación física en frío (`VACUUM INTO`) de `brain.sqlite3`:** reclamar en disco los ~4 GB de páginas SQLite liberadas por la purga de `JZ-062` cuando el escritorio esté libre de cargas CAD.
-- [ ] **JZ-064 / P1 — Reranker Cross-Encoder en CPU (`int8`, `0 MB VRAM`) + Expansión 1-salto PageRank + Golden Set (`evals/`):** elevar `Recall@5` a `>= 95%` sin consumir VRAM de la RTX 4060.
-- [ ] **JZ-065 / P2 — Chatbot-Terminal Multimodal en Telegram sobre `multimodal_bus`:** conectar notas de voz (STT), fotos, ejecución remota `bf` y respuestas de audio (TTS) sobre la tabla `multimodal_bus` ya cimentada en `factory_state.sqlite3`.
-- [~] **JZ-066 / P2 — TERRENO GardenSE:** Cytoscape.js enredadera orgánica 7 capas, inspector lateral, workflows (`Validar`/`Simular`/`Aplicar`/`Rollback`), `resource_manager.py`, protección CSRF y Edge E2E `PASS` (`scratch/terreno-r16-*.png`). Reboot pendiente. [Ficha](tickets/active/JZ-066-terreno-gardense.md).
-- [~] **JZ-067 / P0 — Telegram Gateway:** supervisor R16 `RUNNING`, UTF-8/PDF/voz alineados, Codex STDIN, `recovery_engine.py` L0–L4, `42/42` pruebas `PASS`. Invitación SAT-001-R3 enviada (`msg=24/25`); falta nonce entrante y confirmación humana (`HIL_PENDING`). [Ficha](tickets/active/JZ-067-brujula-telegram-gateway.md).
-- [~] **JZ-068 / P1 ? Windows provider launch y recuperaci?n S4:** 17/17 regresiones PASS; continuar S4 productivo difiere mientras JZ-062 siga suspendido. [Ficha](tickets/active/JZ-068-windows-provider-launch-and-s4-resume.md).
-- [~] **JZ-069 / P1 ? Controlador Soft/Hard:** pruebas 7/7; Soft permitido. Hard sigue bloqueado por suspensi?n JZ-062. [Ficha](tickets/active/JZ-069-controlador-persistente-soft-hard.md).
-- [~] **JZ-070 / P1 ? Second Brain:** exclusi?n futura de sesiones a?adida; ?ndice operativo intacto. Reparaci?n sobre copia y recuperaci?n a?n pendientes. [Ficha](tickets/active/JZ-070-brain-session-exclusion-recovery.md).
+- [ ] **JZ-063 / P1 ? Compactaci?n f?sica en fr?o:** `VACUUM INTO` sigue sin ejecutarse; tama?os y `quick_check` se registraron, pero beneficio/espacio reclamable no se confirm?. Requiere copia aislada y margen de recursos.
+- [ ] **JZ-064 / P1 ? Recall sem?ntico:** JZ-033 lexical 45/45; evaluaci?n ?hybrid? tambi?n 45/45 bajo fallback lexical. Smoke real `semantic_vec` 1 consulta; bater?a vectorial independiente y cambios reranker/PageRank pendientes.
+- [ ] **JZ-065 / P2 ? Chat Handler multimodal:** pendiente; excluido de esta misi?n seg?n instrucci?n expresa del propietario.
+- [~] **JZ-066 / P2 ? TERRENO GardenSE:** endpoints loopback respondieron; comprobaci?n visual actual NO VERIFICADA (Edge bloqueado por aprobaci?n). Persistencia visual, reboot y recuperaci?n no certificados. [Ficha](tickets/active/JZ-066-terreno-gardense.md).
+- [~] **JZ-067 / P0 ? Telegram Gateway:** supervisor/receptor RUNNING; API hab?a aceptado msg 24/25, pero DB observada sin recibos/jobs y offset 0, sin respuesta SAT-001-R3 demostrada. E2E y consentimiento humano pendientes. [Ficha](tickets/active/JZ-067-brujula-telegram-gateway.md).
+- [~] **JZ-068 / P1 ? Windows provider launch y S4:** 18/19 pruebas repetidas pasan; Codex real falla con `UnauthorizedAccessException`/127 bajo token sandbox. Productive S4 diferido por JZ-062.
+- [~] **JZ-069 / P1 ? Controlador Soft/Hard:** 24/24 pruebas aisladas candidate/Hard/preprod/controller PASS; Hard productivo suspendido. CLI/canales reales y aislamiento efectivo no certificados.
+- [~] **JZ-070 / P1 ? Second Brain:** exclusi?n futura presente; ?ndice activo intacto y Quick Check PASS. B?squeda devolvi? `.jsonl` de sesiones; reparaci?n/recuperaci?n independiente y clasificaci?n de seis registros siguen pendientes.
 
 ## Hitos Diferidos del Jardín Digital
 

@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import brain as second_brain
+
 MODULE = Path(__file__).resolve().parents[1] / 'jardinero.py'
 spec = importlib.util.spec_from_file_location('jardinero', MODULE)
 g = importlib.util.module_from_spec(spec)
@@ -28,6 +30,16 @@ class JardinPhysicalTests(unittest.TestCase):
         g.init(self.rt)
         self.verdict = {'domain': 'Ingenieria', 'project': 'Robotica',
                         'description': 'calibracion_de_motor', 'confidence': 0.95, 'reason': 'contenido tecnico'}
+        self.brain_evidence = {
+            'status': 'ok',
+            'total_hits': 1,
+            'results': [{
+                'name': 'Robotica.txt',
+                'path': str(self.root / 'Ingenieria' / 'Robotica' / 'Robotica.txt'),
+                'confidence': 0.90,
+                'explanation': 'isolated corroborating fixture',
+            }],
+        }
 
     def tearDown(self):
         self.folder.cleanup()
@@ -40,7 +52,8 @@ class JardinPhysicalTests(unittest.TestCase):
 
     def run_once(self):
         with patch.object(g, 'installed_models', return_value={'test-model'}), \
-             patch.object(g, 'llm_classify', return_value=self.verdict):
+             patch.object(g, 'llm_classify', return_value=self.verdict), \
+             patch.object(second_brain, 'search', return_value=self.brain_evidence):
             return g.run(self.rt, self.cfg)
 
     def test_real_move_digest_search_and_restore(self):
@@ -71,7 +84,8 @@ class JardinPhysicalTests(unittest.TestCase):
         src = self.write('unknown.txt')
         bad = dict(self.verdict, confidence=.4)
         with patch.object(g, 'installed_models', return_value={'test-model'}), \
-             patch.object(g, 'llm_classify', return_value=bad):
+             patch.object(g, 'llm_classify', return_value=bad), \
+             patch.object(second_brain, 'search', return_value=self.brain_evidence):
             self.assertEqual(g.run(self.rt, self.cfg), 0)
         self.assertTrue(src.exists())
 
@@ -80,15 +94,23 @@ class JardinPhysicalTests(unittest.TestCase):
         self.assertEqual(self.run_once(), 0)
         self.assertTrue(src.exists())
 
-    def test_folder_moved_as_whole_unit(self):
+    def test_folder_consensus_stays_in_review_below_confidence_threshold(self):
         parent = self.pots[1] / 'RobotProyecto'
         parent.mkdir()
         (parent / 'main.cpp').write_text('Control PID', encoding='utf-8')
         os.utime(parent / 'main.cpp', (time.time()-120, time.time()-120))
         os.utime(parent, (time.time()-120, time.time()-120))
         self.assertEqual(self.run_once(), 0)
-        self.assertFalse(parent.exists())
-        self.assertEqual(len(list(self.root.rglob('main.cpp'))), 1)
+        self.assertTrue(parent.exists())
+        self.assertTrue((parent / 'main.cpp').exists())
+        db = g.db_connect(self.state / 'index.sqlite3')
+        status, category, confidence = db.execute(
+            'SELECT status,category,confidence FROM decisions WHERE src=?', (str(parent),)
+        ).fetchone()
+        db.close()
+        self.assertEqual(status, 'REVIEW')
+        self.assertEqual(category, 'folder_consensus')
+        self.assertLess(confidence, 0.85)
 
     def test_reconcile_after_moved_but_not_indexed(self):
         src = self.write('protocol.txt')
@@ -102,7 +124,8 @@ class JardinPhysicalTests(unittest.TestCase):
         db.commit()
         db.close()
         with patch.object(g, 'installed_models', return_value={'test-model'}), \
-             patch.object(g, 'llm_classify', return_value=self.verdict):
+             patch.object(g, 'llm_classify', return_value=self.verdict), \
+             patch.object(second_brain, 'search', return_value=self.brain_evidence):
             self.assertEqual(g.run(self.rt, self.cfg), 0)
         db = g.db_connect(self.state / 'index.sqlite3')
         self.assertEqual(db.execute('SELECT status FROM moves WHERE id="op"').fetchone()[0], 'COMPLETE')

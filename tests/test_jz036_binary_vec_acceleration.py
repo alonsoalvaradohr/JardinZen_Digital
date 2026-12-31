@@ -111,7 +111,7 @@ class TestJZ036BinaryVecAcceleration(unittest.TestCase):
         self.mem_db.commit()
 
         with patch.object(brain, "_db", return_value=self.mem_db), \
-             patch.object(brain, "_query_embedding", return_value=target_vec):
+             patch.object(brain, "_query_embedding_if_admitted", return_value=target_vec):
             res = brain.search("consulta de prueba", limit=2, mode="hybrid")
             self.assertEqual(res["status"], "ok")
             self.assertFalse(res.get("abstention", False))
@@ -132,7 +132,7 @@ class TestJZ036BinaryVecAcceleration(unittest.TestCase):
         self.mem_db.commit()
 
         with patch.object(brain, "_db", return_value=self.mem_db), \
-             patch.object(brain, "_query_embedding", return_value=vec):
+             patch.object(brain, "_query_embedding_if_admitted", return_value=vec):
             res = brain.search("fallback test", limit=1, mode="hybrid")
             self.assertEqual(res["status"], "ok")
             self.assertGreaterEqual(len(res["results"]), 1)

@@ -185,7 +185,8 @@ class TestBrujulaHarness(unittest.TestCase):
             "target_path": r"C:\Windows\temp_exploit.txt",
             "content": "malicious payload"
         }
-        res = mcp_server.handle_ingest_change(traversal_args)
+        with mock.patch.object(mcp_server.brujula_controller, "status", return_value={"permission": {"effective": "WRITE"}}):
+            res = mcp_server.handle_ingest_change(traversal_args)
         self.assertEqual(res["status"], "error")
         self.assertIn("Ruta denegada", res["error"])
 
@@ -198,7 +199,8 @@ class TestBrujulaHarness(unittest.TestCase):
             "target_path": str(REPO_ROOT / "fake.sqlite3"),
             "content": "corrupt"
         }
-        res = mcp_server.handle_ingest_change(db_exploit_args)
+        with mock.patch.object(mcp_server.brujula_controller, "status", return_value={"permission": {"effective": "WRITE"}}):
+            res = mcp_server.handle_ingest_change(db_exploit_args)
         self.assertEqual(res["status"], "error")
         self.assertIn("SQLite", res["error"])
 
@@ -208,6 +210,7 @@ class TestBrujulaHarness(unittest.TestCase):
         test_file = fake_workspace / "tmp" / "test_brujula_synthetic.txt"
 
         with mock.patch.object(mcp_server, "PROJECT_WORKSPACE_ROOT", fake_workspace.resolve()), \
+             mock.patch.object(mcp_server.brujula_controller, "status", return_value={"permission": {"effective": "WRITE"}}), \
              mock.patch.object(brain, "DB_FILE", str(self.fake_brain_db)):
             write_args = {
                 "ticket": "JZ-028",

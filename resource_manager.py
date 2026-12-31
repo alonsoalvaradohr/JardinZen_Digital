@@ -352,6 +352,16 @@ class ResourceManager:
             }
         return {"admitted": True, "action": "RUN", "reason": "within_budget", "pressure_mode": pressure, "budget": budget.__dict__}
 
+    def reserve_task_atomic(self, task_id: str, task_class: str, snapshot: dict[str, Any]) -> dict[str, Any]:
+        """Reserve a permitted task under the same lock as active-task accounting."""
+        with self._lock:
+            if task_id in self._active_tasks or self._active_tasks:
+                return {"admitted":False,"reason":"active_work_or_duplicate"}
+            decision=self.admit_task(task_class,snapshot=snapshot)
+            if decision.get("admitted") is True:
+                self._active_tasks[task_id]=task_class
+            return decision
+
     def register_active_task(self, task_id: str, task_class: str) -> None:
         with self._lock:
             self._active_tasks[task_id] = task_class

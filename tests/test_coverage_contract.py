@@ -80,7 +80,7 @@ class TestCoverageAndBrainContract(unittest.TestCase):
             self.assertEqual(cov["brain_by_root"]["E:\\"]["EXTRACTED"], 1)
 
     def test_build_id_and_contract(self):
-        self.assertEqual(brain.BUILD_ID, "jz026-corpus-coverage-v1")
+        self.assertEqual(brain.BUILD_ID, "jz041-tensor-scheduler-v1")
 
 
 if __name__ == "__main__":

@@ -75,6 +75,60 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+
+def record_scoped_file(db, *, path, snapshot, stat_info, stop_requested):
+    """Native metadata writer. Called only under trusted scoped-ingress pin.
+
+    Caller has validated manifest/hash/live source and holds a stable file handle.
+    Existing conflicting metadata is REVIEW, never overwritten. No global run,
+    directories, scan counters or source contents are touched by this writer.
+    """
+    path = Path(path)
+    if not path.is_absolute() or not callable(stop_requested):
+        raise ValueError("INVALID_SCOPED_WRITER")
+    if (snapshot["size"] != stat_info.st_size or snapshot["mtime_ns"] != stat_info.st_mtime_ns
+            or getattr(stat_info, "st_file_attributes", 0) & (0x400 | 0x1000)):
+        raise ValueError("SCOPED_METADATA_CHANGED")
+    if stop_requested():
+        return "STOPPED"
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        if db.execute("SELECT 1 FROM runs WHERE status IN ('running','paused') LIMIT 1").fetchone():
+            db.rollback()
+            return "INVENTORY_SCAN_ACTIVE"
+        attrs = getattr(stat_info, "st_file_attributes", 0)
+        created = getattr(stat_info, "st_birthtime", stat_info.st_ctime)
+        expected = (path.anchor, str(path.parent), path.name, "file",
+                    path.suffix.lower(), stat_info.st_size, created, stat_info.st_mtime, attrs)
+        row = db.execute("SELECT root,parent,name,kind,extension,size,created,modified,attributes "
+                         "FROM items WHERE path=? COLLATE NOCASE", (str(path),)).fetchone()
+        def matches(actual):
+            return (actual is not None and tuple(actual[:6]) == expected[:6]
+                    and actual[6] is not None and actual[7] is not None
+                    and abs(actual[6] - expected[6]) < .001
+                    and abs(actual[7] - expected[7]) < .001
+                    and actual[8] == expected[8])
+        if row is not None:
+            db.rollback()
+            return "INVENTORY_UNCHANGED" if matches(row) else "INVENTORY_CONFLICT_REVIEW"
+        now = _now()
+        db.execute("INSERT INTO items(path,root,parent,name,kind,extension,size,created,modified,"
+                   "attributes,first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                   (str(path), *expected, now, now))
+        row = db.execute("SELECT root,parent,name,kind,extension,size,created,modified,attributes "
+                         "FROM items WHERE path=? COLLATE NOCASE", (str(path),)).fetchone()
+        if not matches(row):
+            raise ValueError("INVENTORY_VERIFICATION_FAILED")
+        if stop_requested():
+            db.rollback()
+            return "STOPPED"
+        db.commit()
+        return "INVENTORY_RECORDED"
+    except BaseException:
+        db.rollback()
+        raise
+
+
 def _new_or_resume(db: sqlite3.Connection) -> int:
     row = db.execute("SELECT id,status FROM runs ORDER BY id DESC LIMIT 1").fetchone()
     if row and row[1] in ("running", "paused", "stopped", "interrupted"):

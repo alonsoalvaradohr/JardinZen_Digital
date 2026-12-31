@@ -1,8 +1,7 @@
 #!/bin/sh
-# BRÚJULA — Pre-commit hook determinista (JZ-030)
-# Verifica higiene, clasificación ontológica, enlaces Markdown, sintaxis Python y secretos
-# sin invocar modelos LLM y sin borrar ni modificar archivos automáticamente.
-# Para omitir en una emergencia justificada: git commit --no-verify
+# BRÚJULA v4.0 — Pre-commit hook determinista (JZ-030 / JZ-062)
+# 1. Verifica higiene ontológica, densidad Markdown, enlaces, sintaxis/AST Python y secretos.
+# 2. La activación experimental Hard queda suspendida; se conserva la higiene determinista.
 
 if command -v python >/dev/null 2>&1; then
     PYTHON_BIN="python"
@@ -13,5 +12,5 @@ else
     exit 1
 fi
 
-"$PYTHON_BIN" brujula_hygiene.py --staged
-exit $?
+"$PYTHON_BIN" brujula_hygiene.py --staged || exit $?
+exit 0
