@@ -17,6 +17,7 @@ import json
 import os
 import shutil
 import sqlite3
+from contextlib import closing
 import tempfile
 import threading
 import unittest
@@ -117,7 +118,7 @@ class TestJZ040TelegramHITL(unittest.TestCase):
         brujula_telegram.INDEX_DB = self.state_dir / "index.sqlite3"
 
         # Inicializar index.sqlite3 con decisions y decision_history
-        with sqlite3.connect(brujula_telegram.INDEX_DB) as db:
+        with closing(sqlite3.connect(brujula_telegram.INDEX_DB)) as db, db:
             db.execute(
                 """
                 CREATE TABLE decisions (
@@ -165,7 +166,7 @@ class TestJZ040TelegramHITL(unittest.TestCase):
             )
 
         # Inicializar brain.sqlite3 con brujula_handoffs
-        with sqlite3.connect(brujula_telegram.BRAIN_DB) as db:
+        with closing(sqlite3.connect(brujula_telegram.BRAIN_DB)) as db, db:
             db.execute(
                 """
                 CREATE TABLE brujula_handoffs (
@@ -300,7 +301,7 @@ class TestJZ040TelegramHITL(unittest.TestCase):
         self.assertEqual(answered[0]["payload"]["callback_query_id"], "cb_query_999")
 
         # Verificar que en index.sqlite3 se registró la acción de feedback HITL
-        with sqlite3.connect(brujula_telegram.INDEX_DB) as db:
+        with closing(sqlite3.connect(brujula_telegram.INDEX_DB)) as db, db:
             row = db.execute("SELECT action, notes, feedback_payload FROM decision_history ORDER BY id DESC LIMIT 1").fetchone()
             self.assertIsNotNone(row)
             self.assertEqual(row[0], "dismiss")

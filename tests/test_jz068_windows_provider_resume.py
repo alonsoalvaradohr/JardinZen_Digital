@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import closing
 import os
 import shutil
 import subprocess
@@ -247,10 +248,8 @@ class TestGovernedS4Resume(unittest.TestCase):
                 roadmap,
                 transport_receipt=dummy_receipt,
             )
-            con = brujula_state.connect_factory_db()
-            with con:
+            with closing(brujula_state.connect_factory_db()) as con, con:
                 con.execute("UPDATE factory_runs SET proposer_provider=? WHERE run_id=?", ("openai_gpt", run_id))
-            con.close()
             brujula_state.transition_run(
                 run_id,
                 "S5_ADVERSARIAL_AUDIT",

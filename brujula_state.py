@@ -117,23 +117,31 @@ def connect_factory_db(db_path: Optional[Path] = None, readonly: bool = False) -
         if not target.exists():
             raise FileNotFoundError(f"No existe factory_state.sqlite3 en {target}")
         con = sqlite3.connect(f"file:{target.resolve().as_posix()}?mode=ro", uri=True, timeout=5.0)
-        con.row_factory = sqlite3.Row
-        con.execute("PRAGMA busy_timeout=5000")
-        con.execute("PRAGMA query_only=ON")
-        con.execute("PRAGMA cache_size=-4000")
-        con.execute("PRAGMA mmap_size=0")
-        return con
+        try:
+            con.row_factory = sqlite3.Row
+            con.execute("PRAGMA busy_timeout=5000")
+            con.execute("PRAGMA query_only=ON")
+            con.execute("PRAGMA cache_size=-4000")
+            con.execute("PRAGMA mmap_size=0")
+            return con
+        except BaseException:
+            con.close()
+            raise
 
     target.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(str(target), timeout=10.0)
-    con.row_factory = sqlite3.Row
-    con.execute("PRAGMA journal_mode=WAL")
-    con.execute("PRAGMA synchronous=NORMAL")
-    con.execute("PRAGMA busy_timeout=5000")
-    con.execute("PRAGMA cache_size=-4000")
-    con.execute("PRAGMA mmap_size=0")
-    _init_schema(con)
-    return con
+    try:
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA synchronous=NORMAL")
+        con.execute("PRAGMA busy_timeout=5000")
+        con.execute("PRAGMA cache_size=-4000")
+        con.execute("PRAGMA mmap_size=0")
+        _init_schema(con)
+        return con
+    except BaseException:
+        con.close()
+        raise
 
 
 def _init_schema(con: sqlite3.Connection) -> None:

@@ -23,6 +23,7 @@ import os
 import re
 import secrets
 import sqlite3
+from contextlib import closing
 import subprocess
 import threading
 import time
@@ -280,7 +281,7 @@ class TelegramBridge:
         try:
             if INDEX_DB.is_file():
                 uri = INDEX_DB.resolve().as_uri() + "?mode=ro"
-                with sqlite3.connect(uri, uri=True, timeout=2) as db:
+                with closing(sqlite3.connect(uri, uri=True, timeout=2)) as db:
                     review_count = db.execute("SELECT count(*) FROM decisions WHERE status='REVIEW'").fetchone()[0]
         except Exception:
             pass
@@ -290,7 +291,7 @@ class TelegramBridge:
         try:
             if BRAIN_DB.is_file():
                 uri = f"file:{BRAIN_DB.resolve().as_posix()}?mode=ro"
-                with sqlite3.connect(uri, uri=True, timeout=10) as db:
+                with closing(sqlite3.connect(uri, uri=True, timeout=10)) as db:
                     db.row_factory = sqlite3.Row
                     row = db.execute(
                         "SELECT ticket, project, objetivo, punto, visto, causa, siguiente, created_at "
@@ -329,7 +330,7 @@ class TelegramBridge:
         items = []
         try:
             uri = INDEX_DB.resolve().as_uri() + "?mode=ro"
-            with sqlite3.connect(uri, uri=True, timeout=2) as db:
+            with closing(sqlite3.connect(uri, uri=True, timeout=2)) as db:
                 db.row_factory = sqlite3.Row
                 rows = db.execute(
                     "SELECT src, reason, human_reason, proposed_domain, proposed_project, proposed_destination, confidence "
@@ -389,7 +390,7 @@ class TelegramBridge:
 
         try:
             uri = f"file:{BRAIN_DB.resolve().as_posix()}?mode=ro"
-            with sqlite3.connect(uri, uri=True, timeout=10) as db:
+            with closing(sqlite3.connect(uri, uri=True, timeout=10)) as db:
                 db.row_factory = sqlite3.Row
                 if ticket_target:
                     row = db.execute(

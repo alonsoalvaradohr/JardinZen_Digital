@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sqlite3
+from contextlib import closing
 import sys
 import time
 import urllib.error
@@ -129,7 +130,7 @@ def brujula_history(limit: int = 50) -> dict:
             # En Windows con bases WAL masivas (15GB+), el modo immutable=1 o ro evita
             # bloqueos de lectura al consultar trazabilidad de mutaciones
             uri = f"file:{brain_db.resolve().as_posix()}?mode=ro"
-            with sqlite3.connect(uri, uri=True, timeout=10) as db:
+            with closing(sqlite3.connect(uri, uri=True, timeout=10)) as db:
                 db.row_factory = sqlite3.Row
                 excluded_test_fixtures += db.execute(
                     "SELECT count(*) FROM agent_mutations "
@@ -151,7 +152,7 @@ def brujula_history(limit: int = 50) -> dict:
     if index_db.is_file():
         try:
             uri = index_db.resolve().as_uri() + "?mode=ro"
-            with sqlite3.connect(uri, uri=True, timeout=2) as db:
+            with closing(sqlite3.connect(uri, uri=True, timeout=2)) as db:
                 db.row_factory = sqlite3.Row
                 excluded_test_fixtures += db.execute(
                     "SELECT count(*) FROM decision_history "
@@ -193,7 +194,7 @@ def brujula_handoffs_history(limit: int = 50, ticket: Optional[str] = None, proj
     if brain_db.is_file():
         try:
             uri = f"file:{brain_db.resolve().as_posix()}?mode=ro"
-            with sqlite3.connect(uri, uri=True, timeout=10) as db:
+            with closing(sqlite3.connect(uri, uri=True, timeout=10)) as db:
                 db.row_factory = sqlite3.Row
                 # Excluir fixtures de pruebas
                 excluded_test_fixtures += db.execute(
@@ -361,7 +362,7 @@ def readiness_snapshot() -> dict:
     if DB_FILE.is_file():
         try:
             uri = DB_FILE.resolve().as_uri() + "?mode=ro"
-            with sqlite3.connect(uri, uri=True, timeout=2) as db:
+            with closing(sqlite3.connect(uri, uri=True, timeout=2)) as db:
                 db.execute("PRAGMA query_only=ON")
                 db.execute("SELECT 1").fetchone()
                 sqlite_ok = True
@@ -476,7 +477,7 @@ def overview():
         return payload
     try:
         uri = DB_FILE.resolve().as_uri() + "?mode=ro"
-        with sqlite3.connect(uri, uri=True, timeout=2) as db:
+        with closing(sqlite3.connect(uri, uri=True, timeout=2)) as db:
             db.row_factory = sqlite3.Row
             # quick_check recorre páginas de toda la base en cada refresco del
             # dashboard; en el índice real esto bloquea la primera carga. La
@@ -558,7 +559,7 @@ def terreno_snapshot(project: str | None = None) -> dict:
         db = brujula_state.get_factory_db_path()
         if db.is_file():
             uri = f"file:{db.resolve().as_posix()}?mode=ro"
-            with sqlite3.connect(uri, uri=True, timeout=2) as con:
+            with closing(sqlite3.connect(uri, uri=True, timeout=2)) as con:
                 con.row_factory = sqlite3.Row
                 rows = con.execute("""SELECT run_id,ticket,state,created_at,updated_at,hitl_approved
                     FROM factory_runs WHERE state NOT IN ('S_COMPLETED')
@@ -679,7 +680,7 @@ def orchestrator_snapshot() -> dict:
     if db_path.is_file():
         try:
             uri = db_path.resolve().as_uri() + "?mode=ro"
-            with sqlite3.connect(uri, uri=True, timeout=3) as db:
+            with closing(sqlite3.connect(uri, uri=True, timeout=3)) as db:
                 db.row_factory = sqlite3.Row
                 health["production"] = _production_cache_view(db)
                 rows = db.execute("SELECT run_id,project_key,kind,state,attempts,created_at,updated_at FROM jobs ORDER BY created_at DESC LIMIT 20").fetchall()

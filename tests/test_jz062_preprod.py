@@ -12,6 +12,8 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import sqlite3
+from contextlib import closing
 import tempfile
 import threading
 import unittest
@@ -48,6 +50,17 @@ class TestPreprodBrujulaV4RC1(GovernedStagesMixin, unittest.TestCase):
             os.environ["BRUJULA_FACTORY_DB"] = self._old_db
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    def test_failed_sqlite_setup_releases_file(self):
+        invalid = self.tmp / "invalid.sqlite3"
+        invalid.write_bytes(b"invalid database" * 32)
+        try:
+            brujula_state.connect_factory_db(invalid)
+        except sqlite3.DatabaseError:
+            # Mantener vivo el traceback mientras Windows comprueba el cierre del archivo.
+            invalid.rename(invalid.with_suffix(".closed"))
+        else:
+            self.fail("Expected SQLite to reject the invalid database")
+
     def test_01_wal_concurrency_and_packet_idempotency(self) -> None:
         run = brujula_state.create_run("JZ-CONC", str(self.repo_a), db_path=self.db_path)
         rid = run["run_id"]
@@ -68,9 +81,8 @@ class TestPreprodBrujulaV4RC1(GovernedStagesMixin, unittest.TestCase):
             t.join()
 
         self.assertEqual(errors, [])
-        con = brujula_state.connect_factory_db(self.db_path, readonly=True)
-        cnt = con.execute("SELECT COUNT(*) FROM factory_packets WHERE run_id=?", (rid,)).fetchone()[0]
-        con.close()
+        with closing(brujula_state.connect_factory_db(self.db_path, readonly=True)) as con:
+            cnt = con.execute("SELECT COUNT(*) FROM factory_packets WHERE run_id=?", (rid,)).fetchone()[0]
         self.assertEqual(cnt, 1)  # Idempotente: 8 escrituras con misma clave -> 1 fila
 
     def test_02_cross_project_scope_isolation(self) -> None:
@@ -106,9 +118,8 @@ class TestPreprodBrujulaV4RC1(GovernedStagesMixin, unittest.TestCase):
         drive.assert_called_once_with(rid, self.repo_a.resolve(), refresh_quota=False)
         self.assertEqual(rc, 0)
         # Verifica que no se creó una segunda corrida
-        con = brujula_state.connect_factory_db(self.db_path, readonly=True)
-        total_runs = con.execute("SELECT COUNT(*) FROM factory_runs").fetchone()[0]
-        con.close()
+        with closing(brujula_state.connect_factory_db(self.db_path, readonly=True)) as con:
+            total_runs = con.execute("SELECT COUNT(*) FROM factory_runs").fetchone()[0]
         self.assertEqual(total_runs, 1)
 
 
