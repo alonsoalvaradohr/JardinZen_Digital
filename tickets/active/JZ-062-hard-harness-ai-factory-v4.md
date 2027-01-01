@@ -1,6 +1,8 @@
 # JZ-062 — BRÚJULA v4.0: Hard-Harness AI Factory, Ruteador Frugal, Continuidad y Desfragmentación
 Fecha: 2026-12-12
-Prioridad: P0 · Tipo: Kernel · Estado: SUSPENDIDO_POR_PROPIETARIO (abierto; sin HIL)
+Prioridad: P0 · Tipo: Kernel · Estado: M4 autorizado por el propietario el 2027-01-01 (abierto, sin certificación HIL)
+
+La reactivación se limita al controlador y los servicios. No reanudar corridas históricas. Las notas de suspensión de diciembre son antecedentes.
 Regla BRÚJULA: 1 tarea = 1 ticket (Propiedad y autoría exclusiva: Alonso Alvarado Hernández)
 
 ---

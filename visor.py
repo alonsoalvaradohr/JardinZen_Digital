@@ -602,7 +602,7 @@ def terreno_snapshot(project: str | None = None) -> dict:
             "queues": queues, "projects": project_catalog, "tickets": tickets, "runs": runs,
             "logs": log_events,
             "recovery": {"status": "tiered_l0_l4_ready",
-                         "reason": "Recuperación escalonada L0-L4 disponible; JZ-062 Hard permanece suspendido"},
+                         "reason": "Recuperación escalonada L0-L4 disponible"},
             "machine_states": list(brujula_state.STATES) if "brujula_state" in locals() else []}
 
 

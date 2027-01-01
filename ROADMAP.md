@@ -1,6 +1,6 @@
 # ROADMAP de despliegue ejecutable — Jardín Zen Digital
 
-> Continuidad JZ-062: suspendido por el propietario y respaldado; estado de activación, restricciones residuales y secuencia diferida constan en `tickets/active/JZ-062-hard-harness-ai-factory-v4.md`. Las fases de producto de este roadmap no cambian.
+> JZ-062 · M4 (2027-01-01). El propietario autorizó reactivar Hard desde Jardín. La pausa y el modo 3D prevalecen. M5 y M6 quedan pendientes. El historial figura en `tickets/active/JZ-062-hard-harness-ai-factory-v4.md`.
 
 | Hito | Acción real al ejecutar `INICIAR.cmd` | Criterio |
 |---|---|---|

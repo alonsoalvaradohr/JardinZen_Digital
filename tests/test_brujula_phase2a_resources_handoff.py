@@ -347,10 +347,10 @@ class TestPhase2CVisorControllerTogglesAndLowRam(unittest.TestCase):
             self.assertFalse(get_status()["controller"]["effective"]["soft_enabled"])
             post_controller({"scope": "global", "soft_enabled": True})
 
-            # 4. Hard Harness ON -> persists requested=True while JZ-062 keeps effective=False
+            # 4. Hard Harness ON -> persists and becomes effective
             r_hard = post_controller({"scope": "global", "hard_enabled": True})
             self.assertTrue(r_hard["controller"]["requested"]["hard_enabled"])
-            self.assertFalse(r_hard["controller"]["effective"]["hard_enabled"])
+            self.assertTrue(r_hard["controller"]["effective"]["hard_enabled"])
             self.assertTrue(get_status()["controller"]["requested"]["hard_enabled"])
             post_controller({"scope": "global", "hard_enabled": False})
 

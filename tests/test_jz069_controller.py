@@ -34,8 +34,8 @@ class TestPersistentHarnessController(unittest.TestCase):
         cases = [
             ({"soft_enabled": False, "hard_enabled": False}, "DIRECT_RESTRICTED", "DIRECT_RESTRICTED"),
             ({"soft_enabled": True, "hard_enabled": False}, "SOFT", "SOFT"),
-            ({"soft_enabled": False, "hard_enabled": True}, "HARD", "DIRECT_RESTRICTED"),
-            ({"soft_enabled": True, "hard_enabled": True}, "SOFT_THEN_HARD", "SOFT"),
+            ({"soft_enabled": False, "hard_enabled": True}, "HARD", "HARD"),
+            ({"soft_enabled": True, "hard_enabled": True}, "SOFT_THEN_HARD", "SOFT_THEN_HARD"),
         ]
         for requested, want_requested, want_effective in cases:
             with self.subTest(requested=requested):
@@ -43,9 +43,9 @@ class TestPersistentHarnessController(unittest.TestCase):
                 self.assertEqual(state["requested_mode"], want_requested)
                 self.assertEqual(state["effective_mode"], want_effective)
                 self.assertEqual(state["requested"], requested)
-                self.assertFalse(state["effective"]["hard_enabled"])
+                self.assertEqual(state["effective"]["hard_enabled"], requested["hard_enabled"])
                 self.assertTrue(state["available"]["hard"])
-                self.assertFalse(state["activation_allowed"]["hard"])
+                self.assertTrue(state["activation_allowed"]["hard"])
 
     def test_project_override_and_permission_policy_are_independent(self) -> None:
         controller.configure({"scope": "global", "soft_enabled": True, "hard_enabled": False}, self.repo)
@@ -53,11 +53,25 @@ class TestPersistentHarnessController(unittest.TestCase):
             "scope": "project", "project": "GardenSE", "soft_enabled": False,
             "hard_enabled": True, "permission_mode": "HARD_FACTORY",
         }, self.repo)
-        self.assertEqual(project["effective_mode"], "DIRECT_RESTRICTED")
+        self.assertEqual(project["effective_mode"], "HARD")
         self.assertEqual(project["permission"]["requested"], "HARD_FACTORY")
-        self.assertEqual(project["permission"]["effective"], "READ_ONLY")
-        self.assertTrue(project["permission"]["blocked"])
+        self.assertEqual(project["permission"]["effective"], "HARD_FACTORY")
+        self.assertFalse(project["permission"]["blocked"])
         self.assertEqual(controller.status(repo_root=self.repo)["effective_mode"], "SOFT")
+
+    def test_global_interlocks_preserve_selection_and_revoke_hard_permissions(self):
+        controller.configure({"project": "p", "hard_enabled": True, "permission_mode": "HARD_LOCAL",
+                              "harness_paused": False, "design_3d_mode": False}, self.repo)
+        for flag in ("design_3d_mode", "harness_paused"):
+            controller.configure({flag: True}, self.repo)
+            state = controller.status("p", self.repo)
+            self.assertTrue(state["requested"]["hard_enabled"])
+            self.assertFalse(state["effective"]["hard_enabled"])
+            self.assertEqual(state["effective"]["soft_enabled"], flag != "harness_paused")
+            self.assertFalse(state["ollama_manual_allowed"])
+            self.assertEqual(state["permission"]["effective"], "READ_ONLY")
+            controller.configure({flag: False}, self.repo)
+            self.assertEqual(controller.status("p", self.repo)["permission"]["effective"], "HARD_LOCAL")
 
     def test_configuration_is_persistent_and_audited(self) -> None:
         controller.configure({"scope": "global", "soft_enabled": False, "hard_enabled": False}, self.repo)

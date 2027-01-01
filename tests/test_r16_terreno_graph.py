@@ -55,9 +55,13 @@ class TestTerrenoGraph(unittest.TestCase):
                 "steps": ["trunk-brujula", "leaf-codex"],
                 "requires_hard": True,
             }
-            v = terreno_graph.validate_workflow(bad_hard)
-            self.assertFalse(v["valid"])
-            self.assertIn("jz062_hard_activation_suspended", v["errors"])
+            with mock.patch.object(brujula_controller, "HARD_ACTIVATION_SUSPENDED", True):
+                v = terreno_graph.validate_workflow(bad_hard)
+                self.assertFalse(v["valid"])
+                self.assertIn("jz062_hard_activation_suspended", v["errors"])
+            self.assertIn("hard_not_effective", terreno_graph.validate_workflow(bad_hard)["errors"])
+            brujula_controller.configure({"hard_enabled": True})
+            self.assertTrue(terreno_graph.validate_workflow(bad_hard)["valid"])
 
             # Interlock violation rejected
             bad_interlock = {

@@ -419,7 +419,7 @@ def validate_workflow(wf: dict[str, Any], *, project: str | None = None) -> dict
         errors.append("jz062_hard_activation_suspended")
     ctrl = brujula_controller.status(project=project)
     if ctrl["effective"]["hard_enabled"] is False and wf.get("requires_hard"):
-        warnings.append("Hard efectivo bloqueado por suspensión JZ-062.")
+        errors.append("hard_not_effective")
     return {"valid": len(errors) == 0, "errors": errors, "warnings": warnings, "controller_effective": ctrl["effective_mode"]}
 
 
