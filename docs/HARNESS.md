@@ -61,7 +61,7 @@ flowchart TD
 La declaración `resources=true` solo es válida con evidencia vigente de la operación concreta. No es una medida de capacidad ni un permiso. Antes de reservar el efecto de S6:
 
 - Separar operaciones deterministas ligeras, sin inferencia, de operaciones que cargan o generan con un modelo. Ambas necesitan presupuesto acotado de tiempo, memoria y concurrencia; las primeras no requieren cuota de proveedor.
-- Comparar demanda incremental y reserva de salida con RAM disponible, margen de memoria comprometida, VRAM cuando corresponda y señales de presión/paginación. Un porcentaje alto de RAM ocupada por sí solo no implica bloqueo ni autorización. Si faltan medidas necesarias, la carga no es admisible; conservar ticket, causa y próxima comprobación.
+- Registrar CPU, RAM libre, VRAM disponible, disco, energía y modelos residentes como telemetría observada, sin pisos fijos bloqueantes según RAM disponible. Evaluar la demanda incremental del trabajo y la reserva de salida según el perfil medido. Si faltan medidas del perfil requerido, conservar ticket, causa y próxima comprobación.
 - En local, preferir Ollama si la operación cabe y el modelo es competente. La inferencia ordinaria requiere un perfil medido vigente; la carga no perfilada no se admite por esa vía. Medir la carga adicional, primero reutilizar o liberar solo un modelo propio inactivo. En remoto, elegir el modelo competente de menor coste/consumo entre opciones autorizadas, conservando independencia entre autores y auditores.
 - Para cada grupo de cuota, registrar fuente, modelo/grupo, hora de observación, fracción **restante** (0–1), renovación explícita y vigencia de cada ventana de 5 horas y semanal. No convertir porcentajes consumidos en restantes sin una unidad conocida. No sumar cupos de modelos que comparten grupo. Desconocido o caducado no acredita capacidad; agotado o por debajo de la reserva exige esperar o elegir otro grupo autorizable.
 - Revalidar recursos, autorización y estado efectivo inmediatamente antes del despacho; STOP, cancelación y OFF del modo requerido impiden nuevos efectos. Esperar eventos o reevaluaciones acotadas sin mantener procesos o reservas innecesarios.
@@ -69,8 +69,8 @@ La declaración `resources=true` solo es válida con evidencia vigente de la ope
 | Caso de aceptación | Evidencia y resultado exigidos |
 |---|---|
 | Determinista ligero | Con presupuesto ligero comprobado, avanzar sin invocar un modelo aunque su cuota esté agotada; si tampoco cabe, esperar. |
-| Inferencia marginal | Evaluar RAM, compromiso, presión y VRAM aplicable frente a demanda incremental. Si una restricción no permite el margen, no cargar el modelo. |
-| Ocupación alta | Dos escenarios con igual ocupación de RAM y distinto margen producen la decisión correspondiente al margen medido. En cuota, 90 % consumido significa 10 % restante; 90 % restante significa 90 % disponible antes de la reserva, no agotamiento. |
+| Inferencia marginal | Registrar RAM libre como telemetría observada, sin pisos fijos bloqueantes; evaluar demanda incremental y reserva de salida según el perfil medido y VRAM aplicable. |
+| Ocupación alta | La RAM libre es telemetría observada sin piso fijo bloqueante; evaluar demanda incremental y reserva de salida según el perfil medido. En cuota, 90 % consumido significa 10 % restante; 90 % restante significa 90 % disponible antes de la reserva, no agotamiento. |
 | Lectura desconocida/caducada | No inventar memoria, renovación ni cuota; mantener pendiente la operación que necesita ese dato. |
 | Dos ventanas y grupos compartidos | Ventana corta disponible y semanal agotada, o viceversa: no admitir ese grupo; dos modelos del mismo grupo no duplican presupuesto. |
 | Reserva | Restante suficiente en ambas ventanas más margen de contexto/salida: admisión posible; si la reserva queda comprometida, no despachar. |
