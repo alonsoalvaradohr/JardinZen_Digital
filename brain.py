@@ -92,6 +92,15 @@ def _db(readonly=False):
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(f"file:{DB_FILE.as_posix()}?mode=ro" if readonly else DB_FILE,
                          uri=readonly, timeout=30)
+    try:
+        _configure_db(db, readonly)
+    except BaseException:
+        db.close()
+        raise
+    return db
+
+
+def _configure_db(db, readonly):
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA busy_timeout=15000")
     db.execute("PRAGMA cache_size=-16000")
@@ -178,7 +187,6 @@ def _db(readonly=False):
             db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks_bit USING vec0(embedding_bit bit[1024])")
         except (ImportError, sqlite3.Error):
             pass
-    return db
 
 
 # --- AIOS Tensor Scheduler (JZ-041) ---
@@ -899,26 +907,28 @@ def _launch(job_id):
     with _lock:
         if _thread and _thread.is_alive():
             return status()
-        db=_db();job=db.execute("SELECT * FROM jobs WHERE id=?",(job_id,)).fetchone()
-        if not job:
-            db.close();return {"status":"error","error":f"No existe el job {job_id}."}
-        if job["status"] in ("complete","superseded"):
-            db.close();return {"status":"error","error":f"El job {job_id} no es reanudable ({job['status']})."}
-        running=db.execute("SELECT id FROM jobs WHERE id<>? AND status IN ('running','paused','draining_embeddings') AND coalesce(superseded_by,0)=0 LIMIT 1",(job_id,)).fetchone()
-        if running:
-            db.close();return {"status":"error","error":f"El job {running[0]} debe detenerse antes de reanudar otro."}
-        if job["status"]=="error":
-            db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
-                       (job_id,_now(),"resume_after_error",job["phase"],job["error"] or "Error sin detalle"))
-        binary_errors=db.execute("SELECT count(*) FROM documents WHERE state='ERROR' AND error='ValueError: binary_content'").fetchone()[0]
-        if binary_errors:
-            db.execute("UPDATE documents SET state='UNSUPPORTED_BINARY',error=NULL WHERE state='ERROR' AND error='ValueError: binary_content'")
-            db.execute("UPDATE jobs SET errors=max(0,errors-?),skipped=skipped+?,updated_at=? WHERE id=?",
-                       (binary_errors,binary_errors,_now(),job_id))
-            db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
-                       (job_id,_now(),"binary_errors_reclassified",job["phase"],f"{binary_errors} archivos con NUL reclasificados como binario no compatible; filas y rutas preservadas."))
-        db.execute("UPDATE jobs SET status='running',updated_at=?,finished_at=NULL,error=NULL WHERE id=?",(_now(),job_id))
-        _commit_retry(db);db.close();_pause.clear();_stop.clear();_scan_done.clear();_embed_done.clear();_embed_failed.clear();_active_job_id=job_id
+        with closing(_db()) as db:
+            job=db.execute("SELECT * FROM jobs WHERE id=?",(job_id,)).fetchone()
+            if not job:
+                return {"status":"error","error":f"No existe el job {job_id}."}
+            if job["status"] in ("complete","superseded"):
+                return {"status":"error","error":f"El job {job_id} no es reanudable ({job['status']})."}
+            running=db.execute("SELECT id FROM jobs WHERE id<>? AND status IN ('running','paused','draining_embeddings') AND coalesce(superseded_by,0)=0 LIMIT 1",(job_id,)).fetchone()
+            if running:
+                return {"status":"error","error":f"El job {running[0]} debe detenerse antes de reanudar otro."}
+            if job["status"]=="error":
+                db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
+                           (job_id,_now(),"resume_after_error",job["phase"],job["error"] or "Error sin detalle"))
+            binary_errors=db.execute("SELECT count(*) FROM documents WHERE state='ERROR' AND error='ValueError: binary_content'").fetchone()[0]
+            if binary_errors:
+                db.execute("UPDATE documents SET state='UNSUPPORTED_BINARY',error=NULL WHERE state='ERROR' AND error='ValueError: binary_content'")
+                db.execute("UPDATE jobs SET errors=max(0,errors-?),skipped=skipped+?,updated_at=? WHERE id=?",
+                           (binary_errors,binary_errors,_now(),job_id))
+                db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
+                           (job_id,_now(),"binary_errors_reclassified",job["phase"],f"{binary_errors} archivos con NUL reclasificados como binario no compatible; filas y rutas preservadas."))
+            db.execute("UPDATE jobs SET status='running',updated_at=?,finished_at=NULL,error=NULL WHERE id=?",(_now(),job_id))
+            _commit_retry(db)
+        _pause.clear();_stop.clear();_scan_done.clear();_embed_done.clear();_embed_failed.clear();_active_job_id=job_id
         _thread=threading.Thread(target=_worker,args=(job_id,),name=f"JardineroBrain-{job_id}",daemon=True);_thread.start()
     return status()
 
@@ -926,7 +936,8 @@ def _launch(job_id):
 def start():
     """Start the best durable job; never create a new full scan when history exists."""
     if not DB_FILE.exists():return {"status":"error","error":"No existe la base RAW/RAG."}
-    db=_db();row=_job_row(db);count=db.execute("SELECT count(*) FROM jobs").fetchone()[0];db.close()
+    with closing(_db()) as db:
+        row=_job_row(db);count=db.execute("SELECT count(*) FROM jobs").fetchone()[0]
     if row:return _launch(row["id"])
     if count:return {"status":"complete","error":"Ya existen jobs. Elija uno del historial; no se creó otro barrido."}
     roots=_roots()
@@ -934,10 +945,11 @@ def start():
     marks=','.join('?' for _ in roots)
     with closing(sqlite3.connect(f"file:{inventario.DB_FILE.as_posix()}?mode=ro",uri=True,timeout=30)) as inv:
         total=inv.execute(f"SELECT count(*) FROM items WHERE kind='file' AND root IN ({marks})",roots).fetchone()[0]
-    db=_db();now=_now()
-    job_id=db.execute("INSERT INTO jobs(started_at,updated_at,status,roots,total_items,phase) VALUES(?,?,?,?,?,'scan')",
-                      (now,now,"running",json.dumps(roots),total)).lastrowid
-    _commit_retry(db);db.close()
+    with closing(_db()) as db:
+        now=_now()
+        job_id=db.execute("INSERT INTO jobs(started_at,updated_at,status,roots,total_items,phase) VALUES(?,?,?,?,?,'scan')",
+                          (now,now,"running",json.dumps(roots),total)).lastrowid
+        _commit_retry(db)
     return _launch(job_id)
 
 
@@ -952,7 +964,8 @@ def resume(job_id=None):
             return {"status":"error","error":f"El job {_active_job_id} está activo; no se puede reanudar otro."}
         if _stop.is_set():return {"status":"stopping","job_id":_active_job_id}
         _pause.clear();return status()
-    db=_db(readonly=True);row=_job_row(db,job_id);db.close()
+    with closing(_db(readonly=True)) as db:
+        row=_job_row(db,job_id)
     if not row:return {"status":"error","error":"No hay un job reanudable."}
     return _launch(row["id"])
 
@@ -965,8 +978,9 @@ def stop():
 def history():
     if not DB_FILE.exists():return {"canonical_job_id":None,"jobs":[]}
     try:
-        db=_db(readonly=True);canonical=_job_row(db)
-        rows=db.execute("SELECT id,started_at,updated_at,finished_at,status,phase,total_items,scanned,extracted,embedded,skipped,errors,retries,cursor,current_path,error,superseded_by FROM jobs ORDER BY id DESC").fetchall();db.close()
+        with closing(_db(readonly=True)) as db:
+            canonical=_job_row(db)
+            rows=db.execute("SELECT id,started_at,updated_at,finished_at,status,phase,total_items,scanned,extracted,embedded,skipped,errors,retries,cursor,current_path,error,superseded_by FROM jobs ORDER BY id DESC").fetchall()
         keys=("id","started_at","updated_at","finished_at","status","phase","total_items","scanned","extracted","embedded","skipped","errors","retries","cursor","current_path","error","superseded_by")
         return {"canonical_job_id":canonical["id"] if canonical else None,"jobs":[dict(zip(keys,r)) for r in rows]}
     except sqlite3.Error as exc:return {"canonical_job_id":None,"jobs":[],"error":str(exc)}
@@ -975,12 +989,12 @@ def history():
 def status():
     if not DB_FILE.exists():return {"status":"not_started","documents":0,"chunks":0,"embedded":0}
     try:
-        db=_db(readonly=True);job=_job_row(db)
-        if not job:db.close();return {"status":"not_started","documents":0,"chunks":0,"embedded":0,"build":BUILD_ID}
-        # Conteos por índices compactos de estado; nunca escanear cuerpos RAW/embeddings por cada refresco del visor.
-        docs=dict(db.execute("SELECT state,count(*) FROM documents INDEXED BY documents_state_id GROUP BY state").fetchall())
-        chunks=dict(db.execute("SELECT state,count(*) FROM chunks INDEXED BY chunks_state_id GROUP BY state").fetchall())
-        db.close()
+        with closing(_db(readonly=True)) as db:
+            job=_job_row(db)
+            if not job:return {"status":"not_started","documents":0,"chunks":0,"embedded":0,"build":BUILD_ID}
+            # Conteos por índices compactos de estado; nunca escanear cuerpos RAW/embeddings por cada refresco del visor.
+            docs=dict(db.execute("SELECT state,count(*) FROM documents INDEXED BY documents_state_id GROUP BY state").fetchall())
+            chunks=dict(db.execute("SELECT state,count(*) FROM chunks INDEXED BY chunks_state_id GROUP BY state").fetchall())
         return {"status":job["status"],"phase":job["phase"],"job_id":job["id"],"scanned":job["scanned"],
                 "total_items":job["total_items"],"extracted_total":docs.get("EXTRACTED",0),
                 "sensitive_review":docs.get("SENSITIVE_REVIEW",0),"errors_total":job["errors"],
@@ -1054,13 +1068,27 @@ def search(query, limit=10, mode="hybrid", min_score=None, explain=True, priorit
     if not raw_query:
         return {"status": "error", "error": "Escribe una consulta de búsqueda válida."}
     result_limit = max(1, int(limit))
+    try:
+        connection = _db(readonly=True)
+    except sqlite3.OperationalError:
+        if not DB_FILE.exists():
+            return {"status": "error", "error": "No existe la base RAW/RAG.", "results": []}
+        raise
+    with closing(connection) as db:
+        lexical, symbolic_hits, semantic, semantic_error = _search_candidates(
+            db, raw_query, result_limit, mode, priority
+        )
+    return _rank_candidates(raw_query, mode, result_limit, min_score, explain,
+                            lexical, symbolic_hits, semantic, semantic_error)
+
+
+def _search_candidates(db, raw_query, result_limit, mode, priority):
     # Keep enough candidates to avoid filling a short result page with copies
     # or same-named files from snapshots/worktrees. The public result count
     # remains bounded by result_limit below.
     candidate_limit = max(result_limit, 20)
 
     exact_phrases, terms = _normalize_terms(raw_query)
-    db = _db()
     lexical = []
     semantic = []
     symbolic_hits = []
@@ -1209,13 +1237,8 @@ def search(query, limit=10, mode="hybrid", min_score=None, explain=True, priorit
 
             # Verificar si vec_chunks_bit está disponible y poblada
             bit_available = False
-            has_bit_tbl = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks_bit'").fetchone()
-            if has_bit_tbl and not isinstance(has_bit_tbl, MagicMock if 'MagicMock' in globals() else type(None)):
-                bit_count_row = db.execute("SELECT count(*) FROM vec_chunks_bit_rowids").fetchone()
-                try:
-                    bit_available = bool(bit_count_row and int(bit_count_row[0]) > 0)
-                except (TypeError, ValueError):
-                    bit_available = False
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks_bit'").fetchone():
+                bit_available = db.execute("SELECT 1 FROM vec_chunks_bit LIMIT 1").fetchone() is not None
 
             if bit_available:
                 # Etapa 1: Pre-filtro Hamming en vec_chunks_bit
@@ -1249,7 +1272,11 @@ def search(query, limit=10, mode="hybrid", min_score=None, explain=True, priorit
         except Exception as exc:
             semantic_error = str(exc)
 
-    db.close()
+    return lexical, symbolic_hits, semantic, semantic_error
+
+
+def _rank_candidates(raw_query, mode, result_limit, min_score, explain,
+                     lexical, symbolic_hits, semantic, semantic_error):
 
     # Invariante de Abstención Limpia en modo hybrid:
     # Si no hay evidencia primaria (lexical o simbólica) y la distancia vectorial mínima no es estrecha (<= 0.72),
@@ -1321,12 +1348,15 @@ def search(query, limit=10, mode="hybrid", min_score=None, explain=True, priorit
             "name": row["name"],
             "snippet": row["body"][:900] if row.get("body") else "",
             "lexical_rank": None,
-            "semantic_rank": rank,
+            "semantic_rank": None,
             "symbolic_rank": None,
             "bm25_score": None,
             "distance": row["distance"],
             "matched_by": ["semantic_vec"]
         })
+        # Los fragmentos llegan por distancia ascendente. Conservar el mejor de cada documento.
+        if entry["semantic_rank"] is not None:
+            continue
         entry["semantic_rank"] = rank
         entry["distance"] = row["distance"]
         if not entry["snippet"] and row.get("body"):
@@ -1456,32 +1486,29 @@ def reconcile(job_id=None):
     with _lock:
         if _thread and _thread.is_alive():
             return {"status": "error", "error": "Hay un worker activo en ejecución; pause o detenga antes de reconciliar."}
-        db = _db()
-        job = _job_row(db, job_id)
-        if not job:
-            db.close()
-            return {"status": "error", "error": "No se encontró el job solicitado."}
-        jid = job["id"]
-        total_chunks = db.execute("SELECT count(*) FROM chunks INDEXED BY chunks_state_id").fetchone()[0]
-        embedded_chunks = db.execute("SELECT count(*) FROM chunks INDEXED BY chunks_state_id WHERE state='embedded'").fetchone()[0]
-        pending_chunks = db.execute("SELECT count(*) FROM chunks INDEXED BY chunks_state_id WHERE state='pending'").fetchone()[0]
-        scanned = int(job["scanned"] or 0)
-        total_items = int(job["total_items"] or 0)
+        with closing(_db()) as db:
+            job = _job_row(db, job_id)
+            if not job:
+                return {"status": "error", "error": "No se encontró el job solicitado."}
+            jid = job["id"]
+            total_chunks = db.execute("SELECT count(*) FROM chunks INDEXED BY chunks_state_id").fetchone()[0]
+            embedded_chunks = db.execute("SELECT count(*) FROM chunks INDEXED BY chunks_state_id WHERE state='embedded'").fetchone()[0]
+            pending_chunks = db.execute("SELECT count(*) FROM chunks INDEXED BY chunks_state_id WHERE state='pending'").fetchone()[0]
+            scanned = int(job["scanned"] or 0)
+            total_items = int(job["total_items"] or 0)
 
-        # Solo marcar complete si el recorrido de inventario llegó al 100%, todos los chunks están embebidos y no hay pendientes
-        if scanned >= total_items and pending_chunks == 0 and total_chunks > 0 and embedded_chunks == total_chunks:
-            now = _now()
-            # Cuadrar contador acumulado del job con el conteo real de chunks embebidos
-            db.execute("UPDATE jobs SET status='complete', phase='complete', embedded=?, finished_at=coalesce(finished_at, ?), updated_at=?, error=NULL WHERE id=?",
-                       (embedded_chunks, now, now, jid))
-            db.execute("INSERT INTO job_events(job_id, created_at, event, phase, detail) VALUES(?,?,?,?,?)",
-                       (jid, now, "reconciled_complete", "complete",
-                        f"Reconciliación verificada JZ-022: {scanned}/{total_items} escaneados, {embedded_chunks}/{total_chunks} chunks embebidos, 0 pendientes. Cierre terminal idempotente."))
-            _commit_retry(db)
-            db.close()
-            return {"status": "ok", "action": "reconciled_complete", "job_id": jid, "scanned": scanned, "total_items": total_items, "embedded": embedded_chunks, "pending": pending_chunks}
-        db.close()
-        return {"status": "noop", "action": "conditions_not_met", "job_id": jid, "scanned": scanned, "total_items": total_items, "embedded": embedded_chunks, "pending": pending_chunks}
+            # Solo marcar complete si el recorrido de inventario llegó al 100%, todos los chunks están embebidos y no hay pendientes
+            if scanned >= total_items and pending_chunks == 0 and total_chunks > 0 and embedded_chunks == total_chunks:
+                now = _now()
+                # Cuadrar contador acumulado del job con el conteo real de chunks embebidos
+                db.execute("UPDATE jobs SET status='complete', phase='complete', embedded=?, finished_at=coalesce(finished_at, ?), updated_at=?, error=NULL WHERE id=?",
+                           (embedded_chunks, now, now, jid))
+                db.execute("INSERT INTO job_events(job_id, created_at, event, phase, detail) VALUES(?,?,?,?,?)",
+                           (jid, now, "reconciled_complete", "complete",
+                            f"Reconciliación verificada JZ-022: {scanned}/{total_items} escaneados, {embedded_chunks}/{total_chunks} chunks embebidos, 0 pendientes. Cierre terminal idempotente."))
+                _commit_retry(db)
+                return {"status": "ok", "action": "reconciled_complete", "job_id": jid, "scanned": scanned, "total_items": total_items, "embedded": embedded_chunks, "pending": pending_chunks}
+            return {"status": "noop", "action": "conditions_not_met", "job_id": jid, "scanned": scanned, "total_items": total_items, "embedded": embedded_chunks, "pending": pending_chunks}
 
 
 _coverage_cache = None
@@ -1611,19 +1638,22 @@ def resume_if_active():
         # avance e interrumpir los demás para impedir dos escritores concurrentes.
         # `draining_embeddings` también es trabajo activo: tras un apagado
         # puede quedar persistido sin hilo y debe retomarse al abrir el visor.
-        db=_db();rows=db.execute("SELECT * FROM jobs WHERE status IN ('running','interrupted','draining_embeddings') AND coalesce(superseded_by,0)=0").fetchall()
-        if rows and (not _thread or not _thread.is_alive()):
-            chosen=max(rows,key=lambda r:(r["scanned"],r["id"]))
-            # Si el job ya terminó (por ejemplo si ya está completo tras reconciliar), no reanudar hilo
-            if chosen["status"] in ("complete", "superseded"):
-                db.close()
-                return
-            for other in rows:
-                if other["id"]!=chosen["id"] and other["status"] in ("running","draining_embeddings"):
-                    db.execute("UPDATE jobs SET status='interrupted',updated_at=? WHERE id=?",(_now(),other["id"]))
-                    db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
-                               (other["id"],_now(),"parallel_job_quarantined",other["phase"],f"Otro job con mayor avance elegido: {chosen['id']}"))
-            _commit_retry(db);db.close();_pause.clear();_stop.clear();_scan_done.clear();_embed_done.clear();_embed_failed.clear();_active_job_id=chosen["id"]
-            _thread=threading.Thread(target=_worker,args=(chosen["id"],),name=f"JardineroBrain-{chosen['id']}",daemon=True);_thread.start()
-        else:db.close()
+        launch_id = None
+        with closing(_db()) as db:
+            rows=db.execute("SELECT * FROM jobs WHERE status IN ('running','interrupted','draining_embeddings') AND coalesce(superseded_by,0)=0").fetchall()
+            if rows and (not _thread or not _thread.is_alive()):
+                chosen=max(rows,key=lambda r:(r["scanned"],r["id"]))
+                # Si el job ya terminó (por ejemplo si ya está completo tras reconciliar), no reanudar hilo
+                if chosen["status"] in ("complete", "superseded"):
+                    return
+                for other in rows:
+                    if other["id"]!=chosen["id"] and other["status"] in ("running","draining_embeddings"):
+                        db.execute("UPDATE jobs SET status='interrupted',updated_at=? WHERE id=?",(_now(),other["id"]))
+                        db.execute("INSERT INTO job_events(job_id,created_at,event,phase,detail) VALUES(?,?,?,?,?)",
+                                   (other["id"],_now(),"parallel_job_quarantined",other["phase"],f"Otro job con mayor avance elegido: {chosen['id']}"))
+                _commit_retry(db)
+                launch_id = chosen["id"]
+        if launch_id is not None:
+            _pause.clear();_stop.clear();_scan_done.clear();_embed_done.clear();_embed_failed.clear();_active_job_id=launch_id
+            _thread=threading.Thread(target=_worker,args=(launch_id,),name=f"JardineroBrain-{launch_id}",daemon=True);_thread.start()
     except sqlite3.Error:pass

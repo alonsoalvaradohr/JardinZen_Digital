@@ -93,6 +93,14 @@ class TestJZ036BinaryVecAcceleration(unittest.TestCase):
             self.assertEqual(vec_row, 1)
             self.assertEqual(bit_row, 1)
 
+    def test_best_chunk_keeps_its_rank_and_distance(self):
+        rows = [dict(doc_id=1, path="a.md", name="a.md", body=str(d), distance=d)
+                for d in (0.1, 0.5)]
+        result = brain._rank_candidates("a", "semantic", 2, None, True, [], [], rows, None)
+        self.assertEqual(result["total_hits"], 1)
+        hit = result["results"][0]
+        self.assertEqual((hit["semantic_rank"], hit["distance"], hit["snippet"]), (1, 0.1, "0.1"))
+
     def test_search_coarse_to_fine_pipeline(self):
         """Verifica que search(mode='hybrid') use el pre-filtro Hamming + re-scoring L2."""
         # Insertar 3 documentos con diferentes vectores

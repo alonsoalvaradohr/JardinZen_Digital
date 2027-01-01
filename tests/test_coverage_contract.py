@@ -2,6 +2,7 @@
 import unittest
 import os
 import sqlite3
+from contextlib import closing
 import tempfile
 import shutil
 from pathlib import Path
@@ -18,7 +19,7 @@ class TestCoverageAndBrainContract(unittest.TestCase):
         self.brain_db = self.tmp / "brain.sqlite3"
 
         # Crear fixture aislada de inventario.sqlite3
-        with sqlite3.connect(self.inv_db) as conn:
+        with closing(sqlite3.connect(self.inv_db)) as conn, conn:
             conn.executescript("""
                 CREATE TABLE items(
                     path TEXT PRIMARY KEY COLLATE NOCASE, root TEXT NOT NULL, parent TEXT,
@@ -34,7 +35,7 @@ class TestCoverageAndBrainContract(unittest.TestCase):
             conn.execute("INSERT INTO items VALUES('I:\\drive.pdf', 'I:\\', 'I:\\', 'drive.pdf', 'file', '.pdf', 400, 0, 0, 0, '2026-11-13', '2026-11-13')")
 
         # Crear fixture aislada de brain.sqlite3
-        with sqlite3.connect(self.brain_db) as conn:
+        with closing(sqlite3.connect(self.brain_db)) as conn, conn:
             conn.executescript("""
                 CREATE TABLE jobs(id INTEGER PRIMARY KEY, started_at TEXT NOT NULL, updated_at TEXT NOT NULL,
                   finished_at TEXT, status TEXT NOT NULL, roots TEXT NOT NULL, cursor TEXT, total_items INTEGER NOT NULL,

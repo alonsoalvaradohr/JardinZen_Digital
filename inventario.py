@@ -5,6 +5,7 @@ import ctypes
 import json
 import os
 import sqlite3
+from contextlib import closing
 import threading
 import time
 from datetime import datetime, timezone
@@ -42,6 +43,15 @@ def fixed_roots() -> list[str]:
 def connect() -> sqlite3.Connection:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(DB_FILE, timeout=30)
+    try:
+        _configure_db(db)
+    except BaseException:
+        db.close()
+        raise
+    return db
+
+
+def _configure_db(db):
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("PRAGMA synchronous=NORMAL")
     db.execute("PRAGMA busy_timeout=30000")
@@ -68,7 +78,6 @@ def connect() -> sqlite3.Connection:
       CREATE TABLE IF NOT EXISTS scan_errors(
         id INTEGER PRIMARY KEY, at TEXT NOT NULL, path TEXT NOT NULL, error TEXT NOT NULL);
     """)
-    return db
 
 
 def _now() -> str:
@@ -167,9 +176,8 @@ def start() -> dict:
             return status()
         _pause.clear()
         _stop.clear()
-        db = connect()
-        run_id = _new_or_resume(db)
-        db.close()
+        with closing(connect()) as db:
+            run_id = _new_or_resume(db)
         row = status()
         if row.get("status") in ("complete", "complete_with_errors"):
             return row
@@ -199,15 +207,13 @@ def status() -> dict:
         return {"available": True, "status": "not_started", "items": 0, "directories_done": 0,
                 "directories_pending": 0, "errors": 0, "skipped_reparse": 0, "roots": []}
     try:
-        db = sqlite3.connect(f"file:{DB_FILE.as_posix()}?mode=ro", uri=True, timeout=2)
-        row = db.execute("SELECT id,started_at,updated_at,finished_at,status,roots,item_count,dirs_done,errors,skipped_reparse,note FROM runs ORDER BY id DESC LIMIT 1").fetchone()
-        if not row:
-            db.close()
-            return {"available": True, "status": "not_started", "items": 0, "directories_done": 0,
-                    "directories_pending": 0, "errors": 0, "skipped_reparse": 0, "roots": []}
-        pending = db.execute("SELECT count(*) FROM directories WHERE status='pending'").fetchone()[0]
-        excluded = db.execute("SELECT count(*) FROM directories WHERE status='excluded'").fetchone()[0]
-        db.close()
+        with closing(sqlite3.connect(f"file:{DB_FILE.as_posix()}?mode=ro", uri=True, timeout=2)) as db:
+            row = db.execute("SELECT id,started_at,updated_at,finished_at,status,roots,item_count,dirs_done,errors,skipped_reparse,note FROM runs ORDER BY id DESC LIMIT 1").fetchone()
+            if not row:
+                return {"available": True, "status": "not_started", "items": 0, "directories_done": 0,
+                        "directories_pending": 0, "errors": 0, "skipped_reparse": 0, "roots": []}
+            pending = db.execute("SELECT count(*) FROM directories WHERE status='pending'").fetchone()[0]
+            excluded = db.execute("SELECT count(*) FROM directories WHERE status='excluded'").fetchone()[0]
         worker_alive = bool(_thread and _thread.is_alive())
         visible_status = "interrupted" if row[4] == "running" and not worker_alive else row[4]
         return {"available": True, "run_id": row[0], "started_at": row[1], "updated_at": row[2],
@@ -227,16 +233,16 @@ def _record_error(db: sqlite3.Connection, run_id: int, path: str, error: str) ->
 
 def _worker(run_id: int) -> None:
     db = connect()
-    roots_row = db.execute("SELECT roots FROM runs WHERE id=?", (run_id,)).fetchone()
-    active_roots = json.loads(roots_row[0]) if roots_row else []
-    if active_roots:
-        db.execute("UPDATE directories SET status='pending' WHERE status='processing' AND root IN (%s)" %
-                   ",".join("?" for _ in active_roots), active_roots)
-    db.commit()
-    db.execute("UPDATE runs SET status='running',updated_at=? WHERE id=?", (_now(), run_id))
-    db.commit()
-    last_commit = time.monotonic()
     try:
+        roots_row = db.execute("SELECT roots FROM runs WHERE id=?", (run_id,)).fetchone()
+        active_roots = json.loads(roots_row[0]) if roots_row else []
+        if active_roots:
+            db.execute("UPDATE directories SET status='pending' WHERE status='processing' AND root IN (%s)" %
+                       ",".join("?" for _ in active_roots), active_roots)
+        db.commit()
+        db.execute("UPDATE runs SET status='running',updated_at=? WHERE id=?", (_now(), run_id))
+        db.commit()
+        last_commit = time.monotonic()
         while not _stop.is_set():
             if _pause.is_set():
                 db.execute("UPDATE runs SET status='paused',updated_at=? WHERE id=?", (_now(), run_id)); db.commit()

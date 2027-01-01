@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Persistent Soft/Hard composition controller for the local GardenSE viewer.
 
-Harness selection and permission policy are stored independently. Hard execution
-remains unavailable while the owner-declared JZ-062 suspension is in effect.
+Harness selection and permission policy are stored independently. Pause and
+3D mode temporarily inhibit Hard without discarding the owner selection.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from typing import Any
 STATE_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))) / "JardinZen"
 CONFIG_FILE = STATE_DIR / "controller_config.json"
 AUDIT_FILE = STATE_DIR / "controller_audit.jsonl"
-HARD_ACTIVATION_SUSPENDED = True
+HARD_ACTIVATION_SUSPENDED = False
 PERMISSION_MODES = {"READ_ONLY", "HARD_LOCAL", "HARD_FACTORY"}
 _LOCK = threading.RLock()
 
@@ -80,7 +80,7 @@ def _audit(record: dict[str, Any]) -> None:
         os.fsync(handle.fileno())
 
 
-def _effective(requested: dict[str, Any], soft_available: bool, hard_available: bool) -> dict[str, Any]:
+def _effective(requested: dict[str, Any], soft_available: bool, hard_available: bool, toggles: dict[str, bool]) -> dict[str, Any]:
     soft = requested["soft_enabled"]
     hard = requested["hard_enabled"]
     if soft and hard:
@@ -93,8 +93,16 @@ def _effective(requested: dict[str, Any], soft_available: bool, hard_available: 
         requested_mode = "DIRECT_RESTRICTED"
 
     reasons: list[str] = []
-    effective_soft = soft and soft_available
-    effective_hard = hard and hard_available and not HARD_ACTIVATION_SUSPENDED
+    paused = toggles["harness_paused"]
+    design = toggles["design_3d_mode"]
+    soft_allowed = soft_available and not paused
+    hard_allowed = hard_available and not (HARD_ACTIVATION_SUSPENDED or paused or design)
+    effective_soft = soft and soft_allowed
+    effective_hard = hard and hard_allowed
+    if paused:
+        reasons.append("Arneses en pausa por el propietario")
+    if hard and design:
+        reasons.append("Hard en pausa por modo Diseño 3D")
     if soft and not soft_available:
         reasons.append("Soft Harness no disponible: falta brujula_hygiene.py")
     if hard and not hard_available:
@@ -116,7 +124,7 @@ def _effective(requested: dict[str, Any], soft_available: bool, hard_available: 
         "requested": {"soft_enabled": soft, "hard_enabled": hard},
         "effective": {"soft_enabled": effective_soft, "hard_enabled": effective_hard},
         "available": {"soft": soft_available, "hard": hard_available},
-        "activation_allowed": {"soft": soft_available, "hard": hard_available and not HARD_ACTIVATION_SUSPENDED},
+        "activation_allowed": {"soft": soft_allowed, "hard": hard_allowed},
         "blocked_reasons": reasons,
     }
 
@@ -132,9 +140,9 @@ def status(project: str | None = None, repo_root: Path | None = None) -> dict[st
         "hard_enabled": override.get("hard_enabled", base.get("hard_enabled", False)),
     }
     toggles = {
-        "ollama_enabled": override.get("ollama_enabled", base.get("ollama_enabled", True)),
-        "design_3d_mode": override.get("design_3d_mode", base.get("design_3d_mode", False)),
-        "harness_paused": override.get("harness_paused", base.get("harness_paused", False)),
+        "ollama_enabled": base.get("ollama_enabled", True) and override.get("ollama_enabled", True),
+        "design_3d_mode": base.get("design_3d_mode", False) or override.get("design_3d_mode", False),
+        "harness_paused": base.get("harness_paused", False) or override.get("harness_paused", False),
     }
     ollama_manual_allowed = bool(
         toggles["ollama_enabled"] and not toggles["design_3d_mode"] and not toggles["harness_paused"]
@@ -142,7 +150,7 @@ def status(project: str | None = None, repo_root: Path | None = None) -> dict[st
     permission = override.get("permission_mode", base.get("permission_mode", "READ_ONLY"))
     soft_available = (root / "brujula_hygiene.py").is_file()
     hard_available = (root / "brujula_gate.py").is_file()
-    composition = _effective(requested, soft_available, hard_available)
+    composition = _effective(requested, soft_available, hard_available, toggles)
     permission_blocked = permission in {"HARD_LOCAL", "HARD_FACTORY"} and (
         not composition["effective"]["hard_enabled"]
     )
@@ -156,7 +164,7 @@ def status(project: str | None = None, repo_root: Path | None = None) -> dict[st
             "requested": permission,
             "effective": "READ_ONLY" if permission_blocked else permission,
             "blocked": permission_blocked,
-            "reason": "Permiso Hard no efectivo mientras Hard esté suspendido o apagado" if permission_blocked else None,
+            "reason": "El permiso requiere Hard efectivo" if permission_blocked else None,
         },
         "hard_activation_suspended": HARD_ACTIVATION_SUSPENDED,
         "active_runs_preserved": True,
